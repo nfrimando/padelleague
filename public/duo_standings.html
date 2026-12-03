@@ -159,7 +159,7 @@ footer a{color:inherit}
 </div></main>
 
 <script>
-const UPDATED="Nov 26, 2026";
+const UPDATED="Dec 3, 2026";
 const PAIRS=["Pancho & Derrick","Jonah & Justin","Duane & Mikael","JM L & JanJan","Amaury & Josh K","Nori & Mike W","Armand & Kyle","Pedro & Juan","Juancho & Gio","Mark Ja & Vinz","Sol & Josh C","Misagh & Antoine","Tiger & Wes","Jerry C & Geoffrey","Luca & Ben","Robin & George","Kino & Rave","Alberto & Hamit","Ron & Hein","Alex O & Shogo","Ernie & Chut","Erwin & Butch","Alan & Elmo","Terry L & Vic B","Rafa & Gio","Colin & Sri","BJ & JM T","Coco & Jopet","Fonso & Carvin","Miggy & Austin","KL & Jose","Miggy SIL & Alvin","Ralph & Jack","Joe & Nikko A","Perkin & Klentz"];
 const EMOJI=["👑","💎","💠","🌟","🥇","🥈","🥉"];
 // Snapshot of event 17 matches. sets are [a games, b games]; winner is "a" or "b".
@@ -187,11 +187,15 @@ const RESULTS=[
   {a:"Miggy SIL & Alvin",b:"Ralph & Jack",status:"completed",sets:[[6,1],[6,3]],winner:"a",date:"2026-11-25",time:"17:00",venue:"Prosmash Makati"},
   {a:"Robin & George",b:"Alex O & Shogo",status:"completed",sets:[[6,7],[3,6]],winner:"b",date:"2026-11-26",time:"20:00",venue:"Prosmash Makati"},
   {a:"Ernie & Chut",b:"Erwin & Butch",status:"scheduled",date:"2026-11-27",time:"17:30",venue:"Play Padel Mckinley"},
-  {a:"Juancho & Gio",b:"Pedro & Juan",status:"scheduled",date:"2026-11-30",time:"15:00",venue:"Play Padel Mckinley"},
+  {a:"Juancho & Gio",b:"Pedro & Juan",status:"completed",sets:[[6,7],[6,4],[4,6]],winner:"b",date:"2026-11-30",time:"15:00",venue:"Play Padel Mckinley"},
   {a:"Sol & Josh C",b:"Jerry C & Geoffrey",status:"scheduled",date:"2026-12-01",time:"11:00",venue:"Prosmash Makati"},
-  {a:"Miggy & Austin",b:"BJ & JM T",status:"scheduled",date:"2026-12-01",time:"19:00",venue:"Prosmash Makati"},
-  {a:"Miggy SIL & Alvin",b:"Joe & Nikko A",status:"scheduled",date:"2026-12-01",time:"20:00",venue:"Prosmash Makati"},
+  {a:"Luca & Ben",b:"Tiger & Wes",status:"completed",sets:[[6,1],[3,6],[6,2]],winner:"a",date:"2026-12-01",time:"18:30",venue:"Manila Polo Club"},
+  {a:"Miggy & Austin",b:"BJ & JM T",status:"completed",sets:[[2,6],[2,6]],winner:"b",date:"2026-12-01",time:"19:00",venue:"Prosmash Makati"},
+  {a:"Miggy SIL & Alvin",b:"Joe & Nikko A",status:"completed",sets:[[4,6],[6,4],[7,5]],winner:"a",date:"2026-12-01",time:"20:00",venue:"Prosmash Makati"},
   {a:"Sol & Josh C",b:"Tiger & Wes",status:"scheduled",date:"2026-12-02",time:"19:30",venue:"Prosmash Makati"},
+  {a:"BJ & JM T",b:"Coco & Jopet",status:"scheduled",date:"2026-12-07",time:"19:00",venue:"Prosmash Makati"},
+  {a:"BJ & JM T",b:"Colin & Sri",status:"scheduled",date:"2026-12-08",time:"10:00",venue:"Play Padel Pavilion"},
+  {a:"KL & Jose",b:"Miggy SIL & Alvin",status:"scheduled",date:"2026-12-09",time:"18:00",venue:"Play Padel Pavilion"},
 ];
 
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
