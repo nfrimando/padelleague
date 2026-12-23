@@ -4,6 +4,10 @@
 
 A Next.js web app for a competitive padel league in the Philippines. Members can view matches, stats, ratings, and leaderboards. New members express interest to join; existing members register for events set up by organizers.
 
+## Ongoing: Codebase Revamp
+
+We are refactoring the codebase and schema in place, one domain at a time (not a rewrite). **Before any refactor, cleanup or schema-consolidation work, read [`docs/REVAMP.md`](docs/REVAMP.md).** It holds the checklist, the rules, the current focus and the progress log. Keep it updated as items land. Until a domain is migrated, the rules below still apply to it.
+
 ## Data Model
 
 Core tables: `players`, `matches`, `match_teams`, `match_sets`, `match_player_ratings`, `player_rating_events`, `events`, `signups_events`, `signups_players`, `player_claims`, `payments`, `payments_paymongo`, `webhook_events`, `admin_users`.
