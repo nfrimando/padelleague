@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { getServerServiceClient } from "@/app/api/_lib/supabase";
 import { resolveCallerPlayerId, isAdminUser } from "@/app/api/events/_lib/auth";
 import { fetchLatestRatingsByPlayerIds } from "@/lib/ratingLedger";
+import { callerIsMember, maskPlayerForViewer } from "@/app/api/_lib/viewerPrivacy";
 import { loadPlayers, type PairRow, type PartnerPlayer } from "@/app/api/events/_lib/pairs";
 import type { EventSignupStatus } from "@/lib/eventSignupStatus";
 import type { PairPartnerView } from "@/lib/types";
@@ -293,17 +294,24 @@ export async function GET(
     acceptedPlayerRows.map((row) => row.player_id).filter((id): id is number => id != null),
   );
 
-  const roster = acceptedPlayerRows.map((row) => ({
+  // Public roster: identity is members-only (see src/lib/playerPrivacy.ts).
+  const viewerIsMember = playerId !== null || (await callerIsMember(authorization));
+  const roster = acceptedPlayerRows.map((row) => {
+    const player = row.player
+      ? maskPlayerForViewer(row.player, viewerIsMember)
+      : null;
+    return {
     player_id: row.player_id,
-    name: row.player?.name ?? null,
-    nickname: row.player?.nickname ?? null,
-    image_link: row.player?.image_link ?? null,
+    name: player?.name ?? null,
+    nickname: player?.nickname ?? null,
+    image_link: player?.image_link ?? null,
     latest_rating:
       row.player_id != null
         ? latestRatingByPlayer.get(String(row.player_id)) ?? null
         : null,
     pair_id: row.pair_id && acceptedPairIds.has(row.pair_id) ? row.pair_id : null,
-  }));
+    };
+  });
 
   return NextResponse.json({
     signupMode,

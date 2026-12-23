@@ -45,12 +45,9 @@ function PlayerAvatar({
 }) {
   const [lightboxOpen, setLightboxOpen] = useState(false);
   const name = player?.nickname || player?.name || "?";
-  // Respect the "Public profile" setting: private photos are member-only.
-  // Unknown visibility is treated as private.
+  // Photos are member-only (see src/lib/playerPrivacy.ts).
   const photo =
-    player?.image_link &&
-    player.image_link !== "null" &&
-    (player.is_public === true || canSeePrivatePhotos)
+    player?.image_link && player.image_link !== "null" && canSeePrivatePhotos
       ? player.image_link
       : null;
 

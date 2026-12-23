@@ -7,6 +7,7 @@ import {
   reconcileSignupModeChange,
 } from "@/app/api/events/_lib/signupMode";
 import { EventRestrictions } from "@/lib/types";
+import { PUBLIC_PLAYER_EMBED } from "@/lib/playerPrivacy";
 
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!;
 const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!;
@@ -26,7 +27,7 @@ export async function GET(
   const { data: event, error } = await anonClient
     .from("events")
     .select(
-      "*, creator:players!created_by_player_id(player_id,name,nickname,image_link)",
+      `*, creator:players!created_by_player_id(${PUBLIC_PLAYER_EMBED})`,
     )
     .eq("event_id", eventId)
     .is("deleted_at", null)

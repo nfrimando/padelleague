@@ -4,6 +4,8 @@ import { useEffect, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { ArrowUpRight } from "lucide-react";
 import { supabase } from "@/lib/supabase";
+import { PUBLIC_PLAYER_COLUMNS, applyPlayerIdentity } from "@/lib/playerPrivacy";
+import { loadPlayerDirectory } from "@/lib/usePlayerDirectory";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -115,9 +117,15 @@ async function fetchRecentDebutAvatars(debuts: Map<string, string>): Promise<Ava
   if (ids.length === 0) return [];
   const { data } = await supabase
     .from("players")
-    .select("player_id,name,nickname,image_link,is_public")
+    .select(PUBLIC_PLAYER_COLUMNS)
     .in("player_id", ids);
-  const byId = new Map(((data ?? []) as AvatarPlayer[]).map((p) => [String(p.player_id), p]));
+  const directory = await loadPlayerDirectory();
+  const byId = new Map<string, AvatarPlayer>(
+    ((data ?? []) as unknown as AvatarPlayer[]).map((p) => [
+      String(p.player_id),
+      applyPlayerIdentity(p, directory),
+    ]),
+  );
   return ids.map((id) => byId.get(String(id))).filter((p): p is AvatarPlayer => !!p);
 }
 
@@ -234,10 +242,9 @@ function AvatarStack({
       {players.map((p, i) => {
         const label = p.nickname || p.name || "?";
         const overlap = i > 0 ? "-ml-2.5" : "";
-        // Respect the "Public profile" setting: photos of private players are
-        // only shown to signed-in league members.
+        // Photos are member-only (see src/lib/playerPrivacy.ts).
         const photo =
-          p.image_link && p.image_link !== "null" && (p.is_public || canSeePrivatePhotos)
+          p.image_link && p.image_link !== "null" && canSeePrivatePhotos
             ? p.image_link
             : null;
         return photo ? (

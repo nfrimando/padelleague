@@ -7,6 +7,7 @@ import MatchFiltersCard from "@/components/MatchFiltersCard";
 import { formatEventOptionLabel } from "@/lib/eventLabels";
 import type { LeaderboardRow, LeaderboardEvent } from "@/lib/leaderboardData";
 import { ALL_MATCH_FILTER } from "@/lib/matches";
+import { usePlayerDirectory } from "@/lib/usePlayerDirectory";
 
 type SortMode = "wins" | "ratingChange";
 type SortDir = "asc" | "desc";
@@ -118,9 +119,21 @@ export default function LeaderboardView({
   const [sortMode, setSortMode] = useState<SortMode>("wins");
 
   // Top-20 pool is determined by the active sort mode.
+  // Rows arrive masked from the server; members get real names/photos here.
+  const { directory } = usePlayerDirectory();
+  const rowsWithIdentity = useMemo(
+    () =>
+      rows.map((row) => {
+        const entry = directory.get(row.playerId);
+        return entry
+          ? { ...row, name: entry.name ?? row.name, imageLink: entry.image_link }
+          : row;
+      }),
+    [rows, directory],
+  );
   const limitedRows = useMemo(
-    () => applySortMode(rows, sortMode).slice(0, MAX_LEADERBOARD_ROWS),
-    [rows, sortMode],
+    () => applySortMode(rowsWithIdentity, sortMode).slice(0, MAX_LEADERBOARD_ROWS),
+    [rowsWithIdentity, sortMode],
   );
 
   const totalRows = rows.length;

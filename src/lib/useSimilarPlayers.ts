@@ -2,6 +2,8 @@
 
 import { useEffect, useState } from "react";
 import { supabase } from "@/lib/supabase";
+import { PUBLIC_PLAYER_COLUMNS } from "@/lib/playerPrivacy";
+import { withPlayerIdentities } from "@/lib/usePlayerDirectory";
 import { fetchLatestRatingsByPlayerIds } from "@/lib/ratingLedger";
 
 export type SimilarPlayer = {
@@ -55,9 +57,12 @@ export function useSimilarPlayers(
     setLoading(true);
 
     (async () => {
-      const { data: playerRows, error: playersError } = await supabase
+      const { data: rawPlayerRows, error: playersError } = await supabase
         .from("players")
-        .select("player_id, name, nickname, image_link");
+        .select(PUBLIC_PLAYER_COLUMNS);
+      const playerRows = rawPlayerRows
+        ? await withPlayerIdentities(rawPlayerRows as unknown as PlayerRow[])
+        : null;
 
       if (cancelled) return;
 

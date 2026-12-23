@@ -2,6 +2,19 @@ import { revalidateTag, unstable_cache } from "next/cache";
 import { fetchTiersForCycle } from "@/lib/ladder/ladderCycleTiers";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { getLastNameKey } from "@/lib/utils";
+import {
+  EMPTY_DIRECTORY,
+  PUBLIC_PLAYER_COLUMNS,
+  applyPlayerIdentity,
+} from "@/lib/playerPrivacy";
+
+// Server-rendered for everyone: identity is masked here (nickname only) and
+// LadderView overlays names/photos for members from the directory.
+function maskPlayers(rows: unknown): PlayerRow[] {
+  return ((rows ?? []) as PlayerRow[]).map((p) =>
+    applyPlayerIdentity(p, EMPTY_DIRECTORY),
+  );
+}
 
 export type LadderTier = {
   id: number;
@@ -289,13 +302,13 @@ async function fetchLadderPageDataUncached(): Promise<LadderPageData> {
 
   const { data: playersData, error: playersError } = await db
     .from("players")
-    .select("player_id, name, nickname, image_link, is_ladder_opt_in")
+    .select(PUBLIC_PLAYER_COLUMNS)
     .in("player_id", playerIds);
 
   if (playersError) throw new Error(playersError.message);
 
   const playerInfoMap = new Map<string, PlayerRow>();
-  for (const p of (playersData ?? []) as PlayerRow[]) {
+  for (const p of maskPlayers(playersData)) {
     playerInfoMap.set(String(p.player_id), p);
   }
 
@@ -419,11 +432,11 @@ async function fetchCompletedCycleResults(db: ServerClient): Promise<{
   const playerIds = Array.from(new Set(rows.map((r) => Number(r.player_id))));
   const { data: playersData } = await db
     .from("players")
-    .select("player_id, name, nickname, image_link")
+    .select(PUBLIC_PLAYER_COLUMNS)
     .in("player_id", playerIds);
 
   const playerInfo = new Map<string, PlayerRow>();
-  for (const p of (playersData ?? []) as PlayerRow[]) {
+  for (const p of maskPlayers(playersData)) {
     playerInfo.set(String(p.player_id), p);
   }
 
@@ -523,15 +536,11 @@ async function fetchPendingLadderMatches(
 
   const { data: involvedPlayersData } = await db
     .from("players")
-    .select("player_id, name, nickname")
+    .select(PUBLIC_PLAYER_COLUMNS)
     .in("player_id", Array.from(involvedPlayerIds));
 
   const involvedPlayerMap = new Map(
-    ((involvedPlayersData ?? []) as Array<{
-      player_id: number | string;
-      name: string | null;
-      nickname: string | null;
-    }>).map((p) => [String(p.player_id), p]),
+    maskPlayers(involvedPlayersData).map((p) => [String(p.player_id), p]),
   );
 
   const toPendingPlayer = (id: number | null): LadderPendingMatchPlayer | null => {

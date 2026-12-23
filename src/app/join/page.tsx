@@ -221,7 +221,6 @@ function JoinPageContent() {
 
   const { players: referrerCandidates } = usePlayers({
     orderByName: true,
-    select: "player_id, name, nickname",
   });
 
   useEffect(() => {

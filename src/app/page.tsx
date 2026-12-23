@@ -11,6 +11,8 @@ import MatchCard from "@/components/MatchCard";
 import HomeStats from "./HomeStats";
 import SiteHeader from "@/components/SiteHeader";
 import { supabase } from "@/lib/supabase";
+import { PUBLIC_PLAYER_EMBED, applyTeamIdentities } from "@/lib/playerPrivacy";
+import { loadPlayerDirectory } from "@/lib/usePlayerDirectory";
 import { MatchWithTeams, MatchSet } from "@/lib/types";
 import { useCurrentPlayer } from "@/lib/useCurrentPlayer";
 import { useAuthUser } from "@/lib/useAuthUser";
@@ -101,7 +103,7 @@ export default function HomePage() {
           supabase
             .from("match_teams")
             .select(
-              "*, player_1:player_1_id(player_id,name,nickname,image_link,is_public), player_2:player_2_id(player_id,name,nickname,image_link,is_public)",
+              `*, player_1:player_1_id(${PUBLIC_PLAYER_EMBED}), player_2:player_2_id(${PUBLIC_PLAYER_EMBED})`,
             )
             .in("match_id", matchIds),
           supabase
@@ -113,7 +115,12 @@ export default function HomePage() {
 
         const assembled = assembleMatchesWithTeamsAndSets({
           matches: matchRows as MatchRow[],
-          teamsByMatchId: groupByMatchId((teamsData ?? []) as MatchTeamRow[]),
+          teamsByMatchId: groupByMatchId(
+            applyTeamIdentities(
+              (teamsData ?? []) as MatchTeamRow[],
+              await loadPlayerDirectory(),
+            ),
+          ),
           setsByMatchId: groupByMatchId((setsData ?? []) as MatchSet[]),
           ratingLookup: new Map(),
         });

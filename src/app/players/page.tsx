@@ -1,173 +1,125 @@
 "use client";
 
-import { Suspense, useCallback, useEffect, useMemo, useState } from "react";
-import BackToHome from "@/components/BackToHome";
+import { useMemo, useState } from "react";
+import SiteHeader from "@/components/SiteHeader";
 import PlayerSearchBox from "@/components/PlayerSearchBox";
 import PlayerDiscoveryCard from "@/components/PlayerDiscoveryCard";
 import { usePlayers } from "@/lib/usePlayers";
-import { usePlayerMatchCounts } from "@/lib/usePlayerMatchCounts";
+import { usePlayerCards } from "@/lib/usePlayerCards";
 import { usePlayerSearch } from "@/lib/usePlayerSearch";
-import { Player } from "@/lib/types";
 
-function PlayersPageContent() {
+const PAGE_SIZE = 30;
+
+/**
+ * Every player, most recently active first, with live search. Two requests:
+ * players (public columns, plus the cached member directory) and the
+ * `get_player_cards` RPC (~8 KB gzipped for everyone, cached per session). Names/photos follow the privacy rule
+ * (src/lib/playerPrivacy.ts): visitors see nicknames and initials.
+ */
+export default function PlayersPage() {
   const [search, setSearch] = useState("");
-  const [committedSearch, setCommittedSearch] = useState("");
-  const commitSearch = useCallback((value: string) => {
-    setCommittedSearch(value.trim());
-  }, []);
-  const playerCardHrefBuilder = useCallback((playerId: string) => {
-    return `/players/${encodeURIComponent(playerId)}`;
-  }, []);
+  const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
 
-  const { players, loading } = usePlayers({
-    select: "player_id,name,nickname,image_link",
-  });
-  const filteredPlayers = usePlayerSearch(players, search);
-  const filteredPlayersForGrid = usePlayerSearch(players, committedSearch);
-
-  const [randomPlayers, setRandomPlayers] = useState<Player[]>([]);
-  const pickRandomPlayers = () => {
-    if (players.length === 0) return [];
-    const shuffled = [...players].sort(() => Math.random() - 0.5);
-    return shuffled.slice(0, 9);
-  };
-  useEffect(() => {
-    if (players.length > 0) {
-      setRandomPlayers(pickRandomPlayers());
-    }
-  }, [players]);
-  const handleReroll = () => {
-    setRandomPlayers(pickRandomPlayers());
-  };
-
-  const displayedPlayers = useMemo(() => {
-    if (committedSearch.length > 0) {
-      return filteredPlayersForGrid;
-    }
-
-    return randomPlayers;
-  }, [committedSearch, filteredPlayersForGrid, randomPlayers]);
-
-  const displayedPlayerIds = useMemo(
-    () => displayedPlayers.map((player) => player.player_id),
-    [displayedPlayers],
+  const { players, loading } = usePlayers();
+  const { cards, loading: loadingStats } = usePlayerCards();
+  const playersById = useMemo(
+    () => new Map(players.map((p) => [String(p.player_id), p])),
+    [players],
   );
-  const {
-    matchCountCompleted,
-    latestMatchDates,
-    latestRatings,
-    loading: loadingMatchCounts,
-  } = usePlayerMatchCounts(displayedPlayerIds);
+
+  // Most recent match first; players who never played go last, by name.
+  const sortedPlayers = useMemo(() => {
+    const lastPlayed = (id: string | number) =>
+      cards.get(String(id))?.lastMatchDate ?? "";
+    return [...players].sort((a, b) => {
+      const byDate = lastPlayed(b.player_id).localeCompare(lastPlayed(a.player_id));
+      return byDate !== 0 ? byDate : a.name.localeCompare(b.name);
+    });
+  }, [players, cards]);
+
+  const searchResults = usePlayerSearch(sortedPlayers, search);
+  const isSearching = search.trim().length > 0;
+  const listed = isSearching ? searchResults : sortedPlayers;
+  const visible = listed.slice(0, visibleCount);
+
+  const updateSearch = (value: string) => {
+    setSearch(value);
+    setVisibleCount(PAGE_SIZE);
+  };
 
   return (
-    <>
-      <BackToHome />
+    <div className="min-h-screen bg-[#0E1523]">
+      <SiteHeader />
       <div className="mx-auto w-full max-w-5xl px-4 py-6 sm:px-6">
         <div className="mb-6">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <h1 className="text-2xl font-bold">Players</h1>
-            {committedSearch.length === 0 ? (
-              <button
-                type="button"
-                className="text-xs px-2 py-1 rounded font-semibold bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-100 border border-slate-300 dark:border-slate-600 shadow-sm hover:bg-sky-100 dark:hover:bg-sky-900 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 transition"
-                onClick={handleReroll}
-                disabled={loading || players.length === 0}
-                aria-label="Re-roll players"
-              >
-                Re-roll
-              </button>
-            ) : null}
-          </div>
+          <h1 className="text-2xl font-black italic uppercase tracking-tighter text-white">
+            Players
+          </h1>
           <div className="mt-3">
             <PlayerSearchBox
               value={search}
-              suggestions={filteredPlayers}
+              suggestions={searchResults}
               showSuggestions={false}
               selectedPlayerName={null}
-              maxSuggestions={6}
               placeholder="Search players by name or nickname..."
-              onValueChange={setSearch}
-              onCommitValue={commitSearch}
-              onInputBlur={commitSearch}
-              onClear={() => {
-                setSearch("");
-                setCommittedSearch("");
-              }}
-              onSelectPlayer={(player) => {
-                const selectedName = String(player.name || "").trim();
-                setSearch(selectedName);
-                commitSearch(selectedName);
-              }}
+              onValueChange={updateSearch}
+              onClear={() => updateSearch("")}
+              onSelectPlayer={(player) => updateSearch(String(player.name || ""))}
             />
           </div>
-          <div className="mt-2 text-xs text-slate-500 dark:text-slate-400">
-            {committedSearch.length > 0
-              ? `Showing ${displayedPlayers.length} result${displayedPlayers.length === 1 ? "" : "s"}`
-              : "Showing a random subset. Hit re-roll for a fresh mix."}
-          </div>
+          <p className="mt-2 text-xs text-slate-500">
+            {loading
+              ? "Loading players…"
+              : isSearching
+                ? `${listed.length} result${listed.length === 1 ? "" : "s"}`
+                : `${listed.length} players · most recently active first`}
+          </p>
         </div>
 
-        {players.length === 0 && loading ? (
-          <div className="flex items-center justify-center py-8">
-            <svg
-              className="animate-spin h-6 w-6 text-sky-500"
-              xmlns="http://www.w3.org/2000/svg"
-              fill="none"
-              viewBox="0 0 24 24"
+        <div className="relative min-h-[200px]">
+          {loading && players.length === 0 ? (
+            <div className="absolute inset-0 flex items-center justify-center">
+              <div className="w-6 h-6 border-2 border-[#00C8DC] border-t-transparent rounded-full animate-spin" />
+            </div>
+          ) : visible.length > 0 ? (
+            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">
+              {visible.map((player) => {
+                const id = String(player.player_id);
+                const stats = cards.get(id) ?? null;
+                const partner = stats?.topPartnerId
+                  ? playersById.get(stats.topPartnerId)
+                  : undefined;
+                return (
+                  <PlayerDiscoveryCard
+                    key={id}
+                    player={player}
+                    href={`/players/${encodeURIComponent(id)}`}
+                    stats={stats}
+                    loadingStats={loadingStats}
+                    partnerName={partner ? partner.nickname || partner.name : null}
+                  />
+                );
+              })}
+            </div>
+          ) : (
+            <div className="rounded-2xl border border-dashed border-slate-700 p-6 text-sm text-slate-400">
+              {isSearching ? "No players matched your search." : "No players found."}
+            </div>
+          )}
+        </div>
+
+        {visible.length < listed.length && (
+          <div className="mt-6 flex justify-center">
+            <button
+              type="button"
+              onClick={() => setVisibleCount((n) => n + PAGE_SIZE)}
+              className="rounded-full border border-[#687FA3]/20 bg-[#162032] px-5 py-2 text-xs font-black uppercase tracking-[0.2em] text-[#687FA3] transition-colors hover:border-[#00C8DC]/40 hover:text-[#00C8DC] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#00C8DC]/60"
             >
-              <circle
-                className="opacity-25"
-                cx="12"
-                cy="12"
-                r="10"
-                stroke="currentColor"
-                strokeWidth="4"
-              ></circle>
-              <path
-                className="opacity-75"
-                fill="currentColor"
-                d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z"
-              ></path>
-            </svg>
-          </div>
-        ) : displayedPlayers.length > 0 ? (
-          <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
-            {displayedPlayers.map((player) => (
-              <PlayerDiscoveryCard
-                key={player.player_id}
-                player={player}
-                href={playerCardHrefBuilder(String(player.player_id))}
-                loadingLifetimeMatches={loadingMatchCounts}
-                lifetimeMatches={matchCountCompleted[String(player.player_id)] ?? null}
-                latestMatchDate={
-                  latestMatchDates[String(player.player_id)] ?? null
-                }
-                latestRating={latestRatings[String(player.player_id)] ?? null}
-              />
-            ))}
-          </div>
-        ) : (
-          <div className="rounded border border-dashed border-slate-300 dark:border-slate-700 p-6 text-sm text-slate-600 dark:text-slate-300">
-            {committedSearch.length > 0
-              ? "No players matched your search."
-              : "No active players found."}
+              Show more ({listed.length - visible.length})
+            </button>
           </div>
         )}
       </div>
-    </>
-  );
-}
-
-export default function PlayersPage() {
-  return (
-    <Suspense
-      fallback={
-        <div className="p-6 max-w-xl mx-auto text-sm text-slate-500">
-          Loading players...
-        </div>
-      }
-    >
-      <PlayersPageContent />
-    </Suspense>
+    </div>
   );
 }

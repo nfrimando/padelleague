@@ -45,12 +45,8 @@ export default function ProfileLinkingPanel({
         .order("created_at", { ascending: false })
         .limit(1)
         .maybeSingle(),
-      supabase
-        .from("players")
-        .select("player_id, name, nickname")
-        .is("email", null)
-        .eq("is_profile_complete", true)
-        .order("name", { ascending: true }),
+      // Unclaimed profiles, by name (signed-in users only; see the privacy RPCs).
+      supabase.rpc("get_claimable_players"),
     ]);
 
     const existingClaim = existingClaimResult.data;

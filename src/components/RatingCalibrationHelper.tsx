@@ -25,7 +25,6 @@ export function RatingCalibrationHelper({
 
   const { players } = usePlayers({
     orderByName: true,
-    select: "player_id, name, nickname",
   });
   const suggestions = usePlayerSearch(players, search);
 

@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { supabase } from "@/lib/supabase";
+import { fetchPlayerByEmail } from "@/lib/playerLookup";
 import {
   usePredictableMatches,
   PREDICT_DAYS_AHEAD,
@@ -114,11 +115,9 @@ export default function PredictPage() {
         if (!cancelled) setHasPlayerProfile(undefined);
         return;
       }
-      const { data } = await supabase
-        .from("players")
-        .select("player_id")
-        .eq("email", user.email)
-        .maybeSingle();
+      const { player: data } = await fetchPlayerByEmail<{ player_id: number }>({
+        email: user.email,
+      });
       if (!cancelled) setHasPlayerProfile(data !== null);
     }
     void check();

@@ -5,10 +5,19 @@ export const PLAYER_LOOKUP_REGISTER_SELECT =
 export const PLAYER_LOOKUP_DASHBOARD_SELECT = "*";
 
 type FetchPlayerByEmailOptions = {
+  /** The signed-in user's email. Only used as a "signed in?" guard. */
   email: string | null | undefined;
-  select: string;
+  /** Kept for call-site compatibility; the RPC always returns the full row. */
+  select?: string;
 };
 
+/**
+ * The signed-in user's own `players` row.
+ *
+ * Goes through the `get_my_player` RPC (matches the caller's auth email
+ * server-side) because the browser may not read `players.email` directly; see
+ * the Privacy section of CLAUDE.md.
+ */
 export async function fetchPlayerByEmail<T>(
   options: FetchPlayerByEmailOptions,
 ): Promise<{ player: T | null; error: string | null }> {
@@ -16,11 +25,7 @@ export async function fetchPlayerByEmail<T>(
     return { player: null, error: null };
   }
 
-  const { data, error } = await supabase
-    .from("players")
-    .select(options.select)
-    .eq("email", options.email)
-    .maybeSingle();
+  const { data, error } = await supabase.rpc("get_my_player");
 
   if (error) {
     return {
@@ -29,5 +34,6 @@ export async function fetchPlayerByEmail<T>(
     };
   }
 
-  return { player: (data as T | null) ?? null, error: null };
+  const rows = Array.isArray(data) ? data : data ? [data] : [];
+  return { player: ((rows[0] ?? null) as T | null), error: null };
 }

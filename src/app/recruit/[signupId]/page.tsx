@@ -6,6 +6,7 @@ import SiteHeader from "@/components/SiteHeader";
 import SignInPrompt from "@/components/SignInPrompt";
 import PlayerSearchBox from "@/components/PlayerSearchBox";
 import { supabase } from "@/lib/supabase";
+import { fetchPlayerByEmail } from "@/lib/playerLookup";
 import { usePlayers } from "@/lib/usePlayers";
 import { usePlayerSearch } from "@/lib/usePlayerSearch";
 import { MIN_REFERRER_RATINGS } from "@/lib/recruitConfig";
@@ -724,7 +725,6 @@ function AddReferrerPanel({
 
   const { players } = usePlayers({
     orderByName: true,
-    select: "player_id, name, nickname",
   });
   const filtered = players.filter(
     (p) => !existingPlayerIds.includes(Number(p.player_id)),
@@ -1154,11 +1154,9 @@ export default function RecruitPage() {
     } = await supabase.auth.getUser();
 
     if (user?.email) {
-      const { data: playerRow } = await supabase
-        .from("players")
-        .select("player_id")
-        .eq("email", user.email)
-        .maybeSingle();
+      const { player: playerRow } = await fetchPlayerByEmail<{ player_id: number }>({
+        email: user.email,
+      });
       if (playerRow) {
         setCurrentPlayerId(playerRow.player_id as number);
       }

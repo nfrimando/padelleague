@@ -133,7 +133,6 @@ function AddCalibratorPanel({
 
   const { players } = usePlayers({
     orderByName: true,
-    select: "player_id, name, nickname",
   });
   const filtered = players.filter(
     (p) => !existingPlayerIds.includes(Number(p.player_id)) && Number(p.player_id) !== requestorPlayerId,

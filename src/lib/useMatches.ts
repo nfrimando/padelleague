@@ -10,6 +10,8 @@ import {
   MatchTeamRow,
 } from "@/lib/matchAssembly";
 import { supabase } from "@/lib/supabase";
+import { PUBLIC_PLAYER_EMBED, applyTeamIdentities } from "@/lib/playerPrivacy";
+import { loadPlayerDirectory } from "@/lib/usePlayerDirectory";
 import { MatchSet, MatchWithTeams } from "@/lib/types";
 
 const MATCH_ID_CHUNK_SIZE = 100;
@@ -100,7 +102,7 @@ export function useMatches(options: UseMatchesOptions = {}, enabled = true) {
             supabase
               .from("match_teams")
               .select(
-                "*, player_1:player_1_id(player_id,name,nickname,image_link,is_public), player_2:player_2_id(player_id,name,nickname,image_link,is_public)",
+                `*, player_1:player_1_id(${PUBLIC_PLAYER_EMBED}), player_2:player_2_id(${PUBLIC_PLAYER_EMBED})`,
               )
               .in("match_id", idChunk),
             supabase
@@ -131,7 +133,10 @@ export function useMatches(options: UseMatchesOptions = {}, enabled = true) {
           ratingsAccumulator.push(...((ratingsData || []) as MatchRatingRow[]));
         }
 
-        const typedTeamsData = teamsAccumulator;
+        const typedTeamsData = applyTeamIdentities(
+          teamsAccumulator,
+          await loadPlayerDirectory(),
+        );
         const typedSetsData = setsAccumulator;
         const typedRatingsData = ratingsAccumulator;
 

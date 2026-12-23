@@ -6,9 +6,9 @@ type LatestRatingRow = {
 };
 
 // Canonical "current rating" lookup for a set of players: the most recent
-// player_rating_events row per player (occurred_at desc, then created_at desc — the
-// first row seen for a player is their latest). Works with any Supabase client
-// (anon or service-role) since player_rating_events grants public SELECT. Use this
+// player_rating_events row per player (occurred_at desc, then created_at desc), via
+// the `get_latest_ratings` RPC. Works with any Supabase client (anon or
+// service-role). Use this
 // instead of trusting a "latest_rating" field from an RPC, so every call site stays
 // in sync with the ledger (including non-match events like recalibration).
 export async function fetchLatestRatingsByPlayerIds(
@@ -26,12 +26,11 @@ export async function fetchLatestRatingsByPlayerIds(
   );
   if (numericIds.length === 0) return result;
 
-  const { data, error } = await client
-    .from("player_rating_events")
-    .select("player_id, rating_after")
-    .in("player_id", numericIds)
-    .order("occurred_at", { ascending: false, nullsFirst: false })
-    .order("created_at", { ascending: false });
+  // One row per player, computed in the DB: selecting every ledger row and
+  // keeping the first per player silently truncated at the API's 1000-row cap.
+  const { data, error } = await client.rpc("get_latest_ratings", {
+    p_ids: numericIds,
+  });
 
   if (error || !data) return result;
 

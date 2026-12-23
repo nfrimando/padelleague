@@ -41,7 +41,7 @@ Until a page or domain has been revamped, the existing rules in `CLAUDE.md` stil
 
 ## Status
 
-**Next up:** `/players` and `/players/[id]` (page 2). The setup schema baseline is still open; do it before the first schema change.
+**Next up:** apply the privacy **contract** migration (`20261224000002`) once the privacy code is deployed (see *0. Privacy lockdown*), then `/leaderboard` (page 3). The setup schema baseline is still open.
 
 **Navbar note:** since 2026-12-23 the nav shows only Players, Matches and Courts. Events (5), Ladder (8), Predict (9) and Tools (10) are reachable only by URL or from the dashboard. Each of their reviews should decide whether the page keeps an entry point, moves elsewhere or is removed.
 
@@ -51,11 +51,36 @@ Until a page or domain has been revamped, the existing rules in `CLAUDE.md` stil
   - Nav is now Players / Matches / Courts.
   - Removed the sponsors section, the events button and the events stat card.
   - Cleaned up the home page code and removed the header's prediction query.
+- 2026-12-24: **Privacy lockdown (0) code done.** The expand RPCs are live in prod; the contract migration waits for the deploy.
+- 2026-12-24: **Page 2 (`/players`, `/players/[id]`) done.**
+- 2026-12-24: Redesigned the `/players` cards ("trading cards") on the new `get_player_cards` RPC.
 
 ---
 
 ## Setup (before the first page)
 - [ ] Snapshot the prod schema plus row counts as a baseline (`supabase db query --linked`, run from a scratch dir). Save it under `docs/`.
+
+## 0. [ ] Privacy lockdown *(added 2026-12-24; ticks when the contract migration is applied)*
+- **Rule (user decision):** only signed-in members (auth email linked to a `players` row) and admins see real names, photos and contact details. Visitors and signed-in non-members see **nicknames and initials**. The `is_public` toggle no longer unlocks anything for visitors.
+- **Why:** a prod audit found anon (the key in the JS bundle) could read every `players` column, including email and phone, plus `webhook_events`, `player_claims`, `signups_players`, `signups_events` and `predictions.email`.
+- **Code:**
+  - `src/lib/playerPrivacy.ts`: `PUBLIC_PLAYER_COLUMNS`, `PUBLIC_PLAYER_EMBED`, `applyPlayerIdentity`, `applyTeamIdentities`, `overlayPlayerIdentitiesDeep`.
+  - `src/lib/usePlayerDirectory.ts`: `usePlayerDirectory`, `loadPlayerDirectory`, `withPlayerIdentities`. One cached `get_player_directory` call per session; it returns rows only for members.
+  - Every browser read of `players` selects public columns only and overlays identity. Server-rendered leaderboard and ladder data is masked, and the client overlays it for members.
+  - `src/app/api/_lib/viewerPrivacy.ts` (`callerIsMember`, `maskPlayerForViewer`): for API routes that return players to possibly-anonymous callers (the public event roster).
+  - `fetchPlayerByEmail` now calls `get_my_player`. Prediction reads filter by `player_id`. Claim flows use `get_claimable_players`.
+- **Migrations:**
+  - `20261224000000` (applied): `is_member`, `get_player_directory`, `get_my_player`, and masked `get_predictor_leaderboard` / `get_similar_players` (now security definer).
+  - `20261224000001` (applied): `get_claimable_players`.
+  - `20261224000003` (applied): `get_latest_ratings`. It fixes `fetchLatestRatingsByPlayerIds` silently truncating at the 1000-row API cap. The ledger has 3,259 rows, and the old call covered only 121 of 166 players. Parity check: 0 diffs.
+  - `20261224000004` (applied): `get_player_cards`, the `/players` card stats. Measured: 129 ms, ~8 KB gzipped for all 177 players, and 0 diffs against `get_latest_ratings` and `get_player_summary`.
+  - `20261224000002` (**NOT applied, contract**): column grants on `players` and `predictions`, drop public reads of `webhook_events` and `signups_players`, own-rows-or-admin on `player_claims` and `signups_events`. **Apply only after the code is deployed.** A rolled-back dry run in prod passed for anon, member and non-member.
+- **Trade-offs:**
+  - Signed-in non-members can still list *unclaimed* profiles by real name (`get_claimable_players`), so they can find and claim their own profile.
+  - `/join` referrer picking shows nicknames to applicants.
+- **Open:**
+  - The `is_public` toggle is now meaningless. Decide whether to remove it in the Dashboard review (7).
+  - The `player_claims` "admins can …" ALL policy has no USING clause. Check it in the Membership review (6).
 
 ## Page checklist
 
@@ -92,11 +117,31 @@ The order is public pages, then member flows, then admin. The tables listed are 
     - Deleted the no-op scroll state and the unused `useUnvotedUpcomingCount` hook.
     - The header now makes no data queries beyond auth.
 
-### 2. [ ] `/players` and `/players/[id]` Player browse and profile
-- **Files:** `src/app/players/page.tsx` (173), `src/app/players/[id]/page.tsx` (691)
-- **Tables:** players, player_rating_events, matches, match_teams, match_sets, events. RPC `get_player_summary`.
-- **Known issues:** *(found 2026-12-24)* The profile's "Most played partners" chips show private players' photos to signed-out visitors. Use `useViewerIsMember` and the same rule as `MatchCard`.
-- **Decisions:** —
+### 2. [x] `/players` and `/players/[id]` Player browse and profile
+- **Files:** `src/app/players/page.tsx` (~125), `src/app/players/[id]/` (`page.tsx` ~150, `ProfileHero`, `PartnersCard`, `MatchHistory`), `src/lib/usePlayerProfile.ts`
+- **Tables:** players (public columns + directory), player_rating_events, matches, match_teams, match_sets, events. RPCs `get_player_summary`, `get_latest_ratings`, `get_player_directory`.
+- **Decisions (2026-12-24):**
+  - **Browse:**
+    - Shows every player, most recently active first, with live search and "Show more" (30 at a time). It makes 3 requests.
+    - Re-roll and the random subset are removed. It now uses `SiteHeader` and no light-mode classes.
+  - **Cards (`PlayerDiscoveryCard`, a "trading card"):**
+    - Header: a band that shows activity (a cyan glow if the player played in the last 30 days, otherwise slate; no rainbow per-player hues, by user decision), with an inline sparkline (last 12 ledger ratings), the avatar (photo for members, initials otherwise), the rating and its 30-day ▲/▼ change.
+    - Body: name and nickname, a streak chip (3 or more in a row), last-5 form dots and win %.
+    - Footer: go-to partner × matches, "Since <year>", and match count · last played with an activity dot (played in the last 30 days).
+    - **No rank** (user decision).
+    - Data comes from one cached RPC, `get_player_cards` (via `usePlayerCards`), so the page makes 2 requests in total.
+    - The grid is 2 / 3 / 4 columns.
+  - **Profile keeps:** hero (rating, Matches/Wins/Win rate), preferred side, country + WhatsApp (members only, via the directory), most played partners, and match history with filters and infinite scroll.
+  - **Profile removes:** the "Most Recent · event" strip and the 5-point sparkline.
+  - **Profile adds:**
+    - The full rating chart (`ProgressionSection` with `showMatchCards={false}`, over all ledger events).
+    - W–L on partner chips.
+    - Rivalries (`RivalriesSection`).
+    - Stats come from `useDashboardStats(..., Infinity)`, the same derivation as the dashboard.
+  - **Code:**
+    - `usePlayerProfile` replaces `usePlayerProfileStats` + `useMatchSetsLoader` (both deleted). It loads one player rather than all of them.
+    - Filters no longer write eager `event=all&type=all` defaults into the URL.
+    - The partner-photo privacy issue is fixed by the lockdown.
 
 ### 3. [ ] `/leaderboard`
 - **Files:** `src/app/leaderboard/page.tsx`, `src/components/LeaderboardView.tsx` (330), `src/lib/leaderboardData.ts`
@@ -108,7 +153,7 @@ The order is public pages, then member flows, then admin. The tables listed are 
 - **Tables:** matches, match_teams, match_sets, match_player_ratings, events
 - **Known issues:** *(found 2026-12-24)* Some components render `player.image_link` without checking `is_public`, although the Public profile toggle promises that only members can see private photos.
   - **Fixed in `MatchCard` (2026-12-24).**
-  - Still to check: `TeamPlayerLine`.
+  - `TeamPlayerLine` and other renderers: covered by the privacy lockdown (0), because the data is masked at the source.
 - **Decisions:** —
 
 ### 5. [ ] `/events` and `/events/[event_id]` Events, registration and payment
@@ -235,4 +280,5 @@ These are things no single page owns. Resolve each one during the page in bracke
 - **Tests:** only 12 test files. Add tests around logic before changing it: rating, ladder, payments webhook.
 - **Rating ledger:** `player_rating_events` is good. Keep it as the model for other ledgers.
 - **`players.created_at` is not a join date.** Every row is from the 2026-04-11 import, while matches date back to 2024-07. Use the first completed match, or add a real `joined_at`, for anything about when people joined.
-- **Photo privacy:** any component that shows `image_link` must respect `is_public`, unless the viewer is a member. See the Matches (4) known issue.
+- **Player privacy (members-only identity):** see *0. Privacy lockdown*. Select only `PUBLIC_PLAYER_COLUMNS` from `players` in browser code, and get names/photos through `usePlayerDirectory` / `applyPlayerIdentity`.
+- **Lint baseline is not green:** ~38 pre-existing errors (mostly `react-hooks/set-state-in-effect`) as of 2026-12-24. Don't add new ones. Fix them per page.

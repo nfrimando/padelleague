@@ -34,6 +34,16 @@ A player's **current/effective rating** is the most recent `player_rating_events
 
 Apply the ledger rule everywhere current rating / progression is read — win probability, leaderboard, dashboard, player profiles, player cards.
 
+## Player Privacy (members-only identity)
+
+Only signed-in **members** (auth email linked to a `players` row) and admins see players' real names, photos and contact details. Everyone else sees **nicknames and initials**. This is enforced by DB column grants (contract migration `20261224000002`).
+
+- Browser code may select only `PUBLIC_PLAYER_COLUMNS` / `PUBLIC_PLAYER_EMBED` from `players` (`src/lib/playerPrivacy.ts`). Never select or filter on `name`, `email`, `image_link`, `phone_*`, `country` or `preferred_side` from the browser.
+- Get identity through the directory: `usePlayerDirectory` / `loadPlayerDirectory` / `withPlayerIdentities` (`src/lib/usePlayerDirectory.ts`), and `applyPlayerIdentity` / `applyTeamIdentities`. Server-rendered data is masked with `EMPTY_DIRECTORY`, and the client overlays it (`overlayPlayerIdentitiesDeep`).
+- The signed-in user's own row comes from `fetchPlayerByEmail` → RPC `get_my_player`.
+- API routes that return players to possibly-anonymous callers via the service client must use `maskPlayerForViewer` / `callerIsMember` (`src/app/api/_lib/viewerPrivacy.ts`).
+- The `is_public` setting does not unlock anything for visitors.
+
 ## Rating System
 
 V3 is an ELO-inspired algorithm in `src/lib/ratings/v3/calculate.ts`:
@@ -49,8 +59,8 @@ This rewards dominant wins (6-0 6-0) over squeaky wins (7-6 7-6).
 ## Routes
 
 - `/` — public homepage with live stats and recent matches
-- `/players` — player search (random subset shown; user can search/reroll)
-- `/players/[id]` — player profile with match history and rating sparkline
+- `/players` — every player as a "trading card" (most recently active first, live search); stats from the `get_player_cards` RPC
+- `/players/[id]` — player profile: hero, full rating chart, partners, rivalries, match history
 - `/leaderboard` — server-rendered; filtered by event and match type
 - `/matches` — match list + calendar view
 - `/events` — all events grouped by status
@@ -73,6 +83,7 @@ This rewards dominant wins (6-0 6-0) over squeaky wins (7-6 7-6).
 **Hooks** — use these before writing new fetch logic:
 
 Auth / current user:
+- `src/lib/useViewerIsMember.ts` — is the viewer a member (cached; backed by the directory)
 - `src/lib/useCurrentPlayer.ts` — **always use this first** when any component needs to know the signed-in user or their player record. Returns `{ user, player, isLinked, isLoading }`. `isLinked` is `true` when the auth email maps to a row in `players`. Never re-implement this fetch inline.
 - `src/lib/useAuthUser.ts` — fast, UI-only "is someone signed in?" (local session, no network, module-cached). Use for nav/CTA chrome that must not flicker; use `useCurrentPlayer` when you need the player row.
 
@@ -81,6 +92,9 @@ Players:
 - `src/lib/usePlayerSearch.ts` — client-side filter by name/nickname
 - `src/lib/usePlayerMatchCounts.ts` — match counts + latest rating (latest rating overridden from the `player_rating_events` ledger)
 - `src/lib/usePlayerMatches.ts` — all matches for a player
+- `src/lib/usePlayerProfile.ts` — one player's profile data (identity-applied player, matches with teams and sets, ledger events). Derive stats with `useDashboardStats`.
+- `src/lib/usePlayerCards.ts` — card stats for every player (form, streak, sparkline, 30-day change, top partner), one cached RPC call. No identity fields.
+- `src/lib/usePlayerDirectory.ts` — member-only identity directory (see Player Privacy)
 - `src/lib/usePlayerRatingEvents.ts` — **the ledger hook**: a player's rating events (oldest→newest) + `latestRating`. Use for current rating + progression. Pair with `describeRatingEvent` (`src/lib/ratingEventDisplay.ts`) to render hover detail.
 
 Matches:

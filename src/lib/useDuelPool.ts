@@ -2,6 +2,8 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { supabase } from "@/lib/supabase";
+import { PUBLIC_PLAYER_COLUMNS } from "@/lib/playerPrivacy";
+import { withPlayerIdentities } from "@/lib/usePlayerDirectory";
 import { fetchLatestRatingsByPlayerIds } from "@/lib/ratingLedger";
 
 export type DuelPoolPlayer = {
@@ -41,10 +43,13 @@ export function useDuelPool(): UseDuelPoolResult {
     setLoading(true);
 
     (async () => {
-      const { data: rows, error } = await supabase
+      const { data: rawRows, error } = await supabase
         .from("players")
-        .select("player_id, name, nickname, image_link, preferred_side")
+        .select(PUBLIC_PLAYER_COLUMNS)
         .eq("is_duel_roulette_opt_in", true);
+      const rows = rawRows
+        ? await withPlayerIdentities(rawRows as unknown as DuelPoolRow[])
+        : null;
 
       if (cancelled) return;
 

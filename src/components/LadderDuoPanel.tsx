@@ -68,7 +68,7 @@ export default function LadderDuoPanel({ cycleOpen }: { cycleOpen: boolean }) {
   const [partner, setPartner] = useState<Player | null>(null);
   const [search, setSearch] = useState("");
   const [duoName, setDuoName] = useState("");
-  const { players } = usePlayers({ enabled: inviteOpen, orderByName: true, select: "player_id, name, nickname, image_link" });
+  const { players } = usePlayers({ enabled: inviteOpen, orderByName: true });
   const suggestions = usePlayerSearch(players, search);
 
   const [renaming, setRenaming] = useState<{ duoId: number; value: string } | null>(null);

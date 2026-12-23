@@ -1,6 +1,8 @@
 import { useEffect, useState } from "react";
 import { resolvePreMatchRatings } from "@/lib/resolvePreMatchRatings";
 import { supabase } from "@/lib/supabase";
+import { PUBLIC_PLAYER_COLUMNS } from "@/lib/playerPrivacy";
+import { withPlayerIdentities } from "@/lib/usePlayerDirectory";
 import { LoadedMatchDetails, MatchPlayerSummary } from "@/lib/types";
 
 type MatchStatusValue = "assigned" | "completed" | "scheduled" | "forfeit" | "cancelled";
@@ -116,13 +118,21 @@ export function useLoadedMatchDetails({ matchId, enabled }: Options): Result {
 
       const uniquePlayerIds = Array.from(new Set(playerIds));
 
-      const { data: playersRows, error: playersError } =
+      const { data: rawPlayersRows, error: playersError } =
         uniquePlayerIds.length > 0
           ? await supabase
               .from("players")
-              .select("player_id,name,nickname,initial_rating")
+              .select(PUBLIC_PLAYER_COLUMNS)
               .in("player_id", uniquePlayerIds)
           : { data: [], error: null };
+      const playersRows = await withPlayerIdentities(
+        (rawPlayersRows ?? []) as unknown as {
+          player_id: number;
+          name: string;
+          nickname: string | null;
+          initial_rating: number | null;
+        }[],
+      );
 
       if (cancelled) return;
 

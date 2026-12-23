@@ -23,6 +23,8 @@ type Props = {
   currentStreak: DashboardStats["currentStreak"];
   playerId: string;
   loading: boolean;
+  /** Horizontal per-match cards under the chart (off where a match list is shown anyway). */
+  showMatchCards?: boolean;
 };
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
@@ -444,6 +446,7 @@ export default function ProgressionSection({
   currentStreak,
   playerId,
   loading,
+  showMatchCards = true,
 }: Props) {
   const hasData = chartData.length >= 2;
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -616,7 +619,7 @@ export default function ProgressionSection({
       </div>
 
       {/* Horizontal scrollable match cards */}
-      {!loading && chartData.length > 0 && (
+      {showMatchCards && !loading && chartData.length > 0 && (
         <div className="border-t border-[#687FA3]/10 pt-5">
           <p className="text-[9px] font-black uppercase tracking-[0.3em] text-[#687FA3] mb-3">
             Match History

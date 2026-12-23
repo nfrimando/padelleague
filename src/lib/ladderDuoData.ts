@@ -1,5 +1,10 @@
 import { unstable_cache } from "next/cache";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
+import {
+  EMPTY_DIRECTORY,
+  PUBLIC_PLAYER_COLUMNS,
+  applyPlayerIdentity,
+} from "@/lib/playerPrivacy";
 import { fetchTiersForCycle } from "@/lib/ladder/ladderCycleTiers";
 import { isMissingTableError } from "@/lib/ladder/ladderSchema";
 import { duoDisplayName } from "@/lib/ladder/ladderDuoShared";
@@ -117,8 +122,11 @@ async function loadPlayers(db: SupabaseClient, ids: number[]): Promise<Map<numbe
   const map = new Map<number, LadderDuoPlayer>();
   const unique = Array.from(new Set(ids));
   if (unique.length === 0) return map;
-  const { data } = await db.from("players").select("player_id, name, nickname, image_link").in("player_id", unique);
-  for (const p of (data ?? []) as PlayerRow[]) {
+  const { data } = await db.from("players").select(PUBLIC_PLAYER_COLUMNS).in("player_id", unique);
+  // Masked for everyone here; LadderDuoView overlays names for members.
+  for (const p of ((data ?? []) as unknown as PlayerRow[]).map((row) =>
+    applyPlayerIdentity(row, EMPTY_DIRECTORY),
+  )) {
     map.set(Number(p.player_id), {
       player_id: String(p.player_id),
       name: p.name ?? "Unknown",

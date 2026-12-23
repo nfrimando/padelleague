@@ -3,19 +3,19 @@
 import { useEffect, useState } from "react";
 import { supabase } from "@/lib/supabase";
 import { Player } from "@/lib/types";
+import { PUBLIC_PLAYER_COLUMNS, applyPlayerIdentity } from "@/lib/playerPrivacy";
+import { loadPlayerDirectory } from "@/lib/usePlayerDirectory";
 
 type UsePlayersOptions = {
   enabled?: boolean;
   orderByName?: boolean;
-  select?: string;
 };
 
+// Players with identity applied: members get real names/photos (via the
+// directory), everyone else nicknames only. See src/lib/playerPrivacy.ts.
+
 export function usePlayers(options: UsePlayersOptions = {}) {
-  const {
-    enabled = true,
-    orderByName = false,
-    select = "*",
-  } = options;
+  const { enabled = true, orderByName = false } = options;
   const [players, setPlayers] = useState<Player[]>([]);
   const [loading, setLoading] = useState(enabled !== false);
   const [error, setError] = useState<string | null>(null);
@@ -34,13 +34,10 @@ export function usePlayers(options: UsePlayersOptions = {}) {
       setLoading(true);
       setError(null);
 
-      let query = supabase.from("players").select(select);
-
-      if (orderByName) {
-        query = query.order("name", { ascending: true });
-      }
-
-      const { data, error: fetchError } = await query;
+      const [{ data, error: fetchError }, directory] = await Promise.all([
+        supabase.from("players").select(PUBLIC_PLAYER_COLUMNS),
+        loadPlayerDirectory(),
+      ]);
 
       if (!isMounted) {
         return;
@@ -50,7 +47,13 @@ export function usePlayers(options: UsePlayersOptions = {}) {
         setPlayers([]);
         setError(fetchError.message || "Failed to load players");
       } else {
-        setPlayers((data || []) as unknown as Player[]);
+        const rows = ((data || []) as unknown as Player[]).map((p) =>
+          applyPlayerIdentity(p, directory),
+        );
+        if (orderByName) {
+          rows.sort((a, b) => a.name.localeCompare(b.name));
+        }
+        setPlayers(rows);
       }
 
       setLoading(false);
@@ -61,7 +64,7 @@ export function usePlayers(options: UsePlayersOptions = {}) {
     return () => {
       isMounted = false;
     };
-  }, [enabled, orderByName, select]);
+  }, [enabled, orderByName]);
 
   return {
     players,

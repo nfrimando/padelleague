@@ -1,5 +1,8 @@
 import { useEffect, useState } from "react";
 import { supabase } from "./supabase";
+import { fetchPlayerByEmail } from "@/lib/playerLookup";
+import { PUBLIC_PLAYER_COLUMNS } from "@/lib/playerPrivacy";
+import { withPlayerIdentities } from "@/lib/usePlayerDirectory";
 import { fetchLatestRatingsByPlayerIds } from "./ratingLedger";
 import type { PredictableMatch, PredictablePlayer } from "./usePredictableMatches";
 import type { UserPick } from "./usePredictions";
@@ -52,13 +55,18 @@ export function useUserPredictionHistory(email: string | null) {
 
     void (async () => {
       // Fetch predictions + results
+      // Own picks by player_id: predictions.email is not readable from the browser.
+      const { player: myPlayer } = await fetchPlayerByEmail<{ player_id: number }>({
+        email,
+      });
+      if (cancelled) return;
       const { data: predRows, error: predErr } = await supabase
         .from("predictions")
         .select(
           `id, match_id, prediction, pick_probability, created_at,
            prediction_results(was_correct, points_awarded)`,
         )
-        .eq("email", email)
+        .eq("player_id", myPlayer?.player_id ?? -1)
         .eq("type", "winning_team")
         .order("created_at", { ascending: false });
 
@@ -155,10 +163,10 @@ export function useUserPredictionHistory(email: string | null) {
       // always comes from the player_rating_events ledger (not an RPC) so it reflects
       // non-match events like recalibration; rating_pre for completed matches stays
       // sourced from match_player_ratings, untouched.
-      const [{ data: playerRows }, latestRatingByPlayer, { data: preRatingRows }] = await Promise.all([
+      const [{ data: rawPlayerRows }, latestRatingByPlayer, { data: preRatingRows }] = await Promise.all([
         supabase
           .from("players")
-          .select("player_id,name,nickname,image_link,initial_rating")
+          .select(PUBLIC_PLAYER_COLUMNS)
           .in("player_id", allPlayerIds),
         fetchLatestRatingsByPlayerIds(supabase, allPlayerIds),
         completedMatchIds.length > 0
@@ -169,6 +177,17 @@ export function useUserPredictionHistory(email: string | null) {
           : Promise.resolve({ data: [], error: null }),
       ]);
 
+      if (cancelled) return;
+
+      const playerRows = await withPlayerIdentities(
+        (rawPlayerRows ?? []) as unknown as {
+          player_id: number;
+          name: string;
+          nickname: string | null;
+          image_link: string | null;
+          initial_rating: number | null;
+        }[],
+      );
       if (cancelled) return;
 
       // Build pre-rating map keyed by `${matchId}_${playerId}`, preferring v3 > v2 > other

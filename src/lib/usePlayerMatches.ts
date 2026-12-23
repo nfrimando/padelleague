@@ -10,6 +10,8 @@ import {
   normalizeId,
 } from "@/lib/matchAssembly";
 import { supabase } from "@/lib/supabase";
+import { PUBLIC_PLAYER_EMBED, applyTeamIdentities } from "@/lib/playerPrivacy";
+import { loadPlayerDirectory } from "@/lib/usePlayerDirectory";
 import { MatchSet, MatchWithTeams } from "@/lib/types";
 
 type RatingHistoryPoint = {
@@ -105,7 +107,7 @@ export function usePlayerMatches(playerId: string | null) {
           supabase
             .from("match_teams")
             .select(
-              "*, player_1:player_1_id(player_id,name,nickname,image_link,is_public), player_2:player_2_id(player_id,name,nickname,image_link,is_public)",
+              `*, player_1:player_1_id(${PUBLIC_PLAYER_EMBED}), player_2:player_2_id(${PUBLIC_PLAYER_EMBED})`,
             )
             .in("match_id", matchIds),
           supabase
@@ -140,7 +142,10 @@ export function usePlayerMatches(playerId: string | null) {
         }
 
         const typedMatchesData = (matchesData || []) as MatchRow[];
-        const typedAllTeamsData = (allTeamsData || []) as MatchTeamRow[];
+        const typedAllTeamsData = applyTeamIdentities(
+          (allTeamsData || []) as MatchTeamRow[],
+          await loadPlayerDirectory(),
+        );
         const typedMatchSetsData = (matchSetsData || []) as MatchSet[];
         const typedMatchRatingsData =
           (matchRatingsData || []) as MatchRatingRow[];

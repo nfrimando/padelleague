@@ -69,6 +69,8 @@ export function useDashboardStats(
   playerId: string | null,
   latestRating: number | null,
   ratingEvents: PlayerRatingEvent[],
+  /** How many of the latest ledger events to chart (profile pages pass Infinity). */
+  chartLimit = 20,
 ): DashboardStats {
   return useMemo(() => {
     const empty: DashboardStats = {
@@ -102,13 +104,15 @@ export function useDashboardStats(
     const winRate =
       totalMatches > 0 ? Math.round((wins / totalMatches) * 100) : 0;
 
-    // ── Chart data (last 20 rating events, chronological) from the ledger ─────
+    // ── Chart data (last `chartLimit` rating events, chronological) from the ledger ─
     // Authoritative rating_after / rating_delta per event; match events join back to the
     // loaded matches by source_id for rich hovers. The initial_rating event is the origin.
     const matchesById = new Map<string, MatchWithTeams>(
       matches.map((m) => [String(m.match_id), m]),
     );
-    const chartData: ChartPoint[] = ratingEvents.slice(-20).map((event, i) => ({
+    const chartData: ChartPoint[] = ratingEvents
+      .slice(Number.isFinite(chartLimit) ? -chartLimit : 0)
+      .map((event, i) => ({
       index: i + 1,
       rating: event.ratingAfter,
       delta: event.ratingDelta,
@@ -238,5 +242,5 @@ export function useDashboardStats(
       opponentStats,
       partnerStats,
     };
-  }, [matches, playerId, latestRating, ratingEvents]);
+  }, [matches, playerId, latestRating, ratingEvents, chartLimit]);
 }

@@ -7,6 +7,8 @@ import PlayerCard from "@/components/PlayerCard";
 import LadderOptInBanner from "@/components/LadderOptInBanner";
 import LadderQueuePanel from "@/components/LadderQueuePanel";
 import { LADDER_ROULETTE_ENABLED } from "@/lib/ladder/ladderQueueShared";
+import { overlayPlayerIdentitiesDeep } from "@/lib/playerPrivacy";
+import { usePlayerDirectory } from "@/lib/usePlayerDirectory";
 import LadderResultsPanel from "@/components/LadderResultsPanel";
 import LadderDuoView from "@/components/LadderDuoView";
 import { tierIconSrc, StarBadge, CushionBadge } from "@/components/LadderTierBadge";
@@ -598,9 +600,15 @@ function LadderViewContent({
 }
 
 export default function LadderView(props: LadderViewProps) {
+  // Server data is masked (nicknames); members get real names/photos here.
+  const { directory } = usePlayerDirectory();
+  const withIdentity = useMemo(
+    () => overlayPlayerIdentitiesDeep(props, directory),
+    [props, directory],
+  );
   return (
     <Suspense fallback={null}>
-      <LadderViewContent {...props} />
+      <LadderViewContent {...withIdentity} />
     </Suspense>
   );
 }

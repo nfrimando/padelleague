@@ -1,5 +1,10 @@
 import { unstable_cache } from "next/cache";
 import { createClient } from "@supabase/supabase-js";
+import {
+  EMPTY_DIRECTORY,
+  PUBLIC_PLAYER_COLUMNS,
+  applyPlayerIdentity,
+} from "@/lib/playerPrivacy";
 import { fetchLatestRatingsByPlayerIds } from "@/lib/ratingLedger";
 
 export type LeaderboardRow = {
@@ -152,7 +157,7 @@ async function fetchLeaderboardData(eventId: number | "ALL", matchType: string):
   const [{ data: playersData, error: playersError }, latestRatingByPlayer] = await Promise.all([
     db
       .from("players")
-      .select("player_id, name, nickname, image_link")
+      .select(PUBLIC_PLAYER_COLUMNS)
       .in("player_id", numericIds),
     fetchLatestRatingsByPlayerIds(db, numericIds),
   ]);
@@ -160,8 +165,10 @@ async function fetchLeaderboardData(eventId: number | "ALL", matchType: string):
   if (playersError) throw new Error(playersError.message);
 
   const playerInfoMap: Record<string, PlayerRow> = {};
-  for (const p of (playersData ?? []) as PlayerRow[]) {
-    playerInfoMap[String(p.player_id)] = p;
+  // Server-rendered for everyone, so identity is masked here (nickname only);
+  // LeaderboardView fills in names/photos for members from the directory.
+  for (const p of (playersData ?? []) as unknown as PlayerRow[]) {
+    playerInfoMap[String(p.player_id)] = applyPlayerIdentity(p, EMPTY_DIRECTORY);
   }
 
   const rows: LeaderboardRow[] = [];

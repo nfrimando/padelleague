@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { supabase } from "@/lib/supabase";
+import { fetchPlayerByEmail } from "@/lib/playerLookup";
 
 export type UserPick = {
   id: string;
@@ -25,10 +26,15 @@ export function usePredictions(email: string | null, matchIds: number[]) {
     async function load() {
       setLoading(true);
 
+      // Own picks by player_id: predictions.email is not readable from the browser.
+      const { player: myPlayer } = await fetchPlayerByEmail<{ player_id: number }>({
+        email,
+      });
+      if (cancelled) return;
       const { data, error } = await supabase
         .from("predictions")
         .select("id,match_id,prediction,pick_probability,voided_at")
-        .eq("email", email!)
+        .eq("player_id", myPlayer?.player_id ?? -1)
         .in("match_id", matchIds)
         .eq("type", "winning_team")
         .order("created_at", { ascending: false });

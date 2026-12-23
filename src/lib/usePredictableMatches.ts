@@ -2,6 +2,8 @@
 
 import { useEffect, useState } from "react";
 import { supabase } from "@/lib/supabase";
+import { PUBLIC_PLAYER_COLUMNS } from "@/lib/playerPrivacy";
+import { withPlayerIdentities } from "@/lib/usePlayerDirectory";
 import { computeV3ExpectedWinProbability } from "@/lib/ratings/v3/calculate";
 
 export const PREDICT_DAYS_BACK = 3;
@@ -138,10 +140,19 @@ export function usePredictableMatches() {
       const allPlayerIds = Array.from(playerIdSet);
 
       // Fetch player info — include initial_rating as fallback for players with no ledger events yet
-      const { data: playerRows } = await supabase
+      const { data: rawPlayerRows } = await supabase
         .from("players")
-        .select("player_id,name,nickname,image_link,initial_rating")
+        .select(PUBLIC_PLAYER_COLUMNS)
         .in("player_id", allPlayerIds);
+      const playerRows = await withPlayerIdentities(
+        rawPlayerRows as unknown as {
+          player_id: number;
+          name: string;
+          nickname: string | null;
+          image_link: string | null;
+          initial_rating: number | null;
+        }[],
+      );
 
       if (cancelled) return;
 

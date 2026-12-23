@@ -28,6 +28,8 @@ import {
   ratedStatusLabel,
 } from "@/lib/eventRatedStatus";
 import { supabase } from "@/lib/supabase";
+import { applyPlayerIdentity } from "@/lib/playerPrivacy";
+import { usePlayerDirectory } from "@/lib/usePlayerDirectory";
 import { checkIsAdmin } from "@/lib/adminCheck";
 import { Event, EventRestrictions, PairPartnerView } from "@/lib/types";
 
@@ -171,6 +173,10 @@ export default function EventDetailPage() {
   const { player, isLinked } = useCurrentPlayer();
 
   const [event, setEvent] = useState<EventWithCreator | null>(null);
+  const { directory } = usePlayerDirectory();
+  const creator = event?.creator
+    ? applyPlayerIdentity(event.creator, directory)
+    : null;
   const [loading, setLoading] = useState(true);
   const [notFound, setNotFound] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -886,21 +892,21 @@ export default function EventDetailPage() {
             </div>
 
             {/* Creator */}
-            {event.creator && (
+            {creator && (
               <div className="flex items-center gap-2 text-sm text-slate-400">
                 <span>Created by</span>
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
                   src={
-                    event.creator.image_link && event.creator.image_link !== "null"
-                      ? event.creator.image_link
+                    creator.image_link && creator.image_link !== "null"
+                      ? creator.image_link
                       : "/default-avatar.webp"
                   }
-                  alt={event.creator.name ?? "Creator"}
+                  alt={creator.name ?? "Creator"}
                   className="w-5 h-5 rounded-full object-cover"
                 />
                 <span className="text-slate-200 font-medium">
-                  {event.creator.name ?? event.creator.nickname ?? "Unknown"}
+                  {creator.name ?? creator.nickname ?? "Unknown"}
                 </span>
               </div>
             )}

@@ -1,4 +1,6 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from "react";
+import { applyPlayerIdentity } from "@/lib/playerPrivacy";
+import { usePlayerDirectory } from "@/lib/usePlayerDirectory";
 
 export type PredictorLeaderboardEntry = {
   player_id: number;
@@ -39,5 +41,12 @@ export function usePredictorLeaderboard() {
     };
   }, []);
 
-  return { data, isLoading, error };
+  // The API masks identity; members get names/photos from the directory.
+  const { directory } = usePlayerDirectory();
+  const withIdentity = useMemo(
+    () => data.map((entry) => applyPlayerIdentity(entry, directory)),
+    [data, directory],
+  );
+
+  return { data: withIdentity, isLoading, error };
 }

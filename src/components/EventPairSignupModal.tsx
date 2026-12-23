@@ -48,7 +48,6 @@ export default function EventPairSignupModal({
 
   const { players } = usePlayers({
     orderByName: true,
-    select: "player_id, name, nickname, image_link",
   });
 
   // Filter before searching so excluded players never surface as suggestions.

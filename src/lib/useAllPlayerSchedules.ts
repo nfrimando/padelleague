@@ -2,6 +2,8 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { supabase } from "@/lib/supabase";
+import { PUBLIC_PLAYER_COLUMNS } from "@/lib/playerPrivacy";
+import { withPlayerIdentities } from "@/lib/usePlayerDirectory";
 import { fetchLatestRatingsByPlayerIds } from "@/lib/ratingLedger";
 
 export type SchedulePlayer = {
@@ -92,7 +94,7 @@ export function useAllPlayerSchedules(): UseAllPlayerSchedulesResult {
       const [metaResult, ratings] = await Promise.all([
         supabase
           .from("players")
-          .select("player_id, name, nickname, image_link, preferred_side")
+          .select(PUBLIC_PLAYER_COLUMNS)
           .in("player_id", distinctIds.map(Number)),
         fetchLatestRatingsByPlayerIds(supabase, distinctIds),
       ]);
@@ -100,7 +102,11 @@ export function useAllPlayerSchedules(): UseAllPlayerSchedulesResult {
       if (cancelled) return;
 
       const map = new Map<string, SchedulePlayer>();
-      for (const m of (metaResult.data ?? []) as PlayerMetaRow[]) {
+      const metaRows = await withPlayerIdentities(
+        (metaResult.data ?? []) as unknown as PlayerMetaRow[],
+      );
+      if (cancelled) return;
+      for (const m of metaRows) {
         const id = String(m.player_id);
         map.set(id, {
           id,

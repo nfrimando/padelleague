@@ -93,12 +93,8 @@ export default function RegisterPage() {
             .eq("visibility", "published")
             .is("deleted_at", null)
             .order("event_id", { ascending: false }),
-          supabase
-            .from("players")
-            .select("player_id, name, nickname")
-            .is("email", null)
-            .eq("is_profile_complete", true)
-            .order("name", { ascending: true }),
+          // Unclaimed profiles, by name (signed-in users only; see the privacy RPCs).
+          supabase.rpc("get_claimable_players"),
         ]);
 
       const u = authData.session?.user ?? null;
