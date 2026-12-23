@@ -2,7 +2,7 @@
 
 # Padel League PH
 
-A Next.js web app for a competitive padel league in the Philippines. Built by players for players — members can view matches, stats, ratings, and leaderboards. New members express interest to join; existing members register for events set up by organizers.
+A Next.js web app for a competitive padel league in the Philippines. Built by players for players — members can view matches, stats, ratings, and player rankings. New members express interest to join; existing members register for events set up by organizers.
 
 ## Architecture
 
@@ -22,7 +22,6 @@ src/
 │   ├── dashboard/            # Authenticated player dashboard
 │   ├── events/               # Events listing + registration pages
 │   ├── join/                 # New member application page
-│   ├── leaderboard/          # Leaderboard (server-rendered)
 │   ├── matches/              # Match history + calendar page
 │   ├── players/              # Player search + profile pages
 │   └── register/             # Event registration + payment success
@@ -30,7 +29,7 @@ src/
 │   └── admin/                # Admin-specific tab components
 └── lib/                      # Shared utilities, hooks, and domain logic
     ├── ratings/v3/           # v3 ELO-inspired rating algorithm
-    └── ...                   # Hooks (useMatches, usePlayers, etc.), types, utils
+    └── ...                   # Hooks (useMatchIndex, usePlayers, etc.), types, utils
 ```
 
 ## Tech Stack
@@ -72,10 +71,9 @@ This rewards dominant wins (6-0 6-0) over squeaky wins (7-6 7-6).
 ## Routing and Page Patterns
 
 - `/` — public homepage with live stats and recent matches
-- `/players` — player search (random subset shown; user can search/reroll)
+- `/players` — every player as a card, with search and sort (replaces the old `/leaderboard`, which redirects here)
 - `/players/[id]` — player profile with match history and rating sparkline
-- `/leaderboard` — server-rendered; filtered by event and match type
-- `/matches` — match list + calendar view
+- `/matches` — every match as a month heat calendar (default; `?month=&day=`) or a day-grouped feed (`?view=feed`, Upcoming pinned on top), with event / type / player filters (`?event=&type=&players=`; 2 players show head to head)
 - `/events` — all events grouped by status
 - `/events/register` — event registration (same as `/register`)
 - `/dashboard` — authenticated player dashboard
@@ -107,7 +105,8 @@ Prefer existing hooks before writing new fetch logic:
 
 **Matches:**
 
-- `src/lib/useMatches.ts` — paginated match list with optional date range
+- `src/lib/useMatchIndex.ts` — `useMatchIndex` (a light, cached row for every match, for filtering/grouping/counting), `usePlayerMatchIndex` (lazy player→matches index), `useMatchDetails(ids)` (card data for just those ids). Pure helpers in `src/lib/matchIndex.ts` (`filterIndex`, `groupByDay`, `monthCounts`, `dayCounts`, `upcoming`, `headToHead`); loader `loadMatchDetails` in `src/lib/matchDetails.ts`
+- `src/lib/urlParams.ts` — `replaceParams`: write query params via `history.replaceState` (no route refetch)
 - `src/lib/matches.ts` — `filterMatchesByEventAndType`, `getEventsFromMatches`, `ALL_MATCH_FILTER`
 - `src/lib/matchAssembly.ts` — `assembleMatchesWithTeamsAndSets`, `buildPreMatchRatingLookup`, `groupByMatchId`
 

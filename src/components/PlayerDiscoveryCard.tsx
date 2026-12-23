@@ -2,6 +2,7 @@ import Link from "next/link";
 import { Flame, Users } from "lucide-react";
 import type { Player } from "@/lib/types";
 import type { PlayerCardStats } from "@/lib/usePlayerCards";
+import type { PlayerSortKey } from "@/app/players/playerSort";
 import { formatMatchDateRelative } from "@/lib/utils";
 
 type PlayerDiscoveryCardProps = {
@@ -12,6 +13,8 @@ type PlayerDiscoveryCardProps = {
   loadingStats?: boolean;
   /** Display name of the most-played partner (identity applied), if any. */
   partnerName?: string | null;
+  /** The stat the list is sorted by: it gets a cyan pill so the order reads off the cards. */
+  highlight?: Exclude<PlayerSortKey, "active">;
 };
 
 const ACTIVE_DAYS = 30;
@@ -20,7 +23,7 @@ const ACTIVE_DAYS = 30;
  * Stable per-player shade for the initials circle, kept inside the brand's
  * navy→blue range (hue 200–230) so cards differ without leaving the palette.
  */
-function avatarShade(playerId: string | number): string {
+export function avatarShade(playerId: string | number): string {
   let h = 0;
   for (const ch of String(playerId)) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
   const hue = 200 + (h % 31);
@@ -35,7 +38,7 @@ const BAND_ACTIVE =
 const BAND_IDLE =
   "linear-gradient(135deg, rgba(104,127,163,0.16), rgba(22,32,50,0) 70%)";
 
-function initialsOf(name: string): string {
+export function initialsOf(name: string): string {
   return (
     name
       .split(" ")
@@ -54,7 +57,13 @@ function daysSince(date: string | null): number | null {
 }
 
 /** Lightweight inline sparkline (no tooltips) for use in grids. */
-function MiniSparkline({ points }: { points: number[] }) {
+export function MiniSparkline({
+  points,
+  className = "absolute inset-x-0 bottom-0 h-10 w-full",
+}: {
+  points: number[];
+  className?: string;
+}) {
   if (points.length < 2) return null;
   const min = Math.min(...points);
   const max = Math.max(...points);
@@ -68,7 +77,7 @@ function MiniSparkline({ points }: { points: number[] }) {
     <svg
       viewBox="0 0 100 30"
       preserveAspectRatio="none"
-      className="absolute inset-x-0 bottom-0 h-10 w-full"
+      className={className}
       aria-hidden
     >
       <polygon
@@ -88,7 +97,7 @@ function MiniSparkline({ points }: { points: number[] }) {
   );
 }
 
-function FormDots({ form }: { form: string }) {
+export function FormDots({ form }: { form: string }) {
   // `form` is newest first; show oldest → newest so the latest sits on the right.
   const results = form.slice(0, 5).split("").reverse();
   const slots = [...Array(5 - results.length).fill(null), ...results];
@@ -113,6 +122,17 @@ function FormDots({ form }: { form: string }) {
   );
 }
 
+/** Cyan pill around the stat the list is sorted by. */
+const HIGHLIGHT =
+  "rounded-md bg-[#00C8DC]/12 px-1.5 py-0.5 ring-1 ring-[#00C8DC]/35 text-[#00C8DC]";
+
+export function formatDebut(date: string): string {
+  const d = new Date(date.length <= 10 ? `${date}T00:00:00` : date);
+  return Number.isNaN(d.getTime())
+    ? date.slice(0, 4)
+    : d.toLocaleDateString("en-US", { month: "short", year: "numeric" });
+}
+
 function Skeleton({ className }: { className: string }) {
   return <span className={`inline-block rounded bg-[#1a2540] animate-pulse ${className}`} />;
 }
@@ -123,6 +143,7 @@ export default function PlayerDiscoveryCard({
   stats,
   loadingStats = false,
   partnerName = null,
+  highlight,
 }: PlayerDiscoveryCardProps) {
   const name = player.name?.trim() || player.nickname?.trim() || "Player";
   const nickname = player.nickname?.trim() || null;
@@ -141,6 +162,8 @@ export default function PlayerDiscoveryCard({
   const lastDays = daysSince(stats?.lastMatchDate ?? null);
   const isActive = lastDays !== null && lastDays <= ACTIVE_DAYS;
   const sinceYear = stats?.firstMatchDate?.slice(0, 4) ?? null;
+  // Sorted by streak, any streak shows; otherwise only notable ones (3+).
+  const showStreak = Math.abs(streak) >= (highlight === "streak" ? 1 : 3);
 
   return (
     <Link
@@ -178,13 +201,19 @@ export default function PlayerDiscoveryCard({
             {loadingStats ? (
               <Skeleton className="h-6 w-12" />
             ) : (
-              <p className="text-xl sm:text-2xl font-black tracking-tighter tabular-nums text-[#00C8DC] drop-shadow-[0_1px_6px_rgba(0,0,0,0.5)]">
+              <p
+                className={`text-xl sm:text-2xl font-black tracking-tighter tabular-nums text-[#00C8DC] drop-shadow-[0_1px_6px_rgba(0,0,0,0.5)] ${highlight === "rating" ? `inline-block ${HIGHLIGHT}` : ""}`}
+              >
                 {rating !== null ? rating.toFixed(2) : "—"}
               </p>
             )}
             {!loadingStats && delta !== null && (
               <p
-                className={`mt-1 text-[10px] font-bold tabular-nums ${delta > 0 ? "text-emerald-400" : "text-rose-400"}`}
+                className={`mt-1 font-bold tabular-nums ${delta > 0 ? "text-emerald-400" : "text-rose-400"} ${
+                  highlight === "hot"
+                    ? `inline-block rounded-md px-1.5 py-0.5 text-[11px] ring-1 ${delta > 0 ? "bg-emerald-400/10 ring-emerald-400/35" : "bg-rose-400/10 ring-rose-400/30"}`
+                    : "text-[10px]"
+                }`}
                 title="Rating change over the last 30 days"
               >
                 {delta > 0 ? "▲" : "▼"} {Math.abs(delta).toFixed(2)}
@@ -206,13 +235,13 @@ export default function PlayerDiscoveryCard({
                 &ldquo;{nickname}&rdquo;
               </span>
             )}
-            {!loadingStats && Math.abs(streak) >= 3 && (
+            {!loadingStats && showStreak && (
               <span
                 className={`inline-flex shrink-0 items-center gap-0.5 rounded-full px-1.5 py-px text-[9px] font-black uppercase tracking-wider ${
                   streak > 0
                     ? "bg-orange-500/15 text-orange-300"
                     : "bg-[#687FA3]/15 text-[#687FA3]"
-                }`}
+                } ${highlight === "streak" && streak > 0 ? "ring-1 ring-orange-400/50" : ""}`}
                 title={streak > 0 ? `${streak} wins in a row` : `${-streak} losses in a row`}
               >
                 {streak > 0 && <Flame size={10} />}
@@ -230,7 +259,9 @@ export default function PlayerDiscoveryCard({
             <>
               <FormDots form={stats?.form ?? ""} />
               {winRate !== null && (
-                <span className="text-[10px] font-bold tabular-nums text-white/70">
+                <span
+                  className={`text-[10px] font-bold tabular-nums ${highlight === "winrate" ? HIGHLIGHT : "text-white/70"}`}
+                >
                   {winRate}% <span className="font-normal text-[#687FA3]">W</span>
                 </span>
               )}
@@ -259,7 +290,13 @@ export default function PlayerDiscoveryCard({
                     </>
                   )}
                 </span>
-                {sinceYear && <span className="shrink-0">Since {sinceYear}</span>}
+                {highlight === "new" && stats?.firstMatchDate ? (
+                  <span className={`shrink-0 font-bold ${HIGHLIGHT}`}>
+                    Debut {formatDebut(stats.firstMatchDate)}
+                  </span>
+                ) : (
+                  sinceYear && <span className="shrink-0">Since {sinceYear}</span>
+                )}
               </div>
               <div className="flex items-center gap-1.5">
                 <span
@@ -267,7 +304,9 @@ export default function PlayerDiscoveryCard({
                   title={isActive ? "Played in the last 30 days" : "Not active recently"}
                 />
                 <span className="truncate">
-                  <span className="font-bold text-white/70 tabular-nums">
+                  <span
+                    className={`font-bold tabular-nums ${highlight === "matches" ? HIGHLIGHT : "text-white/70"}`}
+                  >
                     {stats?.matchesCompleted}
                   </span>{" "}
                   matches

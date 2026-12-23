@@ -5,7 +5,7 @@ import PlayerCard from "@/components/PlayerCard";
 import { tierIconSrc, StarBadge } from "@/components/LadderTierBadge";
 import type { LadderCompletedCycle, LadderCycleResult } from "@/lib/ladderData";
 
-// Matches RankBadge in src/components/LeaderboardView.tsx so a podium finish reads the same
+// Gold / silver / bronze podium colours so a top-3 finish reads the same
 // everywhere on the site.
 function RankNumber({ rank }: { rank: number }) {
   const className =

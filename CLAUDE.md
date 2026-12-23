@@ -2,7 +2,7 @@
 
 # Padel League PH
 
-A Next.js web app for a competitive padel league in the Philippines. Members can view matches, stats, ratings, and leaderboards. New members express interest to join; existing members register for events set up by organizers.
+A Next.js web app for a competitive padel league in the Philippines. Members can view matches, stats, ratings, and player rankings. New members express interest to join; existing members register for events set up by organizers.
 
 ## Ongoing: Codebase Revamp
 
@@ -32,7 +32,7 @@ A player's **current/effective rating** is the most recent `player_rating_events
 
 **Per-match historical pre-ratings** for *display inside a specific match* (`buildPreMatchRatingLookup` / `matchAssembly`) still read `match_player_ratings.rating_pre` — those are recorded facts about that match, not the player's current rating.
 
-Apply the ledger rule everywhere current rating / progression is read — win probability, leaderboard, dashboard, player profiles, player cards.
+Apply the ledger rule everywhere current rating / progression is read — win probability, dashboard, player profiles, player cards (incl. the /players sorts).
 
 ## Player Privacy (members-only identity)
 
@@ -59,10 +59,9 @@ This rewards dominant wins (6-0 6-0) over squeaky wins (7-6 7-6).
 ## Routes
 
 - `/` — public homepage with live stats and recent matches
-- `/players` — every player as a "trading card" (most recently active first, live search); stats from the `get_player_cards` RPC
+- `/players` — every player as a "trading card", with search (`?q=`) and sort (`?sort=`: on fire = 30-day rating gain (default; podium for the top 3), recently active, top rated, win %, most matches, streak, new faces); stats from the `get_player_cards` RPC. Replaced the old `/leaderboard`, which now redirects to `/players?sort=rating`
 - `/players/[id]` — player profile: hero, full rating chart, partners, rivalries, match history
-- `/leaderboard` — server-rendered; filtered by event and match type
-- `/matches` — match list + calendar view
+- `/matches` — every match as a month heat calendar (default; `?month=&day=`) or a day-grouped feed (`?view=feed`, Upcoming pinned on top), with event / type / player filters (`?event=&type=&players=`; 2 players show head to head)
 - `/events` — all events grouped by status
 - `/dashboard` — authenticated player dashboard
 - `/join` — new member application or profile claim
@@ -98,7 +97,8 @@ Players:
 - `src/lib/usePlayerRatingEvents.ts` — **the ledger hook**: a player's rating events (oldest→newest) + `latestRating`. Use for current rating + progression. Pair with `describeRatingEvent` (`src/lib/ratingEventDisplay.ts`) to render hover detail.
 
 Matches:
-- `src/lib/useMatches.ts` — paginated match list with optional date range
+- `src/lib/useMatchIndex.ts` — `useMatchIndex` (a light, cached row for every match, for filtering/grouping/counting), `usePlayerMatchIndex` (lazy player→matches index), `useMatchDetails(ids)` (card data for just those ids). Pure helpers in `src/lib/matchIndex.ts` (`filterIndex`, `groupByDay`, `monthCounts`, `dayCounts`, `upcoming`, `headToHead`); loader `loadMatchDetails` in `src/lib/matchDetails.ts`
+- `src/lib/urlParams.ts` — `replaceParams`: write query params via `history.replaceState` (no route refetch)
 - `src/lib/matches.ts` — `filterMatchesByEventAndType`, `getEventsFromMatches`, `ALL_MATCH_FILTER`
 - `src/lib/matchAssembly.ts` — `assembleMatchesWithTeamsAndSets`, `buildPreMatchRatingLookup`, `groupByMatchId`
 

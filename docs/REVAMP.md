@@ -41,7 +41,7 @@ Until a page or domain has been revamped, the existing rules in `CLAUDE.md` stil
 
 ## Status
 
-**Next up:** apply the privacy **contract** migration (`20261224000002`) once the privacy code is deployed (see *0. Privacy lockdown*), then `/leaderboard` (page 3). The setup schema baseline is still open.
+**Next up:** apply the privacy **contract** migration (`20261224000002`) once the privacy code is deployed (see *0. Privacy lockdown*), then `/events` (page 5). The setup schema baseline is still open.
 
 **Navbar note:** since 2026-12-23 the nav shows only Players, Matches and Courts. Events (5), Ladder (8), Predict (9) and Tools (10) are reachable only by URL or from the dashboard. Each of their reviews should decide whether the page keeps an entry point, moves elsewhere or is removed.
 
@@ -54,6 +54,9 @@ Until a page or domain has been revamped, the existing rules in `CLAUDE.md` stil
 - 2026-12-24: **Privacy lockdown (0) code done.** The expand RPCs are live in prod; the contract migration waits for the deploy.
 - 2026-12-24: **Page 2 (`/players`, `/players/[id]`) done.**
 - 2026-12-24: Redesigned the `/players` cards ("trading cards") on the new `get_player_cards` RPC.
+- 2026-12-24: **Page 3 (`/leaderboard`) removed.** Ranking moved into `/players` as a sort menu, and the search box became an expanding search icon. `/leaderboard` redirects to `/players?sort=rating`.
+- 2026-12-24: **Page 4 (`/matches`) done.** A day-grouped feed and a month heat calendar, with event, type and player filters (head to head for 2 players).
+- 2026-12-24: **Navbar no longer shifts between tabs** (`SiteHeader`). Links are `<Link>` (client navigation keeps the cached auth state, so the account slot doesn't flash a placeholder). On desktop the bar is a 3-column grid with the links centred, and every tab has a transparent underline so the active one doesn't move. The account slot has a fixed height.
 
 ---
 
@@ -143,18 +146,44 @@ The order is public pages, then member flows, then admin. The tables listed are 
     - Filters no longer write eager `event=all&type=all` defaults into the URL.
     - The partner-photo privacy issue is fixed by the lockdown.
 
-### 3. [ ] `/leaderboard`
-- **Files:** `src/app/leaderboard/page.tsx`, `src/components/LeaderboardView.tsx` (330), `src/lib/leaderboardData.ts`
-- **Tables:** players, player_rating_events, matches, match_teams, events
-- **Decisions:** —
+### 3. [x] `/leaderboard` (removed, merged into `/players`)
+- **Files (deleted):** `src/app/leaderboard/` (`page.tsx`, `loading.tsx`), `src/components/LeaderboardView.tsx`, `src/lib/leaderboardData.ts`
+- **Tables:** none of its own; it read players, player_rating_events, matches, match_teams and events.
+- **Decisions (2026-12-24):**
+  - **Removed the page** (user decision). `next.config.ts` redirects `/leaderboard` to `/players?sort=rating` (307), so old links still work.
+  - **Lost:** per-event (season) and per-match-type standings. `get_player_cards` is all-time only. If season standings are wanted, they belong on the event page (5).
+  - **Also gone:** a likely bug where the all-time view read `match_teams` and the ledger without paging, past the 1000-row API cap.
+  - **`/players` toolbar** (`src/app/players/PlayersToolbar.tsx`):
+    - Search is a round icon that expands into a pill input. `/` opens it; `Esc` or × clears and closes it; blurring while empty closes it. On mobile the open pill covers the title row. A cyan dot marks an active query while it is closed.
+    - The sort menu is a popover with an icon and a hint per option, keyboard navigable (arrows, `Esc`).
+    - Sorts (`src/app/players/playerSort.ts`, tested in `src/__tests__/lib/playerSort.test.ts`): on fire (30-day change, default), recently active, top rated, win % (10+ matches to qualify), most matches, hot streak, new faces (debut). Ties break by rating, then name. Players with no value go last.
+    - `?sort=` and `?q=` live in the URL through `history.replaceState`, so there is no route refetch; the default sort writes no param.
+  - **Cards:** still no rank numbers (Page 2 decision). Instead `PlayerDiscoveryCard` takes `highlight`, which puts a cyan pill on the stat the list is sorted by. The streak sort shows streaks of 1 or more, and the new-faces sort shows "Debut <Mon YYYY>". Cards deal in with a short staggered animation (`animate-card-in` in `globals.css`, motion-safe only) when the sort changes.
+  - **Podium** (`src/app/players/PlayerPodium.tsx`, user request): with any sort other than Recently active, and not while searching, the top 3 get large medal cards above the grid. 1st sits in the middle and raised on desktop, and full width on top on mobile with 2nd and 3rd side by side below it. Each card has a gold, silver or bronze spotlight, a giant rank numeral, a medal-ring avatar (1st's ring pulses), the sorted stat in big gradient numbers, three side stats, form dots and the rating sparkline. The grid continues from 4th. The podium is skipped if any of the top 3 has no value for the sort.
+  - **Default sort is On fire** (30-day rating gain), a user decision so the podium shows on arrival. Top rated is always biased to the same strong players, and a streak can be stale if the player stopped playing. Only players with a rating change in the last 30 days have a value, so it is always current. Everyone else follows in recency order, which also covers quiet months. The On fire podium needs a positive gain. "Recently active" is now `?sort=active`.
 
-### 4. [ ] `/matches` Match list and calendar
-- **Files:** `src/app/matches/page.tsx` (123), `MatchCard`, `MatchCalendar`
-- **Tables:** matches, match_teams, match_sets, match_player_ratings, events
-- **Known issues:** *(found 2026-12-24)* Some components render `player.image_link` without checking `is_public`, although the Public profile toggle promises that only members can see private photos.
-  - **Fixed in `MatchCard` (2026-12-24).**
-  - `TeamPlayerLine` and other renderers: covered by the privacy lockdown (0), because the data is masked at the source.
-- **Decisions:** —
+### 4. [x] `/matches` Match feed and calendar
+- **Files:** `src/app/matches/` (`page.tsx` ~250, `MatchesToolbar`, `MatchFilters`, `MatchFeed`, `MatchCalendar`, `matchParams.ts`), `src/lib/matchIndex.ts`, `src/lib/matchDetails.ts`, `src/lib/useMatchIndex.ts`, `src/lib/urlParams.ts`. Tests: `src/__tests__/lib/matchIndex.test.ts`.
+- **Tables:** matches, match_teams, match_sets, events. It no longer reads `match_player_ratings` (`MatchCard` doesn't show pre-ratings).
+- **Decisions (2026-12-24):**
+  - **Why:** the old calendar fitted full team names into tiny month cells, only covered 2 months back and 1 ahead, and needed a separate mobile agenda. Prod has ~920 matches since 2024-07, 25–50 a month, at most 4–7 a day and almost nothing scheduled ahead, so the calendar is really a way to browse results.
+  - **Page:** `SiteHeader` and the new dark/cyan look. The title row has a **Calendar | Feed** switch (`?view=feed`) and a **Filter** popover. Active filters show as removable chips with a result count.
+  - **Feed:** every match, newest first, grouped by day under sticky headers ("Wed, Dec 9 · 2 matches · venues"). The headers stick below the measured nav. **Upcoming** (scheduled, today or later) is pinned on top and hidden when empty. Infinite scroll loads 20 at a time, with a Load more fallback. Undated matches come last. Removed: the 10/25/50 select.
+  - **Calendar (heat grid, user decision; the default view since 2026-12-24, user request):**
+    - A strip of month bars covers every month since the first match, and tapping one jumps to it.
+    - The month card has ◀ ▶ and Today, plus stats: matches, players, bagels (6-0 sets) and the busiest day.
+    - The grid runs Monday first. Each day glows cyan by match count (0 / 1 / 2–3 / 4+), with a sky dot for scheduled matches and a ring for today.
+    - The selected day's `MatchCard`s sit beside the grid on desktop and below it on mobile. The default day is the latest day with matches up to today.
+    - Arrow keys move the day, across months too.
+    - `?month=` and `?day=` are in the URL. The same grid is used at 375px, so there is no separate agenda.
+  - **Filters (user decision: all of them):**
+    - Event (only events that have matches), type (group, duel, semis, finals, kotc) and up to 2 players (an inline search on `usePlayers`, nicknames for visitors).
+    - With 2 players, both must have played. Head to head (W–L on opposite sides) and the record as partners are shown above the list.
+    - `MatchCard` highlights the first player.
+    - Everything is in the URL via the shared `replaceParams` (moved out of `/players`). Defaults write no params.
+  - **Data:** one cached light index of every match (8 columns, paged past the 1000-row cap) handles filtering, grouping and counts on the client. Card data (`loadMatchDetails`) is loaded only for the ids on screen and cached per identity directory, so sign-in or sign-out reloads it. The player → matches index (all `match_teams` ids) loads only when a player filter is set. **If either index gets slow, move it into an RPC.**
+  - **Deleted:** `src/components/MatchCalendar.tsx`, `MatchPreview.tsx`, `TeamPlayerLine.tsx` and `src/lib/useMatches.ts` (only this page used them). `BackToHome` stays because `/courts` uses it.
+  - **Not done:** stale `scheduled` matches in the past (e.g. Nov 27 and Dec 2) still show as "scheduled" in the feed and calendar. That is an admin data issue, so check it in the Admin › Matches review (13).
 
 ### 5. [ ] `/events` and `/events/[event_id]` Events, registration and payment
 - **Files:** `src/app/events/page.tsx` (194), **`src/app/events/[event_id]/page.tsx` (1685, the largest file in the repo)**

@@ -94,19 +94,27 @@ export default function SiteHeader({ activePath, rightSlot }: SiteHeaderProps) {
   const { user, isLoading: loading } = useAuthUser();
   const avatarUrl = user?.user_metadata?.avatar_url as string | undefined;
 
+  // Every link carries the same 2px underline (transparent unless active) so
+  // switching tabs never moves the row.
   const desktopLinkClass = (href: string) =>
-    `hover:text-[#00C8DC] transition-colors ${
+    `border-b-2 pb-1 transition-colors ${
       currentPath === href
-        ? "text-white border-b-2 border-[#00C8DC] pb-1"
-        : "text-[#687FA3]"
+        ? "text-white border-[#00C8DC]"
+        : "text-[#687FA3] border-transparent hover:text-[#00C8DC]"
     }`;
   const dashboardLinkClass =
     "inline-flex items-center gap-2 rounded-full border border-[#00C8DC]/30 bg-[#00C8DC]/10 px-3 py-2 text-[11px] font-bold uppercase tracking-[0.2em] text-[#00C8DC] transition-all hover:border-[#00C8DC]/50 hover:bg-[#00C8DC]/20 hover:text-white";
 
+  // Layout: logo | links | account. On desktop it is a 3-column grid with
+  // equal side columns, so the links stay centred whatever the account slot
+  // shows (placeholder, Sign In or My Dashboard). On mobile the links sit
+  // right after the logo and the account slot is on the far right, so its
+  // width can't push them either. Links use <Link> (client navigation), so
+  // the cached auth state survives and the account slot doesn't flash.
   return (
     <nav className="sticky top-0 z-50 bg-[#0E1523]/95 backdrop-blur-xl border-b border-[#162032] py-3">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 flex justify-between items-center">
-        <Link href="/" className="flex items-center gap-3 flex-shrink-0">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 flex items-center gap-4 md:grid md:grid-cols-[1fr_auto_1fr]">
+        <Link href="/" className="flex items-center gap-3 flex-shrink-0 md:justify-self-start">
           <div className="bg-[#00C8DC] p-1.5 rounded-md shadow-[0_0_15px_rgba(0,200,220,0.4)]">
             <div className="border border-[#0E1523] p-0.5 rounded-sm">
               <Zap className="text-[#0E1523] w-5 h-5" fill="currentColor" />
@@ -122,23 +130,43 @@ export default function SiteHeader({ activePath, rightSlot }: SiteHeaderProps) {
           </div>
         </Link>
 
-        <div className="hidden md:flex min-w-0 overflow-x-auto" style={{ scrollbarWidth: "none" }}>
-          <div className="flex items-center gap-8 font-bold text-[11px] uppercase tracking-[0.2em] whitespace-nowrap">
+        {/* Desktop links */}
+        <div className="hidden md:flex justify-self-center items-center gap-8 pt-1 font-bold text-[11px] uppercase tracking-[0.2em] whitespace-nowrap">
+          {NAV_LINKS.map(([href, label]) => (
+            <Link key={href} href={href} className={desktopLinkClass(href)}>
+              {label}
+            </Link>
+          ))}
+        </div>
+
+        {/* Mobile links */}
+        <div className="md:hidden flex-1 min-w-0 overflow-x-auto" style={{ scrollbarWidth: "none" }}>
+          <div className="flex gap-5 font-bold text-[11px] uppercase tracking-[0.12em] w-max">
             {NAV_LINKS.map(([href, label]) => (
-              <a key={href} href={href} className={desktopLinkClass(href)}>
+              <Link
+                key={href}
+                href={href}
+                className={
+                  currentPath === href
+                    ? "text-[#00C8DC]"
+                    : "text-white/75 hover:text-[#00C8DC] transition-colors"
+                }
+              >
                 {label}
-              </a>
+              </Link>
             ))}
           </div>
         </div>
 
-        <div className="flex items-center gap-4 min-w-0">
+        {/* Account (fixed height so the bar never changes height) */}
+        <div className="flex h-9 flex-shrink-0 items-center justify-end gap-4 md:justify-self-end">
           <div className="hidden md:flex items-center gap-4">
             {loading ? (
               <div className="h-8 w-28 rounded-full bg-[#22304a] animate-pulse" />
             ) : user ? (
-              <a href="/dashboard" className={dashboardLinkClass}>
+              <Link href="/dashboard" className={dashboardLinkClass}>
                 {avatarUrl ? (
+                  // eslint-disable-next-line @next/next/no-img-element
                   <img
                     src={avatarUrl}
                     alt="Profile"
@@ -151,7 +179,7 @@ export default function SiteHeader({ activePath, rightSlot }: SiteHeaderProps) {
                   </span>
                 )}
                 My Dashboard
-              </a>
+              </Link>
             ) : (
               !rightSlot && (
                 <SignInDropdown
@@ -164,50 +192,32 @@ export default function SiteHeader({ activePath, rightSlot }: SiteHeaderProps) {
             {rightSlot}
           </div>
 
-          <div className="flex md:hidden items-center min-w-0 gap-3 ml-4">
-            <div className="flex-1 overflow-x-auto min-w-0" style={{ scrollbarWidth: "none" }}>
-              <div className="flex gap-5 font-bold text-[11px] uppercase tracking-[0.12em] w-max">
-                {NAV_LINKS.map(([href, label]) => (
-                  <a
-                    key={href}
-                    href={href}
-                    className={
-                      currentPath === href
-                        ? "text-[#00C8DC]"
-                        : "text-white/75 hover:text-[#00C8DC] transition-colors"
-                    }
-                  >
-                    {label}
-                  </a>
-                ))}
-              </div>
-            </div>
-            <div className="flex-shrink-0 font-bold text-[11px] uppercase tracking-[0.12em] flex items-center gap-2">
-                {rightSlot ?? (loading ? (
-                <div className="h-6 w-10 rounded-full bg-[#22304a] animate-pulse" />
-              ) : user ? (
-                <a
-                  href="/dashboard"
-                  className="inline-flex items-center gap-1.5 text-[#00C8DC] hover:text-white transition-colors"
-                >
-                  {avatarUrl ? (
-                    <img
-                      src={avatarUrl}
-                      alt="Profile"
-                      referrerPolicy="no-referrer"
-                      className="h-4 w-4 rounded-full border border-white/20 object-cover"
-                    />
-                  ) : null}
-                  Me
-                </a>
-              ) : (
-                <SignInDropdown
-                  currentPath={currentPath}
-                  triggerClassName="text-[#00C8DC] hover:text-white transition-colors"
-                  panelClassName="absolute right-0 top-full mt-2 w-64 max-w-[calc(100vw-2rem)] bg-[#0E1523] border border-[#162032] rounded-2xl shadow-2xl p-4 z-50"
-                />
-              ))}
-            </div>
+          <div className="flex md:hidden items-center gap-2 font-bold text-[11px] uppercase tracking-[0.12em]">
+            {rightSlot ?? (loading ? (
+              <div className="h-6 w-10 rounded-full bg-[#22304a] animate-pulse" />
+            ) : user ? (
+              <Link
+                href="/dashboard"
+                className="inline-flex items-center gap-1.5 text-[#00C8DC] hover:text-white transition-colors"
+              >
+                {avatarUrl ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img
+                    src={avatarUrl}
+                    alt="Profile"
+                    referrerPolicy="no-referrer"
+                    className="h-4 w-4 rounded-full border border-white/20 object-cover"
+                  />
+                ) : null}
+                Me
+              </Link>
+            ) : (
+              <SignInDropdown
+                currentPath={currentPath}
+                triggerClassName="text-[#00C8DC] hover:text-white transition-colors"
+                panelClassName="absolute right-0 top-full mt-2 w-64 max-w-[calc(100vw-2rem)] bg-[#0E1523] border border-[#162032] rounded-2xl shadow-2xl p-4 z-50"
+              />
+            ))}
           </div>
         </div>
       </div>
