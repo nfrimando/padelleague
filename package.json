@@ -14,7 +14,8 @@
     "test:e2e:ui": "playwright test --ui",
     "test:auth-setup": "playwright test src/__tests__/e2e/auth-setup.spec.ts --headed",
     "test:all": "vitest run && playwright test",
-    "courts:import": "node --env-file=.env.local scripts/courts/import-courts.mjs"
+    "courts:import": "node --env-file=.env.local scripts/courts/import-courts.mjs",
+    "courts:verify": "node --env-file=.env.local scripts/courts/verify-anon.mjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.101.1",
