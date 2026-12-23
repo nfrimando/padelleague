@@ -1,0 +1,108 @@
+// Public shapes for the /courts map. Only columns granted to anon are listed here; internal
+// columns (notes, confidence, history detail) are not readable by the site at all.
+
+export const VENUE_STATUSES = ["Open", "Unconfirmed", "Planned", "Temporarily closed", "Closed"] as const;
+export type VenueStatus = (typeof VENUE_STATUSES)[number];
+
+export type DatePrecision = "Exact" | "Month" | "Year" | "No later than";
+
+export const SURFACE_COLORS = ["Blue", "Green", "Pink", "Red", "Grey", "Purple", "Orange", "Black", "Other"] as const;
+export type SurfaceColor = (typeof SURFACE_COLORS)[number];
+
+export const COVERS = ["Indoor", "Roofed", "Outdoor", "Unknown"] as const;
+export type Cover = (typeof COVERS)[number];
+
+export const CHANGE_TYPES = ["New venue", "Closure", "Court count", "Court color", "Dates", "Other"] as const;
+export type ChangeType = (typeof CHANGE_TYPES)[number];
+
+export type VenueRow = {
+  venue_id: string;
+  name: string;
+  status: VenueStatus;
+  city: string | null;
+  province: string | null;
+  region: string | null;
+  opened_on: string | null;
+  opened_precision: DatePrecision | null;
+  closed_on: string | null;
+  closed_precision: DatePrecision | null;
+  venue_type: string | null;
+  access: string | null;
+  operator: string | null;
+  aliases: string[] | null;
+  booking_url: string | null;
+  latitude: number | null;
+  longitude: number | null;
+  google_place_id: string | null;
+  last_checked: string | null;
+  source_1: string | null;
+  source_2: string | null;
+};
+
+export type CourtRow = {
+  court_id: string;
+  venue_id: string;
+  court_label: string | null;
+  surface_color: SurfaceColor | null;
+  color_basis: string | null;
+  cover: Cover | null;
+  glass: string | null;
+  status: VenueStatus;
+  added_on: string | null;
+  added_precision: DatePrecision | null;
+  removed_on: string | null;
+  removed_precision: DatePrecision | null;
+};
+
+export type VenueNameRow = {
+  id: number;
+  venue_id: string;
+  name: string;
+  used_from: string | null;
+  used_from_precision: DatePrecision | null;
+  used_until: string | null;
+  used_until_precision: DatePrecision | null;
+  source: string | null;
+};
+
+export type HistoryRow = {
+  id: number;
+  venue_id: string;
+  event: string;
+  event_date: string | null;
+  date_precision: DatePrecision | null;
+  source: string | null;
+};
+
+export type ColorShare = { color: SurfaceColor | null; count: number };
+
+export type Venue = VenueRow & {
+  aliases: string[];
+  courts: CourtRow[];
+  pastNames: VenueNameRow[];
+  history: HistoryRow[];
+  courtsRecorded: number;
+  courtsOpen: number;
+  /** Surface colours across the venue's courts, null = colour not known. Largest first. */
+  colors: ColorShare[];
+  covers: Cover[];
+  hasLocation: boolean;
+  /** Dev only: coordinates are fake fixtures, never real data. */
+  fakeLocation?: boolean;
+};
+
+export type CourtsTotals = {
+  venues: number;
+  venuesByStatus: Record<VenueStatus, number>;
+  courtsRecorded: number;
+  courtsOpen: number;
+  regions: number;
+  withLocation: number;
+};
+
+export type CourtsData = {
+  venues: Venue[];
+  totals: CourtsTotals;
+  asOf: string | null;
+  error: string | null;
+};

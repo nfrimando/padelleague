@@ -170,6 +170,9 @@ export default function SiteHeader({ activePath, rightSlot }: SiteHeaderProps) {
                 <span className="w-1.5 h-1.5 rounded-full bg-amber-400 shrink-0" />
               )}
             </a>
+            <a href="/courts" className={desktopLinkClass("/courts")}>
+              Courts
+            </a>
             {user && (
               <a
                 href="/tools"
@@ -256,6 +259,16 @@ export default function SiteHeader({ activePath, rightSlot }: SiteHeaderProps) {
                   {unvotedCount > 0 && (
                     <span className="w-1.5 h-1.5 rounded-full bg-amber-400 shrink-0" />
                   )}
+                </a>
+                <a
+                  href="/courts"
+                  className={
+                    currentPath === "/courts"
+                      ? "text-[#00C8DC]"
+                      : "text-white/75 hover:text-[#00C8DC] transition-colors"
+                  }
+                >
+                  Courts
                 </a>
                 {user && (
                   <a
