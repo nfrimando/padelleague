@@ -1,12 +1,21 @@
 "use client";
 
 import { usePathname } from "next/navigation";
+import Link from "next/link";
 import { Zap } from "lucide-react";
 import { ReactNode, useEffect, useRef, useState } from "react";
-import type { User } from "@supabase/supabase-js";
 import { supabase } from "@/lib/supabase";
+import { useAuthUser } from "@/lib/useAuthUser";
 import EmailAuthForm from "@/components/EmailAuthForm";
-import { useUnvotedUpcomingCount } from "@/lib/useUnvotedUpcomingCount";
+
+// Primary navigation. Other pages (events, ladder, predict, tools) remain
+// reachable by URL / dashboard but are intentionally not in the nav — see
+// docs/REVAMP.md.
+const NAV_LINKS = [
+  ["/players", "Players"],
+  ["/matches", "Matches"],
+  ["/courts", "Courts"],
+] as const;
 
 type SiteHeaderProps = {
   activePath?: string;
@@ -81,39 +90,9 @@ function SignInDropdown({
 export default function SiteHeader({ activePath, rightSlot }: SiteHeaderProps) {
   const pathname = usePathname();
   const currentPath = activePath ?? pathname;
-  const [user, setUser] = useState<User | null>(null);
-  const [loading, setLoading] = useState(true);
+  // Local session check (no network) so the nav pill settles within a frame.
+  const { user, isLoading: loading } = useAuthUser();
   const avatarUrl = user?.user_metadata?.avatar_url as string | undefined;
-  const unvotedCount = useUnvotedUpcomingCount(user?.email ?? null);
-
-  useEffect(() => {
-    let mounted = true;
-
-    const loadUser = async () => {
-      const {
-        data: { user: currentUser },
-      } = await supabase.auth.getUser();
-
-      if (mounted) {
-        setUser(currentUser ?? null);
-        setLoading(false);
-      }
-    };
-
-    loadUser();
-
-    const {
-      data: { subscription },
-    } = supabase.auth.onAuthStateChange((_event, session) => {
-      setUser(session?.user ?? null);
-      setLoading(false);
-    });
-
-    return () => {
-      mounted = false;
-      subscription.unsubscribe();
-    };
-  }, []);
 
   const desktopLinkClass = (href: string) =>
     `hover:text-[#00C8DC] transition-colors ${
@@ -127,7 +106,7 @@ export default function SiteHeader({ activePath, rightSlot }: SiteHeaderProps) {
   return (
     <nav className="sticky top-0 z-50 bg-[#0E1523]/95 backdrop-blur-xl border-b border-[#162032] py-3">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 flex justify-between items-center">
-        <a href="/" className="flex items-center gap-3 flex-shrink-0">
+        <Link href="/" className="flex items-center gap-3 flex-shrink-0">
           <div className="bg-[#00C8DC] p-1.5 rounded-md shadow-[0_0_15px_rgba(0,200,220,0.4)]">
             <div className="border border-[#0E1523] p-0.5 rounded-sm">
               <Zap className="text-[#0E1523] w-5 h-5" fill="currentColor" />
@@ -141,50 +120,15 @@ export default function SiteHeader({ activePath, rightSlot }: SiteHeaderProps) {
               PHILIPPINES
             </span>
           </div>
-        </a>
+        </Link>
 
         <div className="hidden md:flex min-w-0 overflow-x-auto" style={{ scrollbarWidth: "none" }}>
           <div className="flex items-center gap-8 font-bold text-[11px] uppercase tracking-[0.2em] whitespace-nowrap">
-            <a href="/events" className={desktopLinkClass("/events")}>
-              Events
-            </a>
-            <a href="/matches" className={desktopLinkClass("/matches")}>
-              Matches
-            </a>
-            <a href="/players" className={desktopLinkClass("/players")}>
-              Players
-            </a>
-            <a
-              href="/ladder"
-              className={`hover:text-[#00C8DC] transition-colors ${
-                currentPath === "/ladder"
-                  ? "text-white border-b-2 border-[#00C8DC] pb-1"
-                  : "text-amber-400/80"
-              }`}
-            >
-              Ladder
-            </a>
-            <a href="/predict" className={`${desktopLinkClass("/predict")} inline-flex items-center gap-1`}>
-              Predict
-              {unvotedCount > 0 && (
-                <span className="w-1.5 h-1.5 rounded-full bg-amber-400 shrink-0" />
-              )}
-            </a>
-            <a href="/courts" className={desktopLinkClass("/courts")}>
-              Courts
-            </a>
-            {user && (
-              <a
-                href="/tools"
-                className={`hover:text-[#00C8DC] transition-colors ${
-                  currentPath.startsWith("/tools")
-                    ? "text-white border-b-2 border-[#00C8DC] pb-1"
-                    : "text-[#687FA3]"
-                }`}
-              >
-                Tools
+            {NAV_LINKS.map(([href, label]) => (
+              <a key={href} href={href} className={desktopLinkClass(href)}>
+                {label}
               </a>
-            )}
+            ))}
           </div>
         </div>
 
@@ -223,12 +167,7 @@ export default function SiteHeader({ activePath, rightSlot }: SiteHeaderProps) {
           <div className="flex md:hidden items-center min-w-0 gap-3 ml-4">
             <div className="flex-1 overflow-x-auto min-w-0" style={{ scrollbarWidth: "none" }}>
               <div className="flex gap-5 font-bold text-[11px] uppercase tracking-[0.12em] w-max">
-                {(
-                  [
-                    ["/matches", "Matches"],
-                    ["/players", "Players"],
-                  ] as const
-                ).map(([href, label]) => (
+                {NAV_LINKS.map(([href, label]) => (
                   <a
                     key={href}
                     href={href}
@@ -241,47 +180,6 @@ export default function SiteHeader({ activePath, rightSlot }: SiteHeaderProps) {
                     {label}
                   </a>
                 ))}
-                <a
-                  href="/ladder"
-                  className={
-                    currentPath === "/ladder"
-                      ? "text-[#00C8DC]"
-                      : "text-amber-400/80 hover:text-[#00C8DC] transition-colors"
-                  }
-                >
-                  Ladder
-                </a>
-                <a
-                  href="/predict"
-                  className={`inline-flex items-center gap-0.5 ${currentPath === "/predict" ? "text-[#00C8DC]" : "text-white/75 hover:text-[#00C8DC] transition-colors"}`}
-                >
-                  Predict
-                  {unvotedCount > 0 && (
-                    <span className="w-1.5 h-1.5 rounded-full bg-amber-400 shrink-0" />
-                  )}
-                </a>
-                <a
-                  href="/courts"
-                  className={
-                    currentPath === "/courts"
-                      ? "text-[#00C8DC]"
-                      : "text-white/75 hover:text-[#00C8DC] transition-colors"
-                  }
-                >
-                  Courts
-                </a>
-                {user && (
-                  <a
-                    href="/tools"
-                    className={
-                      currentPath.startsWith("/tools")
-                        ? "text-[#00C8DC]"
-                        : "text-white/75 hover:text-[#00C8DC] transition-colors"
-                    }
-                  >
-                    Tools
-                  </a>
-                )}
               </div>
             </div>
             <div className="flex-shrink-0 font-bold text-[11px] uppercase tracking-[0.12em] flex items-center gap-2">

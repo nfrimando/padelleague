@@ -5,90 +5,40 @@ const WEBSITE_VERSION = "0.8.30";
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { Users, ChevronRight, Sword, Flame, Shield } from "lucide-react";
+import Image from "next/image";
+import { ChevronRight } from "lucide-react";
 import MatchCard from "@/components/MatchCard";
+import HomeStats from "./HomeStats";
 import SiteHeader from "@/components/SiteHeader";
 import { supabase } from "@/lib/supabase";
-import { MatchWithTeams, MatchSet, Player } from "@/lib/types";
-import type { User } from "@supabase/supabase-js";
+import { MatchWithTeams, MatchSet } from "@/lib/types";
+import { useCurrentPlayer } from "@/lib/useCurrentPlayer";
+import { useAuthUser } from "@/lib/useAuthUser";
+import {
+  assembleMatchesWithTeamsAndSets,
+  groupByMatchId,
+  type MatchRow,
+  type MatchTeamRow,
+} from "@/lib/matchAssembly";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
-type LeagueStats = {
-  players: number;
-  completedMatches: number;
-  latestEvent: {
-    event_id: number;
-    name: string;
-    status: "ongoing" | "completed";
-  } | null;
-  setsPlayed: number;
-};
-
-type MatchTeamRow = {
-  uuid: string;
-  match_id: number;
-  team_number: number | null;
-  sets_won: number | null;
-  player_1: Player | null;
-  player_2: Player | null;
-};
-
-// ─── Sponsor placeholder data ─────────────────────────────────────────────────
-
-const SPONSORS = [
-  { name: "SPONSOR A", tagline: "Official Venue Partner" },
-  { name: "SPONSOR B", tagline: "Official Racket Partner" },
-  { name: "SPONSOR C", tagline: "Official Ball Partner" },
-  { name: "SPONSOR D", tagline: "Community Partner" },
-];
+type LatestEvent = {
+  event_id: number;
+  name: string;
+  status: "ongoing" | "completed";
+} | null;
 
 // ─── Main Page ────────────────────────────────────────────────────────────────
 
 export default function HomePage() {
-  const [scrolled, setScrolled] = useState(false);
-  const [stats, setStats] = useState<LeagueStats | null>(null);
+  const [latestEvent, setLatestEvent] = useState<LatestEvent>(null);
   const [recentMatches, setRecentMatches] = useState<MatchWithTeams[]>([]);
   const [loading, setLoading] = useState(true);
-  const [authUser, setAuthUser] = useState<User | null>(null);
-  const [authResolved, setAuthResolved] = useState(false);
-  const [hasMounted, setHasMounted] = useState(false);
-
-  // Sticky nav shadow
-  useEffect(() => {
-    const onScroll = () => setScrolled(window.scrollY > 50);
-    window.addEventListener("scroll", onScroll);
-    return () => window.removeEventListener("scroll", onScroll);
-  }, []);
-
-  // Auth state
-  useEffect(() => {
-    let active = true;
-
-    supabase.auth.getUser().then(({ data }) => {
-      if (!active) {
-        return;
-      }
-      setAuthUser(data.user);
-      setAuthResolved(true);
-    });
-
-    const { data: sub } = supabase.auth.onAuthStateChange((_e, session) => {
-      setAuthUser(session?.user ?? null);
-      setAuthResolved(true);
-    });
-
-    return () => {
-      active = false;
-      sub.subscription.unsubscribe();
-    };
-  }, []);
-
-  useEffect(() => {
-    setHasMounted(true);
-  }, []);
-
-  const isAuthenticated = hasMounted && authResolved && authUser !== null;
+  // Player lookup only gates private photos in HomeStats; the hero CTA uses the
+  // fast local session check so it never waits on the network.
+  const { isLinked } = useCurrentPlayer();
+  const { user: authUser, isLoading: authLoading } = useAuthUser();
 
   // Fetch all homepage data
   useEffect(() => {
@@ -96,22 +46,11 @@ export default function HomePage() {
 
     async function load() {
       setLoading(true);
-      setStats(null);
       setRecentMatches([]);
 
-      // ── 1. League stats ──────────────────────────────────────────────────
-      const [
-        { count: playerCount },
-        { data: matchCountData },
-        { data: ongoingEventData },
-        { data: completedEventData },
-        { count: setsCount },
-      ] = await Promise.all([
-        supabase.from("players").select("*", { count: "exact", head: true }),
-        supabase
-          .from("matches")
-          .select("match_id", { count: "exact" })
-          .eq("status", "completed"),
+      // ── 1. Latest event (hero pill) ──────────────────────────────────────
+      // League stats cards load themselves — see HomeStats.
+      const [{ data: ongoingEventData }, { data: completedEventData }] = await Promise.all([
         supabase
           .from("events")
           .select("event_id,name,start_date")
@@ -128,10 +67,9 @@ export default function HomePage() {
           .is("deleted_at", null)
           .order("start_date", { ascending: false })
           .limit(1),
-        supabase.from("match_sets").select("*", { count: "exact", head: true }),
       ]);
 
-      const latestEvent: LeagueStats["latestEvent"] = ongoingEventData?.[0]
+      const event: LatestEvent = ongoingEventData?.[0]
         ? {
             event_id: ongoingEventData[0].event_id,
             name: ongoingEventData[0].name,
@@ -145,14 +83,7 @@ export default function HomePage() {
             }
           : null;
 
-      if (!cancelled) {
-        setStats({
-          players: playerCount ?? 0,
-          completedMatches: matchCountData?.length ?? 0,
-          latestEvent,
-          setsPlayed: setsCount ?? 0,
-        });
-      }
+      if (!cancelled) setLatestEvent(event);
 
       // ── 2. Recent completed matches ──────────────────────────────────────
       const { data: matchRows } = await supabase
@@ -170,7 +101,7 @@ export default function HomePage() {
           supabase
             .from("match_teams")
             .select(
-              "*, player_1:player_1_id(player_id,name,nickname,image_link), player_2:player_2_id(player_id,name,nickname,image_link)",
+              "*, player_1:player_1_id(player_id,name,nickname,image_link,is_public), player_2:player_2_id(player_id,name,nickname,image_link,is_public)",
             )
             .in("match_id", matchIds),
           supabase
@@ -180,22 +111,12 @@ export default function HomePage() {
             .order("set_number", { ascending: true }),
         ]);
 
-        const typedTeams = (teamsData ?? []) as MatchTeamRow[];
-        const typedSets = (setsData ?? []) as MatchSet[];
-
-        const assembled: MatchWithTeams[] = matchRows.map((m) => ({
-          ...m,
-          teams: typedTeams
-            .filter((t) => t.match_id === m.match_id)
-            .map((t) => ({
-              uuid: t.uuid,
-              team_number: t.team_number,
-              sets_won: t.sets_won,
-              player_1: t.player_1,
-              player_2: t.player_2,
-            })),
-          sets: typedSets.filter((s) => s.match_id === m.match_id),
-        }));
+        const assembled = assembleMatchesWithTeamsAndSets({
+          matches: matchRows as MatchRow[],
+          teamsByMatchId: groupByMatchId((teamsData ?? []) as MatchTeamRow[]),
+          setsByMatchId: groupByMatchId((setsData ?? []) as MatchSet[]),
+          ratingLookup: new Map(),
+        });
 
         if (!cancelled) setRecentMatches(assembled);
       }
@@ -209,43 +130,9 @@ export default function HomePage() {
     };
   }, []);
 
-  // ─── Stat cards config ─────────────────────────────────────────────────────
-  const statCards = [
-    {
-      label: "PLAYERS",
-      value: stats?.players != null ? String(stats.players) : "–",
-      icon: Users,
-    },
-    {
-      label: "MATCHES",
-      value:
-        stats?.completedMatches != null ? String(stats.completedMatches) : "–",
-      icon: Sword,
-    },
-    {
-      label:
-        stats?.latestEvent?.status === "ongoing"
-          ? "ONGOING EVENT"
-          : stats?.latestEvent?.status === "completed"
-            ? "LATEST COMPLETED EVENT"
-            : "EVENT",
-      value: stats?.latestEvent != null ? stats.latestEvent.name : "–",
-      icon: Flame,
-    },
-    {
-      label: "SETS PLAYED",
-      value: stats?.setsPlayed != null ? String(stats.setsPlayed) : "–",
-      icon: Shield,
-    },
-  ];
-
   return (
     <div className="min-h-screen bg-[#0E1523] text-white font-sans selection:bg-[#00C8DC] selection:text-[#0E1523]">
-      <div
-        className={`fixed w-full z-50 transition-all duration-500 ${
-          scrolled ? "opacity-100" : "opacity-100"
-        }`}
-      >
+      <div className="fixed w-full z-50">
         <SiteHeader activePath="/" />
       </div>
 
@@ -253,10 +140,20 @@ export default function HomePage() {
       {/* Stats live inside the hero as the last row so they can never
           overlap the hero content regardless of viewport height.          */}
       <section className="relative flex flex-col overflow-hidden">
-        {/* Background */}
-        <div className="absolute inset-0 z-0">
-          <div className="absolute inset-0 bg-gradient-to-t from-[#0E1523] via-[#0E1523]/60 to-transparent z-10" />
-          <div className="absolute inset-0 bg-[#0E1523]/40 z-10" />
+        {/* Background — line-art outlines of league players (Season X champions).
+            Generated from the poster: subject mask + edge detection, white lines
+            on transparent. Faded on the left so the hero text stays readable. */}
+        <div aria-hidden="true" className="absolute inset-0 z-0 pointer-events-none">
+          <Image
+            src="/images/home/players-lineart.png"
+            alt=""
+            width={1269}
+            height={870}
+            priority
+            className="absolute top-20 left-1/2 -translate-x-1/2 w-[170%] max-w-none opacity-[0.16] sm:w-[120%] md:top-auto md:bottom-16 md:left-auto md:right-0 md:translate-x-0 md:w-[78%] md:opacity-[0.22] lg:w-[68%]"
+          />
+          <div className="absolute inset-0 hidden md:block bg-gradient-to-r from-[#0E1523] via-[#0E1523]/40 to-transparent" />
+          <div className="absolute inset-0 bg-gradient-to-t from-[#0E1523] via-transparent to-transparent" />
         </div>
 
         {/* Hero content — fills available height, centers text vertically */}
@@ -264,9 +161,9 @@ export default function HomePage() {
           <div className="max-w-7xl mx-auto px-4 sm:px-6 w-full pt-28">
             <div className="max-w-3xl space-y-4 md:space-y-6">
               <div className="inline-block bg-[#00C8DC]/10 text-[#00C8DC] px-3 py-1 rounded-full text-[10px] font-black tracking-widest uppercase">
-                {stats?.latestEvent
-                  ? `${stats.latestEvent.name} · ${
-                      stats.latestEvent.status === "ongoing"
+                {latestEvent
+                  ? `${latestEvent.name} · ${
+                      latestEvent.status === "ongoing"
                         ? "Now Live"
                         : "Recently Completed"
                     }`
@@ -280,39 +177,54 @@ export default function HomePage() {
                 players in the Philippines.
               </p>
               <div className="flex flex-wrap gap-3 md:gap-4 pt-2 md:pt-4 pb-12 md:pb-16">
-                {!hasMounted ? (
-                  <span
-                    aria-hidden="true"
-                    className="inline-flex h-[46px] w-[208px] rounded-full bg-[#162032] border border-[#00C8DC]/25 animate-pulse"
-                  />
-                ) : isAuthenticated ? (
-                  <Link
-                    href="/dashboard"
-                    className="bg-[#00C8DC] text-[#0E1523] px-8 md:px-10 py-3 md:py-4 rounded-full font-black text-[11px] tracking-widest hover:bg-white transition-all flex items-center gap-2 group"
-                  >
-                    MY DASHBOARD
-                    <ChevronRight className="group-hover:translate-x-1 transition-transform" />
-                  </Link>
-                ) : (
-                  <Link
-                    href="/join"
-                    className="bg-[#00C8DC] text-[#0E1523] px-8 md:px-10 py-3 md:py-4 rounded-full font-black text-[11px] tracking-widest hover:bg-white transition-all flex items-center gap-2 group"
-                  >
-                    JOIN THE LEAGUE
-                    <ChevronRight className="group-hover:translate-x-1 transition-transform" />
-                  </Link>
-                )}
+                {/* Primary CTA — same cyan pill in every auth state so nothing
+                    jumps. Both labels are stacked in one grid cell so the
+                    pill is always sized to the longer one; the right label
+                    fades in once the (local, near-instant) session check is done. */}
+                {(() => {
+                  const ctaClass =
+                    "bg-[#00C8DC] text-[#0E1523] px-8 md:px-10 py-3 md:py-4 rounded-full font-black text-[11px] tracking-widest flex items-center gap-2";
+                  const showDashboard = !authLoading && !!authUser;
+                  const showJoin = !authLoading && !authUser;
+                  const inner = (
+                    <>
+                      <span className="grid">
+                        <span
+                          className={`col-start-1 row-start-1 transition-opacity duration-200 ${showDashboard ? "opacity-100" : "opacity-0"}`}
+                          aria-hidden={!showDashboard}
+                        >
+                          MY DASHBOARD
+                        </span>
+                        <span
+                          className={`col-start-1 row-start-1 transition-opacity duration-200 ${showJoin ? "opacity-100" : "opacity-0"}`}
+                          aria-hidden={!showJoin}
+                        >
+                          JOIN THE LEAGUE
+                        </span>
+                      </span>
+                      <ChevronRight
+                        className={`group-hover:translate-x-1 transition-[transform,opacity] duration-200 ${authLoading ? "opacity-0" : "opacity-100"}`}
+                      />
+                    </>
+                  );
+                  return authLoading ? (
+                    <span aria-busy="true" className={ctaClass}>
+                      {inner}
+                    </span>
+                  ) : (
+                    <Link
+                      href={authUser ? "/dashboard" : "/join"}
+                      className={`${ctaClass} hover:bg-white transition-colors group`}
+                    >
+                      {inner}
+                    </Link>
+                  );
+                })()}
                 <Link
                   href="/matches"
                   className="bg-[#162032] border border-[#00C8DC]/40 text-[#00C8DC] px-8 md:px-10 py-3 md:py-4 rounded-full font-black text-[11px] tracking-widest hover:border-[#00C8DC] transition-all"
                 >
                   VIEW MATCHES
-                </Link>
-                <Link
-                  href="/events"
-                  className="bg-[#162032] border border-[#00C8DC]/40 text-[#00C8DC] px-8 md:px-10 py-3 md:py-4 rounded-full font-black text-[11px] tracking-widest hover:border-[#00C8DC] transition-all"
-                >
-                  EVENTS
                 </Link>
               </div>
             </div>
@@ -321,32 +233,14 @@ export default function HomePage() {
 
         {/* Stats — pinned below hero content, inside the same section */}
         <div className="relative z-20 px-4 sm:px-6 pb-10 md:pb-12">
-          <div className="max-w-5xl mx-auto grid grid-cols-2 md:grid-cols-4 gap-3 md:gap-4">
-            {statCards.map((stat, i) => (
-              <div
-                key={i}
-                className="bg-[#162032] border border-[#687FA3]/10 p-5 sm:p-6 md:p-8 rounded-2xl shadow-2xl group hover:border-[#00C8DC]/50 transition-all duration-500"
-              >
-                <div className="text-3xl md:text-4xl font-black mb-1 tracking-tighter group-hover:text-[#00C8DC] transition-colors">
-                  {loading || stats === null ? (
-                    <span className="inline-flex h-9 md:h-10 w-16 md:w-24 animate-pulse rounded-md bg-[#687FA3]/30" />
-                  ) : (
-                    stat.value
-                  )}
-                </div>
-                <div className="text-[#687FA3] font-black text-[9px] md:text-[10px] uppercase tracking-[0.2em]">
-                  {stat.label}
-                </div>
-              </div>
-            ))}
-          </div>
+          <HomeStats canSeePrivatePhotos={isLinked} />
         </div>
       </section>
 
       {/* ── Recent Matches ────────────────────────────────────────────────── */}
       <section className="pt-16 pb-20 md:pt-20 md:pb-24 px-4 sm:px-6">
         <div className="max-w-5xl mx-auto">
-          <div className="flex flex-col md:flex-row justify-between items-end mb-10 gap-4">
+          <div className="flex flex-col md:flex-row justify-between items-start md:items-end mb-10 gap-4">
             <div>
               <div className="inline-block bg-[#00C8DC]/10 text-[#00C8DC] px-3 py-1 rounded-full text-[10px] font-black tracking-widest uppercase mb-4">
                 Latest Action
@@ -380,36 +274,6 @@ export default function HomePage() {
         </div>
       </section>
 
-      {/* ── Sponsors ─────────────────────────────────────────────────────── */}
-      <section className="py-16 md:py-24 px-4 sm:px-6 border-t border-[#162032]">
-        <div className="max-w-5xl mx-auto">
-          <div className="text-center mb-14">
-            <div className="inline-block bg-[#00C8DC]/10 text-[#00C8DC] px-3 py-1 rounded-full text-[10px] font-black tracking-widest uppercase mb-4">
-              Our Partners
-            </div>
-            <h2 className="text-4xl font-black italic uppercase tracking-tighter">
-              Powered by <span className="text-[#00C8DC]">Champions</span>
-            </h2>
-          </div>
-
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-            {SPONSORS.map((sponsor) => (
-              <div
-                key={sponsor.name}
-                className="bg-[#162032] border border-[#687FA3]/10 hover:border-[#00C8DC]/40 rounded-2xl p-8 flex flex-col items-center justify-center gap-2 transition-all duration-300 group cursor-pointer"
-              >
-                <span className="font-black text-xl tracking-tighter group-hover:text-[#00C8DC] transition-colors">
-                  {sponsor.name}
-                </span>
-                <span className="text-[#687FA3] text-[9px] font-bold uppercase tracking-widest text-center">
-                  {sponsor.tagline}
-                </span>
-              </div>
-            ))}
-          </div>
-        </div>
-      </section>
-
       {/* ── Footer ───────────────────────────────────────────────────────── */}
       <footer className="py-16 border-t border-[#162032]">
         <div className="max-w-7xl mx-auto px-6 flex flex-col md:flex-row justify-between items-center gap-8">
@@ -419,27 +283,24 @@ export default function HomePage() {
             </span>
           </div>
 
-          <div className="flex gap-8 text-[10px] font-black uppercase tracking-[0.2em] text-[#687FA3]">
-            <Link
-              href="/players"
-              className="hover:text-white transition-colors"
-            >
-              Players
-            </Link>
-            <Link href="/events" className="hover:text-white transition-colors">
-              Events
-            </Link>
-            <Link
-              href="/matches"
-              className="hover:text-white transition-colors"
-            >
-              Matches
-            </Link>
+          <div className="flex flex-wrap justify-center gap-x-8 gap-y-3 text-[10px] font-black uppercase tracking-[0.2em] text-[#687FA3]">
+            {(
+              [
+                ["/players", "Players"],
+                ["/matches", "Matches"],
+                ["/courts", "Courts"],
+                ["/events", "Events"],
+              ] as const
+            ).map(([href, label]) => (
+              <Link key={href} href={href} className="hover:text-white transition-colors">
+                {label}
+              </Link>
+            ))}
           </div>
         </div>
       </footer>
 
-      <div className="fixed bottom-3 right-3 text-[11px] text-gray-500 dark:text-gray-400">
+      <div className="fixed bottom-3 right-3 text-[11px] text-gray-500">
         {WEBSITE_VERSION}
       </div>
     </div>

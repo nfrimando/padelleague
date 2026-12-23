@@ -6,7 +6,7 @@ A Next.js web app for a competitive padel league in the Philippines. Members can
 
 ## Ongoing: Codebase Revamp
 
-We are refactoring the codebase and schema in place, one domain at a time (not a rewrite). **Before any refactor, cleanup or schema-consolidation work, read [`docs/REVAMP.md`](docs/REVAMP.md).** It holds the checklist, the rules, the current focus and the progress log. Keep it updated as items land. Until a domain is migrated, the rules below still apply to it.
+We are revamping the app **page by page** in place (not a rewrite). For each page we decide which features to keep, change or remove, check the tables behind it, and clean up its code. **Before any revamp, refactor or cleanup work, read [`docs/REVAMP.md`](docs/REVAMP.md).** It holds the page checklist, the review steps, what's next and the progress log. Keep it updated as pages are done. Until a domain is migrated, the rules below still apply to it.
 
 ## Data Model
 
@@ -74,6 +74,7 @@ This rewards dominant wins (6-0 6-0) over squeaky wins (7-6 7-6).
 
 Auth / current user:
 - `src/lib/useCurrentPlayer.ts` — **always use this first** when any component needs to know the signed-in user or their player record. Returns `{ user, player, isLinked, isLoading }`. `isLinked` is `true` when the auth email maps to a row in `players`. Never re-implement this fetch inline.
+- `src/lib/useAuthUser.ts` — fast, UI-only "is someone signed in?" (local session, no network, module-cached). Use for nav/CTA chrome that must not flicker; use `useCurrentPlayer` when you need the player row.
 
 Players:
 - `src/lib/usePlayers.ts` — list of players (supports `onlyActivePlayers`, `orderByName`, custom `select`)

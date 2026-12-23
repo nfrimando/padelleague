@@ -174,7 +174,7 @@ export function usePlayerProfileStats(playerId: string | null): PlayerProfileSta
         supabase
           .from("match_teams")
           .select(
-            "match_id, uuid, team_number, sets_won, player_1:player_1_id(player_id,name,nickname,image_link), player_2:player_2_id(player_id,name,nickname,image_link)",
+            "match_id, uuid, team_number, sets_won, player_1:player_1_id(player_id,name,nickname,image_link,is_public), player_2:player_2_id(player_id,name,nickname,image_link,is_public)",
           )
           .in("match_id", matchIds),
 
