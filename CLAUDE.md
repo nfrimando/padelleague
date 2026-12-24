@@ -75,7 +75,7 @@ This rewards dominant wins (6-0 6-0) over squeaky wins (7-6 7-6).
 - `/players/[id]/card?format=story|post|og` — the player's shareable stats card as a PNG (nickname and public stats only; also the profile's `opengraph-image`)
 - `/join` — new member application or profile claim
 - `/assess/[id]` — a member rates a peer assessment (a new applicant or a recalibration) by comparisons. `/recruit*` and `/recalibrate*` redirect here or to the dashboard / Admin › Requests
-- `/admin` — admin panel (gated by `admin_users` table): Matches · Players · Events · Courts, plus Requests when something is pending (`?tab=…&match=|event=`). Built from `src/components/admin/ui.tsx` (`Sheet`, `Field`, `MoreOptions`, `Segmented`, `ConfirmButton`, `adminFetch`): ask only what's required, prefill defaults, fold optional fields. Match result logic lives in `src/app/api/admin/matches/_lib/`
+- `/admin` — admin panel (gated by `admin_users` table): Matches · Players · Events · Courts · Requests (count badge when something is pending) (`?tab=…&match=|event=`). Built from `src/components/admin/ui.tsx` (`Sheet`, `Field`, `MoreOptions`, `Segmented`, `ConfirmButton`, `adminFetch`): ask only what's required, prefill defaults, fold optional fields. Match result logic lives in `src/app/api/admin/matches/_lib/`
 
 ## Reuse First
 

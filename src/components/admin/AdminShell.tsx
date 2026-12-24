@@ -20,6 +20,7 @@ const TABS: { value: AdminTab; label: string }[] = [
   { value: "players", label: "Players" },
   { value: "events", label: "Events" },
   { value: "courts", label: "Courts" },
+  { value: "requests", label: "Requests" },
 ];
 
 // Old ?tab= values (emails, the event page's "Manage in admin" link, bookmarks).
@@ -39,7 +40,7 @@ export function parseAdminTab(raw: string | null): AdminTab {
   if (!raw) return "matches";
   if (raw in LEGACY_TABS) return LEGACY_TABS[raw];
   const lower = raw.toLowerCase();
-  return ([...TABS.map((t) => t.value), "requests"] as string[]).includes(lower) ? (lower as AdminTab) : "matches";
+  return (TABS.map((t) => t.value) as string[]).includes(lower) ? (lower as AdminTab) : "matches";
 }
 
 type AuthState =
@@ -75,7 +76,7 @@ function useAdminAuth(): AuthState {
   return state;
 }
 
-/** /admin: sign-in gate, then Matches · Players · Events · Courts (+ Requests when any are pending). */
+/** /admin: sign-in gate, then Matches · Players · Events · Courts · Requests (with a count when any are pending). */
 export function AdminShell() {
   const auth = useAdminAuth();
 
@@ -155,8 +156,6 @@ function AdminWorkspace() {
 
   const go = (next: AdminTab) => router.push(`/admin?tab=${next}`);
 
-  const tabs = pending > 0 || tab === "requests" ? [...TABS, { value: "requests" as const, label: "Requests" }] : TABS;
-
   return (
     <div className="flex flex-1 flex-col">
       <nav
@@ -165,7 +164,7 @@ function AdminWorkspace() {
       >
         <div className="mx-auto flex max-w-5xl items-center gap-1 overflow-x-auto px-4">
           <span className="mr-3 hidden text-[11px] font-bold uppercase tracking-widest text-slate-500 sm:block">Admin</span>
-          {tabs.map((t) => {
+          {TABS.map((t) => {
             const active = t.value === tab;
             return (
               <button

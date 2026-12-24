@@ -7,6 +7,7 @@ import { MIN_APPLICANT_RATINGS, averageRating, parseRating, type AssessmentKind 
 import type { SurveyState } from "@/lib/assessment/survey";
 import { PlayerPicker } from "../matches/PlayerPicker";
 import { usePlayerOptions } from "../useAdminLookups";
+import { AssessmentShareLink } from "./AssessmentShareLink";
 import {
   Button,
   Chip,
@@ -106,6 +107,7 @@ export function AssessmentSheet({
       {detail && a && (
         <div className="space-y-6">
           <Facts detail={detail} />
+          {a.status === "pending" && <AssessmentShareLink id={a.id} kind={a.kind} name={name} />}
           <RatersSection detail={detail} onChanged={refresh} />
           {a.status === "pending" ? (
             <ResolveSection
