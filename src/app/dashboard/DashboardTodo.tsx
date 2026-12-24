@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { ChevronRight } from "lucide-react";
+import { ChevronRight, MessageCircle } from "lucide-react";
 import PaymentNote from "@/components/PaymentNote";
 import {
   signupStatusBadgeClass,
@@ -14,8 +14,11 @@ import RatingRequestsPrompt from "./RatingRequestsPrompt";
 import type { DashboardTodos } from "./useDashboardTodos";
 
 /** How many items the To do section shows (0 hides it and its nav chip). */
-export function todoCount(t: Pick<DashboardTodos, "invites" | "signups" | "openEvents" | "ratingRequests">): number {
-  return t.invites.length + t.signups.length + t.openEvents.length + t.ratingRequests.length;
+export function todoCount(
+  t: Pick<DashboardTodos, "invites" | "signups" | "openEvents" | "ratingRequests">,
+  missingWhatsApp = false,
+): number {
+  return t.invites.length + t.signups.length + t.openEvents.length + t.ratingRequests.length + (missingWhatsApp ? 1 : 0);
 }
 
 const approvedUnpaid = (s: MySignupDetail) =>
@@ -62,13 +65,34 @@ type Props = {
   todos: DashboardTodos;
   /** Unverified players can't join events yet. */
   verified: boolean;
+  /** No WhatsApp number on file: ask for one (opens Edit profile). */
+  onAddWhatsApp?: () => void;
 };
 
-/** Things to act on: partner invites, rating requests, my event signups, events to join. */
-export default function DashboardTodo({ todos, verified }: Props) {
+/** Things to act on: a missing WhatsApp, partner invites, rating requests, my event signups, events to join. */
+export default function DashboardTodo({ todos, verified, onAddWhatsApp }: Props) {
   const { invites, signups, openEvents, ratingRequests } = todos;
   return (
     <div className="space-y-3">
+      {onAddWhatsApp && (
+        <div className="flex items-center justify-between gap-3 bg-[#162032] border-y sm:border border-[#687FA3]/10 sm:rounded-3xl px-4 sm:px-5 py-4">
+          <div className="flex min-w-0 items-start gap-3">
+            <MessageCircle className="mt-0.5 h-4 w-4 shrink-0 text-[#00C8DC]" />
+            <div className="min-w-0">
+              <p className="text-sm font-bold text-white">Add your WhatsApp number</p>
+              <p className="text-xs text-[#687FA3]">So the organizers can reach you about matches and events. Only members see it.</p>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={onAddWhatsApp}
+            className="shrink-0 inline-flex items-center gap-0.5 rounded-full bg-[#00C8DC] px-3 py-1.5 text-[10px] font-black uppercase tracking-widest text-[#0E1523] hover:bg-white transition-colors"
+          >
+            Add <ChevronRight size={11} />
+          </button>
+        </div>
+      )}
+
       {invites.map((invite) => (
         <PartnerInvitePrompt
           key={invite.pair_id}

@@ -24,7 +24,7 @@ export type AdminPlayer = {
   preferred_side: "left" | "right" | "both" | null;
 };
 
-type StepKey = "basics" | "photo" | "account";
+type StepKey = "basics" | "whatsapp" | "photo" | "account";
 
 /** Most new players start here; the league median is ~3.2. */
 const DEFAULT_RATING = "3.00";
@@ -91,7 +91,7 @@ export function NewPlayerSheet({ onClose, onCreated }: { onClose: () => void; on
   );
 }
 
-/** One player, one category at a time: Name & rating · Photo · Account. */
+/** One player, one category at a time: Name & rating · WhatsApp · Photo · Account. */
 export function PlayerSheet({
   player,
   matches,
@@ -120,6 +120,12 @@ export function PlayerSheet({
       status: initial.name && initial.nickname && initial.rating ? "done" : "todo",
       note: initial.rating ? `starts at ${Number(initial.rating).toFixed(2)}` : "rating missing",
       dirty,
+    },
+    {
+      key: "whatsapp",
+      label: "WhatsApp",
+      status: player.phone_number ? "done" : "todo",
+      note: phoneOf(player.phone_country_code, player.phone_number) ?? "no number",
     },
     { key: "photo", label: "Photo", status: player.image_link ? "done" : "todo", note: player.image_link ? "set" : "no photo" },
     {
@@ -211,6 +217,15 @@ export function PlayerSheet({
         </StepPanel>
       )}
 
+      {active === "whatsapp" && (
+        <StepPanel
+          title="WhatsApp"
+          intro="How you reach this player. Only members and admins see it. Players can also change it in Edit profile."
+        >
+          <PlayerPhone player={player} next={next} onNext={() => next && go(next.key)} onSaved={onSaved} />
+        </StepPanel>
+      )}
+
       {active === "photo" && (
         <StepPanel
           title="Photo"
@@ -236,6 +251,74 @@ export function PlayerSheet({
         </StepPanel>
       )}
     </Sheet>
+  );
+}
+
+/** Type a WhatsApp number (PH by default; "+65 …" for abroad), or clear it. */
+function PlayerPhone({
+  player,
+  next,
+  onNext,
+  onSaved,
+}: {
+  player: AdminPlayer;
+  next: Step<StepKey> | null;
+  onNext: () => void;
+  onSaved: (message: string) => Promise<void>;
+}) {
+  const current = phoneOf(player.phone_country_code, player.phone_number) ?? "";
+  const [value, setValue] = useState(current);
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const dirty = value.trim() !== current;
+
+  const save = async (thenNext: boolean) => {
+    setBusy(true);
+    setMsg(null);
+    try {
+      const res = await adminFetch<{ player: { phone_country_code: string | null; phone_number: string | null } }>(
+        `/api/admin/players/${player.player_id}/phone`,
+        "PATCH",
+        { phone: value.trim() || null },
+      );
+      const saved = phoneOf(res.player.phone_country_code, res.player.phone_number);
+      setValue(saved ?? "");
+      await onSaved(saved ? `${player.name ?? "Player"}'s WhatsApp saved.` : `${player.name ?? "Player"}'s WhatsApp removed.`);
+      setMsg({ ok: true, text: "Saved." });
+      if (thenNext) onNext();
+    } catch (err) {
+      setMsg({ ok: false, text: errorMessage(err) });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <>
+      <Field label="WhatsApp number" hint="0917 123 4567 is saved as +63 9171234567. For a number abroad, start with its code: +65 8123 4567.">
+        <input
+          type="tel"
+          inputMode="tel"
+          value={value}
+          onChange={(e) => setValue(e.target.value)}
+          onKeyDown={(e) => e.key === "Enter" && dirty && void save(false)}
+          placeholder="0917 123 4567"
+          className={`${inputCls} font-mono sm:w-64`}
+        />
+      </Field>
+      <div className="flex flex-wrap items-center justify-end gap-2 border-t border-slate-800 pt-3">
+        <StepActions
+          dirty={dirty}
+          busy={busy}
+          blocker={null}
+          message={msg}
+          next={next}
+          onSave={(n) => void save(n)}
+          onDiscard={() => setValue(current)}
+          onNext={onNext}
+        />
+      </div>
+    </>
   );
 }
 

@@ -72,7 +72,8 @@ function MemberDashboard({ player, onPlayerSaved }: { player: Player; onPlayerSa
     [stats.partnerStats],
   );
 
-  const todoItems = todoCount(todos);
+  const missingWhatsApp = !player.phone_number?.trim();
+  const todoItems = todoCount(todos, missingWhatsApp);
   const sections: NavSection[] = [
     { id: "you", label: "You" },
     { id: "rating", label: "Rating" },
@@ -143,7 +144,11 @@ function MemberDashboard({ player, onPlayerSaved }: { player: Player; onPlayerSa
 
         {todoItems > 0 && (
           <Section id="todo" title="To do" offset={offset}>
-            <DashboardTodo todos={todos} verified={!!player.is_profile_complete} />
+            <DashboardTodo
+              todos={todos}
+              verified={!!player.is_profile_complete}
+              onAddWhatsApp={missingWhatsApp ? () => setEditOpen(true) : undefined}
+            />
           </Section>
         )}
 

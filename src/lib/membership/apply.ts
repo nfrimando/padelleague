@@ -126,3 +126,19 @@ export function validateApplication(
     },
   };
 }
+
+/**
+ * Split a phone into the `players` columns: "+63 9171234567" → { code: "+63", number: "9171234567" }.
+ * Accepts anything `normalizePhone` does (an application's `applicant_contact`, an admin's typed
+ * number, "+63 +639171234567"). Returns null when it isn't a plausible number or the country
+ * code can't be told apart from the number (e.g. "+6591234567" with no space).
+ */
+export function splitPhone(raw: string | null | undefined): { code: string; number: string } | null {
+  const input = raw?.trim();
+  if (!input) return null;
+  // "+63 917…" / "+63 +63917…": read the number after the code with that code as its default.
+  const parts = input.match(/^(\+\d{1,4})\s+(.+)$/);
+  const normalized = parts ? normalizePhone(parts[2], parts[1]) : normalizePhone(input);
+  const split = normalized?.match(/^(\+\d{1,4}) (\d{6,15})$/);
+  return split ? { code: split[1], number: split[2] } : null;
+}

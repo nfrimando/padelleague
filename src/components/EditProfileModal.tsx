@@ -238,7 +238,7 @@ export default function EditProfileModal({
         {/* Phone number */}
         <div className="space-y-1.5">
           <label className="text-[10px] font-black uppercase tracking-[0.2em] text-[#687FA3]">
-            Phone Number
+            WhatsApp Number
           </label>
           <div className="flex gap-2">
             <select

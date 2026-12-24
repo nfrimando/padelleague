@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   missingForApplication,
   normalizePhone,
+  splitPhone,
   shortName,
   validateApplication,
   type ApplicationInput,
@@ -84,5 +85,24 @@ describe("validateApplication", () => {
     expect(missingForApplication({ ...friend, submitterIsMember: true })).toEqual([]);
     expect(missingForApplication({ ...friend, submittedByName: "Bea" })).toEqual([]);
     expect(missingForApplication({ ...friend, name: "" })[0]).toBe("their name");
+  });
+});
+
+describe("splitPhone", () => {
+  it("splits a stored application contact into code + number", () => {
+    expect(splitPhone("+63 9171234567")).toEqual({ code: "+63", number: "9171234567" });
+    expect(splitPhone("+65 81234567")).toEqual({ code: "+65", number: "81234567" });
+    expect(splitPhone("+1 4155551234")).toEqual({ code: "+1", number: "4155551234" });
+  });
+  it("fixes a doubled country code and a PH trunk zero", () => {
+    expect(splitPhone("+63 +639171234567")).toEqual({ code: "+63", number: "9171234567" });
+    expect(splitPhone("+63 09171234567")).toEqual({ code: "+63", number: "9171234567" });
+    expect(splitPhone("0917 123 4567")).toEqual({ code: "+63", number: "9171234567" });
+  });
+  it("rejects what it can't split", () => {
+    expect(splitPhone("")).toBeNull();
+    expect(splitPhone(null)).toBeNull();
+    expect(splitPhone("+6581234567")).toBeNull();
+    expect(splitPhone("call me")).toBeNull();
   });
 });
