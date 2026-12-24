@@ -6,6 +6,9 @@
 /** Members an applicant must name; they're invited to rate the applicant's level. */
 export const MIN_REFERRERS = 2;
 
+/** Members the form asks for: more than the minimum, so a slow rater doesn't hold up approval. */
+export const ASKED_REFERRERS = 3;
+
 /** Minimum characters before the member search runs (matches `search_league_players`). */
 export const MIN_SEARCH_CHARS = 3;
 

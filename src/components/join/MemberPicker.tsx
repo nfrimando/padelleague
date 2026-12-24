@@ -2,7 +2,7 @@
 
 import { useEffect, useId, useState } from "react";
 import { Check, Search, X } from "lucide-react";
-import { MIN_REFERRERS, MIN_SEARCH_CHARS } from "@/lib/membership/apply";
+import { ASKED_REFERRERS, MIN_SEARCH_CHARS } from "@/lib/membership/apply";
 import { hitLabel, searchLeaguePlayers, type LeaguePlayerHit } from "@/lib/membership/search";
 import { INPUT } from "./ui";
 
@@ -54,7 +54,7 @@ export default function MemberPicker({
     setQuery("");
   }
 
-  const left = Math.max(0, MIN_REFERRERS - picked.length);
+  const left = Math.max(0, ASKED_REFERRERS - picked.length);
 
   return (
     <div className="space-y-3">
@@ -134,7 +134,7 @@ export default function MemberPicker({
       <p className={`text-xs font-semibold ${left === 0 ? "text-emerald-300" : "text-[#8A9BB8]"}`}>
         {left === 0
           ? `✓ ${picked.length} picked. Add more if you like: more raters means a fairer rating.`
-          : `${picked.length} of ${MIN_REFERRERS} picked`}
+          : `${picked.length} of ${ASKED_REFERRERS} picked`}
       </p>
     </div>
   );

@@ -7,6 +7,7 @@ import {
   firstName,
   missingForApplication,
   shortName,
+  ASKED_REFERRERS,
   DEFAULT_COUNTRY_CODE,
 } from "@/lib/membership/apply";
 import { hitLabel, searchLeaguePlayers, type LeaguePlayerHit } from "@/lib/membership/search";
@@ -124,7 +125,7 @@ function useDuplicateGuard(name: string, nickname: string) {
 }
 
 /**
- * The new-member application: the minimum (name, nickname, WhatsApp number, 2+ members played
+ * The new-member application: the minimum (name, nickname, WhatsApp number, 3 members played
  * with) in numbered sections, optional extras folded below, and a submit bar that says what's
  * still missing. `mode="friend"` applies on someone else's behalf.
  */
@@ -320,7 +321,7 @@ export default function ApplyForm({
         title={friend ? "Who have they played with?" : "Who have you played with?"}
         intro={
           <>
-            Pick at least <strong className="text-white">2 league members</strong> {you}&apos;ve played padel
+            Pick at least <strong className="text-white">{ASKED_REFERRERS} league members</strong> {you}&apos;ve played padel
             with. They give {your} starting rating, and{" "}
             <strong className="text-white">
               {friend ? "they can't" : "you can't"} be approved until they&apos;ve rated {friend ? "them" : "you"}
@@ -384,7 +385,11 @@ export default function ApplyForm({
       <div className="fixed inset-x-0 bottom-0 z-40 border-t border-[#687FA3]/20 bg-[#0E1523]/95 px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3 backdrop-blur sm:static sm:z-auto sm:border-0 sm:bg-transparent sm:p-0 sm:backdrop-blur-none">
         <div className="mx-auto max-w-lg space-y-2">
           <p className={`text-center text-xs ${missing.length ? "text-[#8A9BB8]" : "text-emerald-300"}`} aria-live="polite">
-            {missing.length ? `Still needed: ${missing.join(", ")}` : "All set. Send it when you're ready."}
+            {missing.length
+              ? `Still needed: ${missing.join(", ")}`
+              : picked.length < ASKED_REFERRERS
+                ? "You can send it now, but add one more member if you can."
+                : "All set. Send it when you're ready."}
           </p>
           <button type="submit" disabled={missing.length > 0 || submitting} className={PRIMARY_BTN}>
             {submitting ? (
