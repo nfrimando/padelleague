@@ -1,182 +1,231 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import SiteHeader from "@/components/SiteHeader";
-import EventCard from "@/components/EventCard";
-import ProposeEventModal from "@/components/ProposeEventModal";
-import { useCurrentPlayer } from "@/lib/useCurrentPlayer";
-import { Event } from "@/lib/types";
 import { supabase } from "@/lib/supabase";
+import { usePlayers } from "@/lib/usePlayers";
+import { useEventStats } from "@/lib/useEventStats";
+import { eventStandings, type StandingRow } from "@/lib/eventStats";
+import { ymd } from "@/lib/matchIndex";
+import type { EventSignupStatus } from "@/lib/eventSignupStatus";
+import type { Event, Player } from "@/lib/types";
+import { displayStatus, eventYear } from "./eventDisplay";
+import {
+  EventCard,
+  EventCardSkeleton,
+  FeaturedEventCard,
+  LatestEventCard,
+  type ViewerEventState,
+} from "./EventCards";
 
-type Section = {
-  key: string;
-  heading: string;
-  events: Event[];
+type MySignups = {
+  statusByEvent?: Record<string, EventSignupStatus>;
+  pendingInviteEventIds?: number[];
 };
 
-function buildSections(events: Event[]): Section[] {
-  const open = events.filter(
-    (e) => e.registration_status === "open" && e.status !== "ongoing",
-  );
-  const upcoming = events.filter(
-    (e) => e.status === "upcoming" && e.registration_status !== "open",
-  );
-  const ongoing = events.filter((e) => e.status === "ongoing");
-  const completed = events.filter((e) => e.status === "completed");
-
-  return [
-    { key: "open", heading: "Open for Signup", events: open },
-    { key: "upcoming", heading: "Upcoming", events: upcoming },
-    { key: "ongoing", heading: "Ongoing", events: ongoing },
-    { key: "completed", heading: "Completed", events: completed },
-  ].filter((s) => s.events.length > 0);
-}
-
+/**
+ * Every published event: open, live and upcoming ones as large cards on top,
+ * the most recently finished one as a large "Latest event" card with its top
+ * 3, then the rest of the history grouped by year with match and player counts and the
+ * player with the most wins. Stats come from the cached match index (src/lib/useEventStats.ts).
+ * Events are created by admins (Admin › Events).
+ */
 export default function EventsPage() {
-  const { player, isLinked } = useCurrentPlayer();
-  const [showProposeModal, setShowProposeModal] = useState(false);
   const [events, setEvents] = useState<Event[]>([]);
-  const [acceptedEventIds, setAcceptedEventIds] = useState<Set<number>>(new Set());
-  const [pendingInviteEventIds, setPendingInviteEventIds] = useState<Set<number>>(
-    new Set(),
-  );
+  const [viewer, setViewer] = useState<Map<number, ViewerEventState>>(new Map());
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [today] = useState(() => ymd(new Date()));
+
+  const { matches, summaries, rosters, rostersLoading } = useEventStats();
+  const { players } = usePlayers();
+  const playersById = useMemo(
+    () => new Map<string, Player>(players.map((p) => [String(p.player_id), p])),
+    [players],
+  );
 
   useEffect(() => {
     let cancelled = false;
-
-    async function load() {
-      setLoading(true);
-      setError(null);
-
+    (async () => {
       try {
         const { data: sessionData } = await supabase.auth.getSession();
-        const accessToken = sessionData.session?.access_token;
-
-        const [eventsRes, mySignupsRes] = await Promise.all([
+        const token = sessionData.session?.access_token;
+        const [eventsRes, mineRes] = await Promise.all([
           fetch("/api/events"),
-          accessToken
-            ? fetch("/api/events/my-signups", {
-                headers: { Authorization: `Bearer ${accessToken}` },
-              })
+          token
+            ? fetch("/api/events/my-signups", { headers: { Authorization: `Bearer ${token}` } })
             : Promise.resolve(null),
         ]);
-
-        const json = (await eventsRes.json()) as {
-          error?: string;
-          events?: Event[];
-        };
-
-        const signupsJson = mySignupsRes
-          ? ((await mySignupsRes.json()) as {
-              acceptedEventIds?: number[];
-              pendingInviteEventIds?: number[];
-            })
-          : null;
-
-        if (!cancelled) {
-          if (!eventsRes.ok) {
-            setError(json.error ?? "Failed to load events.");
-          } else {
-            // Defensive: sort by start_date descending in case API changes or SSR mismatch
-            const sorted = (json.events ?? []).slice().sort((a, b) => {
-              const aDate = a.start_date ? new Date(a.start_date).getTime() : 0;
-              const bDate = b.start_date ? new Date(b.start_date).getTime() : 0;
-              return bDate - aDate;
-            });
-            setEvents(sorted);
-          }
-          if (signupsJson?.acceptedEventIds) {
-            setAcceptedEventIds(new Set(signupsJson.acceptedEventIds));
-          }
-          if (signupsJson?.pendingInviteEventIds) {
-            setPendingInviteEventIds(new Set(signupsJson.pendingInviteEventIds));
-          }
-          setLoading(false);
+        const json = (await eventsRes.json()) as { error?: string; events?: Event[] };
+        const mine = mineRes?.ok ? ((await mineRes.json()) as MySignups) : null;
+        if (cancelled) return;
+        if (!eventsRes.ok) {
+          setError(json.error ?? "Failed to load events.");
+          return;
         }
+        setEvents(json.events ?? []);
+
+        const next = new Map<number, ViewerEventState>();
+        for (const [id, status] of Object.entries(mine?.statusByEvent ?? {})) {
+          next.set(Number(id), { status, invitePending: false });
+        }
+        for (const id of mine?.pendingInviteEventIds ?? []) {
+          next.set(id, { status: next.get(id)?.status ?? null, invitePending: true });
+        }
+        setViewer(next);
       } catch {
-        if (!cancelled) {
-          setError("Failed to load events.");
-          setLoading(false);
-        }
+        if (!cancelled) setError("Failed to load events.");
+      } finally {
+        if (!cancelled) setLoading(false);
       }
-    }
-
-    void load();
-
+    })();
     return () => {
       cancelled = true;
     };
   }, []);
 
-  const sections = buildSections(events);
+  const { featured, latest, byYear, totalMatches } = useMemo(() => {
+    const sorted = [...events].sort((a, b) =>
+      (b.start_date ?? "").localeCompare(a.start_date ?? ""),
+    );
+    const featured: { event: Event; status: ReturnType<typeof displayStatus> }[] = [];
+    const past: Event[] = [];
+    for (const event of sorted) {
+      const status = displayStatus(event, today);
+      if (status !== "completed" || event.registration_status === "open") {
+        featured.push({ event, status });
+      } else {
+        past.push(event);
+      }
+    }
+    // Soonest first among the featured.
+    featured.reverse();
+    // The finished event that ended last gets the big card.
+    const ended = (e: Event) => e.end_date ?? e.start_date ?? "";
+    const latest = past.reduce<Event | null>(
+      (best, e) => (!best || ended(e) > ended(best) ? e : best),
+      null,
+    );
+    const byYear = new Map<string, Event[]>();
+    for (const event of past) {
+      if (event === latest) continue;
+      const year = eventYear(event);
+      byYear.set(year, [...(byYear.get(year) ?? []), event]);
+    }
+    let totalMatches = 0;
+    for (const e of events) totalMatches += summaries.get(e.event_id)?.matches ?? 0;
+    return { featured, latest, byYear, totalMatches };
+  }, [events, today, summaries]);
+
+  // Per event, its standings (most wins first).
+  const standingsByEvent = useMemo(() => {
+    const map = new Map<number, StandingRow[]>();
+    if (!rosters) return map;
+    for (const id of summaries.keys()) {
+      map.set(id, eventStandings(matches, rosters, id));
+    }
+    return map;
+  }, [matches, rosters, summaries]);
+
+  // Per event, the players tied on top of its standings.
+  const leadersByEvent = useMemo(() => {
+    const map = new Map<number, StandingRow[]>();
+    for (const [id, rows] of standingsByEvent) {
+      const top = rows[0];
+      if (!top) continue;
+      map.set(
+        id,
+        rows.filter((r) => r.wins === top.wins && r.winPct === top.winPct),
+      );
+    }
+    return map;
+  }, [standingsByEvent]);
 
   return (
-    <div className="min-h-screen bg-slate-50 dark:bg-slate-950">
+    <div className="min-h-screen bg-[#0E1523]">
       <SiteHeader activePath="/events" />
 
-      <main className="max-w-7xl mx-auto px-4 sm:px-6 pt-24 pb-20">
-        {/* Page heading */}
-        <div className="mb-10 flex flex-col sm:flex-row sm:items-end gap-4">
-          <div className="flex-1">
-            <h1 className="text-4xl font-black tracking-tight text-slate-900 dark:text-slate-100">
+      <main className="mx-auto w-full max-w-5xl px-4 py-6 sm:px-6">
+        <div className="mb-6">
+          <div className="flex h-11 items-center">
+            <h1 className="text-2xl font-black italic uppercase tracking-tighter text-white">
               Events
             </h1>
-            <p className="mt-2 text-slate-500 dark:text-slate-400">
-              All seasons, tournaments, and other events -- past and present.
-            </p>
           </div>
-          {isLinked && (
-            <button
-              type="button"
-              onClick={() => setShowProposeModal(true)}
-              className="self-start sm:self-auto inline-flex items-center gap-1.5 rounded-full border border-slate-600 px-4 py-2 text-sm font-medium text-slate-300 hover:border-slate-400 hover:text-slate-100 transition-colors cursor-pointer whitespace-nowrap"
-            >
-              + Propose an Event
-            </button>
-          )}
+          <p className="mt-2 text-xs text-slate-500">
+            {loading
+              ? "Loading events…"
+              : `${events.length} event${events.length === 1 ? "" : "s"}${
+                  totalMatches > 0 ? ` · ${totalMatches.toLocaleString()} matches` : ""
+                }`}
+          </p>
         </div>
 
-        {loading ? (
-          <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-            {[...Array(3)].map((_, i) => (
-              <div
-                key={i}
-                className="rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 overflow-hidden animate-pulse"
-              >
-                <div className="aspect-[16/7] bg-slate-200 dark:bg-slate-800" />
-                <div className="p-5 space-y-3">
-                  <div className="h-4 bg-slate-200 dark:bg-slate-800 rounded w-1/3" />
-                  <div className="h-6 bg-slate-200 dark:bg-slate-800 rounded w-2/3" />
-                  <div className="h-4 bg-slate-200 dark:bg-slate-800 rounded w-full" />
-                </div>
-              </div>
-            ))}
-          </div>
-        ) : error ? (
-          <div className="rounded-lg border border-rose-200 dark:border-rose-800/60 bg-rose-50 dark:bg-rose-900/10 p-4 text-sm text-rose-700 dark:text-rose-300">
+        {error ? (
+          <div className="rounded-2xl border border-rose-400/30 bg-rose-400/10 p-4 text-sm text-rose-300">
             {error}
           </div>
-        ) : sections.length === 0 ? (
-          <p className="text-slate-500 dark:text-slate-400 text-sm">
-            No events found.
-          </p>
+        ) : loading ? (
+          <div className="space-y-4">
+            <EventCardSkeleton featured />
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              {[0, 1, 2, 3].map((i) => (
+                <EventCardSkeleton key={i} />
+              ))}
+            </div>
+          </div>
+        ) : events.length === 0 ? (
+          <p className="text-sm text-[#687FA3]">No events yet.</p>
         ) : (
-          <div className="space-y-14">
-            {sections.map((section) => (
-              <section key={section.key}>
-                <h2 className="text-xl font-bold text-slate-900 dark:text-slate-100 mb-5 pb-2 border-b border-slate-200 dark:border-slate-800">
-                  {section.heading}
-                </h2>
-                <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-                  {section.events.map((event) => (
+          <div className="space-y-10">
+            {featured.length > 0 && (
+              <section className="space-y-4">
+                <SectionHeading>Now &amp; next</SectionHeading>
+                <div className={`grid grid-cols-1 gap-4 ${featured.length > 1 ? "md:grid-cols-2" : ""}`}>
+                  {featured.map(({ event, status }) => (
+                    <FeaturedEventCard
+                      key={event.event_id}
+                      event={event}
+                      status={status}
+                      summary={summaries.get(event.event_id)}
+                      viewer={viewer.get(event.event_id)}
+                    />
+                  ))}
+                </div>
+              </section>
+            )}
+
+            {latest && (
+              <section className="space-y-4">
+                <SectionHeading>Latest</SectionHeading>
+                <LatestEventCard
+                  event={latest}
+                  summary={summaries.get(latest.event_id)}
+                  top={(standingsByEvent.get(latest.event_id) ?? []).slice(0, 3)}
+                  rostersLoading={rostersLoading}
+                  playersById={playersById}
+                  viewer={viewer.get(latest.event_id)}
+                />
+              </section>
+            )}
+
+            {Array.from(byYear.entries()).map(([year, list]) => (
+              <section key={year} className="space-y-3">
+                <SectionHeading>
+                  {year}
+                  <span className="ml-2 text-[#687FA3]/60">{list.length}</span>
+                </SectionHeading>
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                  {list.map((event) => (
                     <EventCard
                       key={event.event_id}
                       event={event}
-                      isAccepted={acceptedEventIds.has(event.event_id)}
-                      hasPendingInvite={pendingInviteEventIds.has(event.event_id)}
-                      currentPlayerRating={player?.latest_rating ?? undefined}
+                      status={displayStatus(event, today)}
+                      summary={summaries.get(event.event_id)}
+                      leaders={leadersByEvent.get(event.event_id)}
+                      rostersLoading={rostersLoading}
+                      playersById={playersById}
+                      viewer={viewer.get(event.event_id)}
                     />
                   ))}
                 </div>
@@ -185,10 +234,14 @@ export default function EventsPage() {
           </div>
         )}
       </main>
-
-      {showProposeModal && (
-        <ProposeEventModal onClose={() => setShowProposeModal(false)} />
-      )}
     </div>
+  );
+}
+
+function SectionHeading({ children }: { children: ReactNode }) {
+  return (
+    <h2 className="text-[11px] font-black uppercase tracking-[0.2em] text-[#687FA3]">
+      {children}
+    </h2>
   );
 }

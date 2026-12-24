@@ -37,7 +37,11 @@ function toPartnerView(
   };
 }
 
-/** GET /api/events/[id]/signups — roster (public/creator/admin) + viewer's own signup status */
+/**
+ * GET /api/events/[id]/signups — the viewer's own signup (with any partner
+ * invite and the partner's progress) and the accepted roster, when it's
+ * visible. Signups are managed in Admin › Events (`/api/admin/signups`).
+ */
 export async function GET(
   request: Request,
   { params }: { params: Promise<{ id: string }> },
@@ -53,7 +57,7 @@ export async function GET(
   const { data: event, error: eventError } = await serviceClient
     .from("events")
     .select(
-      "event_id, visibility, signup_list_visible, created_by_player_id, requires_payment, signup_mode, player_limit, deleted_at",
+      "event_id, visibility, signup_list_visible, requires_payment, signup_mode, deleted_at",
     )
     .eq("event_id", eventId)
     .is("deleted_at", null)
@@ -72,18 +76,14 @@ export async function GET(
     isAdminUser(authorization),
   ]);
 
-  const canManage =
-    adminFlag || (playerId !== null && playerId === event.created_by_player_id);
-
-  if (event.visibility === "draft" && !canManage) {
+  if (event.visibility === "draft" && !adminFlag) {
     return NextResponse.json({ error: "Event not found." }, { status: 404 });
   }
 
   const signupMode: "individual" | "paired" =
     event.signup_mode === "paired" ? "paired" : "individual";
 
-  // Every live pair for the event — used for the viewer's own state, the manager's
-  // pending-invite list and the pair counts.
+  // Every live pair for the event: the viewer's own state and the roster's pairs.
   const { data: livePairRows } = await serviceClient
     .from("event_signup_pairs")
     .select(
@@ -149,130 +149,43 @@ export async function GET(
   const acceptedPairIds = new Set(
     livePairs.filter((p) => p.status === "accepted").map((p) => p.id),
   );
-  const pendingInvites = livePairs
-    .filter((p) => p.status === "pending")
-    .map((p) => ({
-      pair_id: p.id,
-      initiator: pairMembers.get(p.initiator_player_id) ?? null,
-      invitee: pairMembers.get(p.invitee_player_id) ?? null,
-      created_at: p.created_at,
-    }));
 
-  if (canManage) {
-    const { data: signupRows, error: signupsError } = await serviceClient
+  // The confirmed partner's own progress (status, paid), so the viewer can see it.
+  let partnerStatus: { status: EventSignupStatus; paid: boolean } | null = null;
+  const partnerId =
+    viewerSignup?.pair?.status === "accepted" ? viewerSignup.pair.partner?.player_id ?? null : null;
+  if (partnerId != null) {
+    const { data: partnerRow } = await serviceClient
       .from("signups_events")
-      .select(
-        "id,player_id,status,pair_id,looking_for_partner,player:player_id(player_id,name,nickname,image_link)",
-      )
+      .select("id, status")
       .eq("event_id", eventId)
-      .order("created_at", { ascending: false });
-
-    if (signupsError) {
-      return NextResponse.json({ error: signupsError.message }, { status: 500 });
+      .eq("player_id", partnerId)
+      .neq("status", "cancelled")
+      .order("created_at", { ascending: false })
+      .limit(1)
+      .maybeSingle();
+    if (partnerRow) {
+      let paid = false;
+      if (event.requires_payment) {
+        const { count } = await serviceClient
+          .from("payments")
+          .select("signup_id", { count: "exact", head: true })
+          .eq("signup_id", partnerRow.id)
+          .eq("status", "paid");
+        paid = (count ?? 0) > 0;
+      }
+      partnerStatus = { status: partnerRow.status as EventSignupStatus, paid };
     }
-
-    const rows = (signupRows ?? []) as unknown as SignupPlayerRow[];
-
-    let paidSignupIds = new Set<string>();
-    if (event.requires_payment) {
-      const { data: paidPayments } = await serviceClient
-        .from("payments")
-        .select("signup_id")
-        .eq("event_id", eventId)
-        .eq("status", "paid");
-      paidSignupIds = new Set((paidPayments ?? []).map((p) => p.signup_id as string));
-    }
-
-    const statusCounts: Record<EventSignupStatus, number> = {
-      applied: 0,
-      pending_payment: 0,
-      accepted: 0,
-      waitlisted: 0,
-      cancelled: 0,
-    };
-    for (const row of rows) statusCounts[row.status]++;
-
-    const latestRatingByPlayer = await fetchLatestRatingsByPlayerIds(
-      serviceClient,
-      rows.map((row) => row.player_id).filter((id): id is number => id != null),
-    );
-
-    const signups = rows.map((row) => ({
-      id: row.id,
-      player_id: row.player_id,
-      status: row.status,
-      // A pair_id only counts once its pair is actually accepted.
-      pair_id: row.pair_id && acceptedPairIds.has(row.pair_id) ? row.pair_id : null,
-      looking_for_partner: Boolean(row.looking_for_partner),
-      paid: paidSignupIds.has(row.id),
-      name: row.player?.name ?? null,
-      nickname: row.player?.nickname ?? null,
-      image_link: row.player?.image_link ?? null,
-      latest_rating:
-        row.player_id != null
-          ? latestRatingByPlayer.get(String(row.player_id)) ?? null
-          : null,
-    }));
-
-    const acceptedSignups = signups.filter((s) => s.status === "accepted");
-    const playersInPendingInvite = new Set(
-      livePairs
-        .filter((p) => p.status === "pending")
-        .flatMap((p) => [p.initiator_player_id, p.invitee_player_id]),
-    );
-
-    const pairCounts = {
-      accepted_pairs: acceptedPairIds.size,
-      pending_invites: pendingInvites.length,
-      // Someone waiting on an invite reply isn't in the unmatched pool.
-      solo_looking: signups.filter(
-        (s) =>
-          s.status !== "cancelled" &&
-          s.looking_for_partner &&
-          s.pair_id === null &&
-          (s.player_id == null || !playersInPendingInvite.has(s.player_id)),
-      ).length,
-    };
-
-    const playerLimit = event.player_limit ?? null;
-
-    return NextResponse.json({
-      signupMode,
-      signupListVisible: event.signup_list_visible,
-      canManage: true,
-      viewerSignup,
-      viewerIncomingInvite,
-      statusCounts,
-      pairCounts,
-      pendingInvites,
-      capacity: {
-        player_limit: playerLimit,
-        accepted_players: acceptedSignups.length,
-        accepted_pairs: new Set(
-          acceptedSignups.map((s) => s.pair_id).filter((v): v is string => v != null),
-        ).size,
-        remaining:
-          playerLimit != null ? Math.max(0, playerLimit - acceptedSignups.length) : null,
-      },
-      signups,
-      roster: acceptedSignups.map((s) => ({
-        player_id: s.player_id,
-        name: s.name,
-        nickname: s.nickname,
-        image_link: s.image_link,
-        latest_rating: s.latest_rating,
-        pair_id: s.pair_id,
-      })),
-    });
   }
 
-  if (!event.signup_list_visible) {
+  // Admins see the roster even when it's hidden from everyone else.
+  if (!event.signup_list_visible && !adminFlag) {
     return NextResponse.json({
       signupMode,
       signupListVisible: false,
-      canManage: false,
       viewerSignup,
       viewerIncomingInvite,
+      partnerStatus,
       hidden: true,
       roster: [],
     });
@@ -295,7 +208,8 @@ export async function GET(
   );
 
   // Public roster: identity is members-only (see src/lib/playerPrivacy.ts).
-  const viewerIsMember = playerId !== null || (await callerIsMember(authorization));
+  const viewerIsMember =
+    adminFlag || playerId !== null || (await callerIsMember(authorization));
   const roster = acceptedPlayerRows.map((row) => {
     const player = row.player
       ? maskPlayerForViewer(row.player, viewerIsMember)
@@ -315,10 +229,10 @@ export async function GET(
 
   return NextResponse.json({
     signupMode,
-    signupListVisible: true,
-    canManage: false,
+    signupListVisible: event.signup_list_visible,
     viewerSignup,
     viewerIncomingInvite,
+    partnerStatus,
     roster,
   });
 }

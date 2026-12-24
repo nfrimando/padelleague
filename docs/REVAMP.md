@@ -41,9 +41,9 @@ Until a page or domain has been revamped, the existing rules in `CLAUDE.md` stil
 
 ## Status
 
-**Next up:** apply the privacy **contract** migration (`20261224000002`) once the privacy code is deployed (see *0. Privacy lockdown*), then `/events` (page 5). The setup schema baseline is still open.
+**Next up:** apply the privacy **contract** migration (`20261224000002`) once the privacy code is deployed (see *0. Privacy lockdown*), then the Membership flows (page 6). The setup schema baseline is still open.
 
-**Navbar note:** since 2026-12-23 the nav shows only Players, Matches and Courts. Events (5), Ladder (8), Predict (9) and Tools (10) are reachable only by URL or from the dashboard. Each of their reviews should decide whether the page keeps an entry point, moves elsewhere or is removed.
+**Navbar note:** the nav is Players, Matches, Events and Courts (Events came back on 2026-12-24). Ladder (8), Predict (9) and Tools (10) are reachable only by URL or from the dashboard. Each of their reviews should decide whether the page keeps an entry point, moves elsewhere or is removed.
 
 ## Progress log
 - 2026-12-23: Inventory done; decided on a page-by-page, in-place revamp. Created this doc.
@@ -56,6 +56,7 @@ Until a page or domain has been revamped, the existing rules in `CLAUDE.md` stil
 - 2026-12-24: Redesigned the `/players` cards ("trading cards") on the new `get_player_cards` RPC.
 - 2026-12-24: **Page 3 (`/leaderboard`) removed.** Ranking moved into `/players` as a sort menu, and the search box became an expanding search icon. `/leaderboard` redirects to `/players?sort=rating`.
 - 2026-12-24: **Page 4 (`/matches`) done.** A day-grouped feed and a month heat calendar, with event, type and player filters (head to head for 2 players).
+- 2026-12-24: **Page 5 (`/events`) done.** Events back in the nav. "Propose an event" removed. The list and detail pages use the new look, with match stats and per-event standings. The 1,691-line detail page is split into components, and its admin tools are left to Admin › Events.
 - 2026-12-24: **Navbar no longer shifts between tabs** (`SiteHeader`). Links are `<Link>` (client navigation keeps the cached auth state, so the account slot doesn't flash a placeholder). On desktop the bar is a 3-column grid with the links centred, and every tab has a transparent underline so the active one doesn't move. The account slot has a fixed height.
 
 ---
@@ -185,15 +186,37 @@ The order is public pages, then member flows, then admin. The tables listed are 
   - **Deleted:** `src/components/MatchCalendar.tsx`, `MatchPreview.tsx`, `TeamPlayerLine.tsx` and `src/lib/useMatches.ts` (only this page used them). `BackToHome` stays because `/courts` uses it.
   - **Not done:** stale `scheduled` matches in the past (e.g. Nov 27 and Dec 2) still show as "scheduled" in the feed and calendar. That is an admin data issue, so check it in the Admin › Matches review (13).
 
-### 5. [ ] `/events` and `/events/[event_id]` Events, registration and payment
-- **Files:** `src/app/events/page.tsx` (194), **`src/app/events/[event_id]/page.tsx` (1685, the largest file in the repo)**
-- **APIs:** `events`, `events/my-signups`, `events/register`, `payments/create-link`, `admin/events`
-- **Tables:** events, signups_events, event_signup_pairs, payments, payments_paymongo, players, player_rating_events, player_notification_preferences
-- **Known issues:**
-  - `payments` and `payments_paymongo` are split by provider.
-  - Event registration is spread over `signups_events` and `event_signup_pairs`.
-  - `event_proposals` has a table, but no code references it (`ProposeEventModal` exists, so check it).
-- **Decisions:** —
+### 5. [x] `/events` and `/events/[event_id]` Events, registration and payment
+- **Files:**
+  - List: `src/app/events/page.tsx`, `EventCards.tsx`, `PlayerFaces.tsx`, `eventDisplay.ts`
+  - Detail: `src/app/events/[event_id]/` (`page.tsx` ~190, `EventHero`, `EventSignupSection`, `useEventSignups`, `EventStats`, `EventStandings`, `EventMatches`, `EventRoster`)
+  - Stats: `src/lib/eventStats.ts` (pure, tested in `src/__tests__/lib/eventStats.test.ts`) and `src/lib/useEventStats.ts`
+  - Signup UI kept: `EventSignupCta`, `EventPairSignupModal`, `EventSignupConfirmModal`, `PendingPaymentPanel`
+- **APIs:** `events` (GET only), `events/[id]` (GET only), `events/[id]/signups`, `events/my-signups`, `events/register`, `events/[id]/pairs/*`, `events/[id]/signups/me/cancel`, `payments/create-link`
+- **Tables:** events, signups_events, event_signup_pairs, payments, players; plus matches, match_teams and match_sets for stats
+- **Decisions (2026-12-24):**
+  - **Navbar:** Events is back (Players · Matches · Events · Courts), by user decision.
+  - **Propose an event removed** (user decision). Events are planned offline with the user and created in Admin › Events. Deleted `ProposeEventModal`, `POST /api/events` and the `newEventProposed` email.
+  - **List:**
+    - Open, live and upcoming events get large featured cards ("Now & next") with a Sign up / View CTA and the viewer's signup chip (`my-signups` now returns `statusByEvent`).
+    - Everything else is grouped by year as compact cards: type, dates, matches · players, and the **most wins** leader (W–L, "+N tied").
+  - **Display status from dates** (`displayStatus`): a stored `completed` wins; otherwise the dates decide. This fixes stale rows like the Duo Cup (`upcoming` in the DB, ran Oct 17 – Dec 11) without a data edit.
+  - **No champions:** `type = 'finals'` marks a whole finals stage (3–14 matches over days), and seasons 6 and 9–11 have no finals rows, so matches can't say who won. To show champions, store them explicitly (e.g. an admin-entered `event_champions` / `events.champion_player_ids`). Open follow-up.
+  - **Detail page:**
+    - Hero with the status, pairs, rated and rating-range chips, plus a facts row (entry, format, and the signup deadline and pool while upcoming).
+    - The signup card shows while registration is open or the viewer has a live signup or invite. It has the same flows as before: solo, partner invite, accept/decline, withdraw, PayMongo payment and the `?payment=success` banner. The partner's paid status now comes from the API for everyone, not just managers.
+    - Stats row: matches, players, sets, bagels.
+    - Standings: W–L and win % per player (top 10, Show all). This restores the per-season standings lost with `/leaderboard`.
+    - The latest 6 matches, with a link to `/matches?event=<id>&view=feed`.
+    - The roster shows only until the event is completed.
+    - About + rating details. `notes` stays private.
+  - **Removed from the detail page** (Admin › Events already does all of it): the inline edit modal, delete, publish/unpublish and draft banners, the creator signup manager (status selects, pending invites, break-up-pair) and "Created by". Admins get a "Manage in admin" link (`/admin?tab=EVENTS`).
+  - **API trims:** `PATCH`/`DELETE /api/events/[id]` and `PATCH /api/events/[id]/signups/[signupId]` were deleted (only the old page used them). `GET /api/events/[id]` shows drafts to admins only. `GET .../signups` lost the creator/manager branch: admins see the roster even when it's hidden.
+- **Data notes (no schema change this round):**
+  - `event_proposals` has no code. Drop it in a later contract migration.
+  - `events.created_by_player_id` is now unused by the app (only historical rows). It can be dropped with `event_proposals`. `pairs/[pairId]` still lets a creator manage pairs, which is harmless.
+  - `events.status` is stale-prone; display derives from dates. Consider dropping the column or setting it automatically in the Admin › Events review (13).
+  - Payments split (`payments` / `payments_paymongo`) and `signups_events` / `event_signup_pairs` are unchanged. They go to Admin › Events (13), with expand/contract.
 
 ### 6. [ ] Membership and assessment flows: `/join`, `/register`, `/recruit`, `/recruit/[signupId]`, `/recalibrate`, `/recalibrate/[id]`
 - **Files:** `join/page.tsx` (784), `register/page.tsx` (836), `recruit/page.tsx` (268), **`recruit/[signupId]/page.tsx` (1535)** + `RecruitSurveyModal` (308), `recalibrate/page.tsx` (245), `recalibrate/[id]/page.tsx` (862) + `RecalibrationSurveyModal` (308)
@@ -296,10 +319,11 @@ The order is public pages, then member flows, then admin. The tables listed are 
 ## Cross-cutting notes
 
 These are things no single page owns. Resolve each one during the page in brackets, or as its own item when it comes up.
-- **Payments split by provider:** `payments` vs `payments_paymongo` → *(5 Events)*
+- **Payments split by provider:** `payments` vs `payments_paymongo` → *(13 Admin › Events; deferred from 5)*
 - **Ladder solo/duo duplication**, in tables, routes and lib → *(8 Ladder)*
 - **Identity:** players link to auth by `email`, and `admin_users` is a separate table. Consider `players.auth_user_id` and an admin role → *(6 Membership / 13 Admin)*
-- **`signups_*` naming is confusing:** `signups_players` means membership applications → *(5 / 6)*
+- **`signups_*` naming is confusing:** `signups_players` means membership applications → *(6)*
+- **Champions aren't stored anywhere.** Matches can't tell who won an event (see 5). Add an explicit record if we want champions on events, players or home.
 - **Flat `src/lib`:** ~40 `useX` hooks plus loose files. Group them by domain as each page's code is touched.
 - **Data access spread out:** ~22 page/component files call Supabase directly. Move those queries into data modules when the page is reviewed.
 - **Duplicate / legacy code:**

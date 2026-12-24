@@ -27,7 +27,6 @@ type Props = {
   isSignedIn: boolean;
   isLinked: boolean;
   isVerified: boolean;
-  isManager: boolean;
   loading: boolean;
   busy: boolean;
   error: string | null;
@@ -146,7 +145,6 @@ export default function EventSignupCta({
   isSignedIn,
   isLinked,
   isVerified,
-  isManager,
   loading,
   busy,
   error,
@@ -202,11 +200,6 @@ export default function EventSignupCta({
         {isPaired && (
           <span className="inline-flex items-center rounded-full border border-[#00C8DC]/30 bg-[#00C8DC]/5 px-3 py-1 text-xs font-bold uppercase tracking-wide text-[#00C8DC]">
             Paired Event
-          </span>
-        )}
-        {isManager && (
-          <span className="inline-flex items-center rounded-full border border-slate-700 bg-slate-800 px-3 py-1 text-xs font-bold uppercase tracking-wide text-slate-400">
-            You host this event
           </span>
         )}
       </div>

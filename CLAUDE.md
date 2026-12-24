@@ -62,7 +62,7 @@ This rewards dominant wins (6-0 6-0) over squeaky wins (7-6 7-6).
 - `/players` — every player as a "trading card", with search (`?q=`) and sort (`?sort=`: on fire = 30-day rating gain (default; podium for the top 3), recently active, top rated, win %, most matches, streak, new faces); stats from the `get_player_cards` RPC. Replaced the old `/leaderboard`, which now redirects to `/players?sort=rating`
 - `/players/[id]` — player profile: hero, full rating chart, partners, rivalries, match history
 - `/matches` — every match as a month heat calendar (default; `?month=&day=`) or a day-grouped feed (`?view=feed`, Upcoming pinned on top), with event / type / player filters (`?event=&type=&players=`; 2 players show head to head)
-- `/events` — all events grouped by status
+- `/events` — open/live/upcoming events as featured cards, then every past event by year (matches, players, most-wins leader). `/events/[event_id]`: hero, signup + payment while open, stats, per-event standings, latest matches, roster. Events are created in Admin › Events (no member proposals)
 - `/dashboard` — authenticated player dashboard
 - `/join` — new member application or profile claim
 - `/admin` — admin panel (gated by `admin_users` table)
@@ -103,6 +103,7 @@ Matches:
 - `src/lib/matchAssembly.ts` — `assembleMatchesWithTeamsAndSets`, `buildPreMatchRatingLookup`, `groupByMatchId`
 
 Events:
+- `src/lib/useEventStats.ts` — per-event match/player counts and the rosters for standings, from the cached match indexes. Pure helpers in `src/lib/eventStats.ts` (`summarizeEvents`, `eventStandings`, `buildMatchRosters`); display helpers in `src/app/events/eventDisplay.ts` (`displayStatus` derives status from dates — use it instead of raw `events.status`)
 - `src/lib/useEventMap.ts` — shared event id→label lookup (cached in memory, avoid duplicate fetches)
 - `src/lib/useMatchEvents.ts` — event options derived from matches (for filter dropdowns)
 
