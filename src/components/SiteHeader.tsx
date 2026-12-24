@@ -13,8 +13,8 @@ import EmailAuthForm from "@/components/EmailAuthForm";
 const NAV_LINKS = [
   ["/players", "Players"],
   ["/matches", "Matches"],
-  ["/events", "Events"],
   ["/courts", "Courts"],
+  ["/events", "Events"],
 ] as const;
 
 type SiteHeaderProps = {
