@@ -6,6 +6,7 @@ import { withFakeCoords } from "./fixtures";
 import type {
   CourtRow, CourtsData, HistoryRow, Venue, VenueLeague, VenueLeaguePlayer, VenueNameRow, VenueRow,
 } from "./types";
+import type { VenuePhoto, VenueReview } from "./community";
 
 // Explicit column lists: anon has column-level SELECT grants only, so `select=*` is refused.
 const VENUE_COLS =
@@ -40,12 +41,14 @@ function anonClient() {
 async function fetchRaw() {
   const sb = anonClient();
 
-  const [v, c, n, h, l] = await Promise.all([
+  const [v, c, n, h, l, r, p] = await Promise.all([
     sb.from("venues").select(VENUE_COLS).range(0, 4999),
     sb.from("courts").select(COURT_COLS).range(0, 9999),
     sb.from("venue_names").select(NAME_COLS).range(0, 4999),
     sb.from("venue_status_history").select(HISTORY_COLS).range(0, 9999),
     sb.rpc("get_venue_league_stats"),
+    sb.rpc("get_venue_review_summary"),
+    sb.from("venue_photos").select("venue_id,storage_path").eq("is_cover", true).range(0, 4999),
   ]);
   const err = v.error ?? c.error ?? n.error ?? h.error;
   // Throwing keeps a failed read out of the cache.
@@ -57,6 +60,9 @@ async function fetchRaw() {
     history: (h.data ?? []) as unknown as HistoryRow[],
     // League stats are a bonus: if the RPC fails the map still loads, without them.
     league: l.error ? [] : ((l.data ?? []) as LeagueStatsRow[]),
+    // Community extras are optional too.
+    ratings: r.error ? [] : ((r.data ?? []) as { venue_id: string; reviews: number; average: number }[]),
+    covers: p.error ? [] : ((p.data ?? []) as { venue_id: string; storage_path: string }[]),
   };
 }
 
@@ -78,7 +84,7 @@ function leagueMap(rows: LeagueStatsRow[]): Map<string, VenueLeague> {
   );
 }
 
-const getRawCached = unstable_cache(fetchRaw, ["courts-data-v2"], {
+const getRawCached = unstable_cache(fetchRaw, ["courts-data-v3"], {
   revalidate: 300,
   tags: [COURTS_CACHE_TAG],
 });
@@ -86,7 +92,11 @@ const getRawCached = unstable_cache(fetchRaw, ["courts-data-v2"], {
 export async function getCourtsData(): Promise<CourtsData> {
   try {
     const raw = await getRawCached();
-    const venues = withFakeCoords(assembleVenues(raw.venues, raw.courts, raw.names, raw.history, leagueMap(raw.league)));
+    const venues = withFakeCoords(assembleVenues(raw.venues, raw.courts, raw.names, raw.history, leagueMap(raw.league), {
+        ratings: new Map(raw.ratings.map((x) => [x.venue_id, { count: Number(x.reviews), average: Number(x.average) }])),
+        covers: new Map(raw.covers.map((x) => [x.venue_id, x.storage_path])),
+      }),
+    );
     return { venues, totals: computeTotals(venues), asOf: computeAsOf(venues), error: null };
   } catch (e) {
     console.error("[courts] failed to load data:", e);
@@ -126,5 +136,39 @@ export async function getVenueLeaguePlayers(venueId: string): Promise<VenueLeagu
   } catch (e) {
     console.error("[courts] failed to load venue players:", e);
     return [];
+  }
+}
+
+async function fetchVenueCommunity(venueId: string): Promise<{ reviews: VenueReview[]; photos: VenuePhoto[] }> {
+  const sb = anonClient();
+  const [r, p] = await Promise.all([
+    sb.from("venue_reviews")
+      .select("id,venue_id,player_id,author_name,rating,body,created_at,updated_at")
+      .eq("venue_id", venueId)
+      .order("updated_at", { ascending: false })
+      .limit(200),
+    sb.from("venue_photos")
+      .select("id,venue_id,storage_path,width,height,caption,credit_name,is_cover,created_at")
+      .eq("venue_id", venueId)
+      .order("is_cover", { ascending: false })
+      .order("created_at", { ascending: false })
+      .limit(60),
+  ]);
+  if (r.error || p.error) throw new Error((r.error ?? p.error)!.message);
+  return { reviews: (r.data ?? []) as VenueReview[], photos: (p.data ?? []) as VenuePhoto[] };
+}
+
+const getVenueCommunityCached = unstable_cache(fetchVenueCommunity, ["courts-venue-community-v1"], {
+  revalidate: 300,
+  tags: [COURTS_CACHE_TAG],
+});
+
+/** Visible reviews and approved photos for one venue. Empty on error. */
+export async function getVenueCommunity(venueId: string): Promise<{ reviews: VenueReview[]; photos: VenuePhoto[] }> {
+  try {
+    return await getVenueCommunityCached(venueId);
+  } catch (e) {
+    console.error("[courts] failed to load reviews/photos:", e);
+    return { reviews: [], photos: [] };
   }
 }

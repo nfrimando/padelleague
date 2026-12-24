@@ -14,6 +14,10 @@ export function assembleVenues(
   names: VenueNameRow[],
   history: HistoryRow[],
   league: Map<string, VenueLeague> = new Map(),
+  extras: {
+    ratings?: Map<string, { count: number; average: number }>;
+    covers?: Map<string, string>;
+  } = {},
 ): Venue[] {
   const by = <T extends { venue_id: string }>(rows: T[]) => {
     const m = new Map<string, T[]>();
@@ -61,6 +65,8 @@ export function assembleVenues(
         covers,
         hasLocation,
         league: league.get(v.venue_id) ?? null,
+        rating: extras.ratings?.get(v.venue_id) ?? null,
+        coverPhoto: extras.covers?.get(v.venue_id) ?? null,
       };
     })
     .sort((a, b) => STATUS_ORDER[a.status] - STATUS_ORDER[b.status] || a.name.localeCompare(b.name));

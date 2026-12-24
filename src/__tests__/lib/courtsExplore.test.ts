@@ -39,6 +39,13 @@ describe("sortVenues", () => {
   it("league: most league matches first, closed always last", () => {
     expect(sortVenues(venues, "league").map((v) => v.venue_id)).toEqual(["alpha", "zulu", "bravo", "closed"]);
   });
+  it("top rated needs 2+ reviews", () => {
+    const rated = venues.map((v) =>
+      v.venue_id === "zulu" ? { ...v, rating: { count: 3, average: 4.7 } } : v.venue_id === "bravo" ? { ...v, rating: { count: 1, average: 5 } } : v,
+    );
+    // bravo has 1 review: not ranked by score, but ahead of unreviewed venues.
+    expect(sortVenues(rated, "rated").map((v) => v.venue_id)).toEqual(["zulu", "bravo", "alpha", "closed"]);
+  });
   it("courts and name", () => {
     expect(sortVenues(venues, "courts")[0].venue_id).toBe("bravo");
     expect(sortVenues(venues, "name").map((v) => v.venue_id)).toEqual(["alpha", "bravo", "zulu", "closed"]);

@@ -3,7 +3,9 @@ import { ColorSwatches, StatusPill } from "@/components/courts/bits";
 import { venueGradient } from "@/lib/courts/colors";
 import { formatPartialDate } from "@/lib/courts/dates";
 import { accessBadge, courtsCountText, hostOf } from "@/lib/courts/explore";
+import { photoUrl } from "@/lib/courts/photos";
 import type { Venue } from "@/lib/courts/types";
+import { Stars } from "@/components/courts/community";
 import VenueAdminLink from "./VenueAdminLink";
 
 /** Name, place, status and the Book button over a court-colour backdrop. */
@@ -15,15 +17,19 @@ export default function VenueHero({ venue: v }: { venue: Venue }) {
   return (
     <header className="relative overflow-hidden rounded-3xl border border-[#687FA3]/15 bg-[#121b2c]">
       <div className="absolute inset-0" style={{ background: venueGradient(v.colors) }} aria-hidden="true" />
+      {v.coverPhoto && (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img src={photoUrl(v.coverPhoto)} alt="" className="absolute inset-0 h-full w-full object-cover" />
+      )}
       {/* Faint court lines */}
-      <svg className="absolute -right-10 top-1/2 h-[140%] -translate-y-1/2 opacity-[0.12]" viewBox="0 0 200 100" aria-hidden="true">
+      <svg className={`absolute -right-10 ${v.coverPhoto ? "hidden" : ""} top-1/2 h-[140%] -translate-y-1/2 opacity-[0.12]`} viewBox="0 0 200 100" aria-hidden="true">
         <rect x="1" y="1" width="198" height="98" fill="none" stroke="white" strokeWidth="1.2" />
         <line x1="100" y1="1" x2="100" y2="99" stroke="white" strokeWidth="1.5" />
         <line x1="30" y1="1" x2="30" y2="99" stroke="white" strokeWidth="1" />
         <line x1="170" y1="1" x2="170" y2="99" stroke="white" strokeWidth="1" />
         <line x1="30" y1="50" x2="170" y2="50" stroke="white" strokeWidth="1" />
       </svg>
-      <div className="absolute inset-0 bg-gradient-to-t from-[#0E1523]/90 via-[#0E1523]/40 to-transparent" aria-hidden="true" />
+      <div className={`absolute inset-0 bg-gradient-to-t ${v.coverPhoto ? "from-[#0E1523] via-[#0E1523]/60 to-[#0E1523]/10" : "from-[#0E1523]/90 via-[#0E1523]/40 to-transparent"}`} aria-hidden="true" />
 
       <div className="relative flex flex-col gap-4 p-5 pt-16 sm:p-7 sm:pt-24">
         <div className="flex flex-wrap items-center gap-2">
@@ -44,6 +50,12 @@ export default function VenueHero({ venue: v }: { venue: Venue }) {
             <span className="inline-flex items-center gap-2">
               {courtsCountText(v)} <ColorSwatches colors={v.colors} showUnknown={false} />
             </span>
+            {v.rating && (
+              <a href="#reviews" className="inline-flex items-center gap-1.5 hover:text-white">
+                <Stars value={v.rating.average} size={13} /> {v.rating.average.toFixed(1)}
+                <span className="text-[#8A9BBA]">({v.rating.count})</span>
+              </a>
+            )}
             {opened && (
               <span className="inline-flex items-center gap-1">
                 <CalendarDays className="h-3.5 w-3.5 text-[#687FA3]" aria-hidden="true" /> Since {opened}

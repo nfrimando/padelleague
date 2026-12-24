@@ -4,11 +4,13 @@ import { notFound } from "next/navigation";
 import { ChevronLeft } from "lucide-react";
 import SiteHeader from "@/components/SiteHeader";
 import VenueFacts from "@/components/courts/VenueFacts";
-import { getCourtsData, getVenue, getVenueLeaguePlayers } from "@/lib/courts/data";
+import { getCourtsData, getVenue, getVenueCommunity, getVenueLeaguePlayers } from "@/lib/courts/data";
 import { SITE_URL } from "@/lib/siteConfig";
 import VenueHero from "./VenueHero";
 import VenueLeague from "./VenueLeague";
 import VenueImprove from "./VenueImprove";
+import VenuePhotos from "./VenuePhotos";
+import VenueReviews from "./VenueReviews";
 
 // Same freshness as /courts: dashboard and admin edits show within 5 minutes (admin edits at once).
 export const revalidate = 300;
@@ -43,7 +45,10 @@ export default async function VenuePage({ params }: Params) {
   const { venue_id } = await params;
   const venue = await getVenue(venue_id);
   if (!venue) notFound();
-  const players = venue.league?.matches ? await getVenueLeaguePlayers(venue.venue_id) : [];
+  const [players, community] = await Promise.all([
+    venue.league?.matches ? getVenueLeaguePlayers(venue.venue_id) : Promise.resolve([]),
+    getVenueCommunity(venue.venue_id),
+  ]);
 
   return (
     <>
@@ -60,14 +65,16 @@ export default async function VenuePage({ params }: Params) {
 
         <div className="mt-6 flex flex-col gap-8 lg:grid lg:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)] lg:items-start">
           <div className="min-w-0 space-y-8">
+            <VenuePhotos venueId={venue.venue_id} venueName={venue.name} photos={community.photos} />
             <VenueLeague venueId={venue.venue_id} league={venue.league} players={players} />
+            <VenueReviews venueId={venue.venue_id} venueName={venue.name} reviews={community.reviews} />
           </div>
           <aside className="min-w-0 space-y-6">
             <section className="rounded-2xl border border-[#687FA3]/15 bg-[#121b2c] p-4 sm:p-5">
               <h2 className="mb-4 text-[11px] font-black uppercase tracking-[0.2em] text-[#687FA3]">The club</h2>
               <VenueFacts venue={venue} />
             </section>
-            <VenueImprove venueId={venue.venue_id} venueName={venue.name} />
+            <VenueImprove venue={venue} />
           </aside>
         </div>
       </main>

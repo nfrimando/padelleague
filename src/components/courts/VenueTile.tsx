@@ -3,9 +3,11 @@
 import Link from "next/link";
 import { Lock, MapPin, Trophy } from "lucide-react";
 import { venueGradient } from "@/lib/courts/colors";
+import { photoUrl } from "@/lib/courts/photos";
 import { accessBadge, courtsCountText } from "@/lib/courts/explore";
 import type { Venue } from "@/lib/courts/types";
 import { ColorSwatches, StatusPill } from "./bits";
+import { Stars } from "./community";
 
 /** One venue in the /courts grid. The whole card links to its page. */
 export default function VenueTile({ venue: v, index = 0 }: { venue: Venue; index?: number }) {
@@ -21,8 +23,17 @@ export default function VenueTile({ venue: v, index = 0 }: { venue: Venue; index
         v.status === "Closed" ? "opacity-60" : ""
       }`}
     >
-      <div className="relative h-16 shrink-0" style={{ background: venueGradient(v.colors) }} aria-hidden="true">
-        <div className="absolute inset-0 bg-[repeating-linear-gradient(90deg,transparent_0_31px,rgba(255,255,255,0.05)_31px_32px)]" />
+      <div className="relative h-20 shrink-0 overflow-hidden" style={{ background: venueGradient(v.colors) }}>
+        {v.coverPhoto ? (
+          <>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={photoUrl(v.coverPhoto)} alt="" loading="lazy"
+              className="absolute inset-0 h-full w-full object-cover transition-transform duration-500 group-hover:scale-105" />
+            <div className="absolute inset-0 bg-gradient-to-t from-[#0E1523]/80 to-transparent" />
+          </>
+        ) : (
+          <div className="absolute inset-0 bg-[repeating-linear-gradient(90deg,transparent_0_31px,rgba(255,255,255,0.05)_31px_32px)]" />
+        )}
         <div className="absolute bottom-2 left-3 right-3 flex items-center justify-between gap-2">
           <StatusPill status={v.status} colors={v.colors} />
           {access && (
@@ -40,6 +51,13 @@ export default function VenueTile({ venue: v, index = 0 }: { venue: Venue; index
             <MapPin className="h-3 w-3 shrink-0 text-[#687FA3]" aria-hidden="true" />
             {where}
           </p>
+          {v.rating && (
+            <p className="mt-1 flex items-center gap-1.5 text-xs text-[#C8D3E6]">
+              <Stars value={v.rating.average} size={11} />
+              <span className="tabular-nums">{v.rating.average.toFixed(1)}</span>
+              <span className="text-[#687FA3]">({v.rating.count})</span>
+            </p>
+          )}
         </div>
         <div className="mt-auto flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5 text-xs text-[#8A9BBA]">
           <span className="flex items-center gap-2">

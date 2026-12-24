@@ -8,6 +8,7 @@ import { CompleteMatchTab } from "@/components/admin/CompleteMatchTab";
 import { CreatePlayerTab } from "@/components/admin/CreatePlayerTab";
 import { EditPlayerTab } from "@/components/admin/EditPlayerTab";
 import { EventsTab } from "@/components/admin/EventsTab";
+import { CourtsTab } from "@/components/admin/courts/CourtsTab";
 import { LadderCyclesTab } from "@/components/admin/LadderCyclesTab";
 import { LadderDuosTab } from "@/components/admin/LadderDuosTab";
 import { LadderQueueTab } from "@/components/admin/LadderQueueTab";
@@ -27,6 +28,7 @@ import { usePlayers } from "@/lib/usePlayers";
 type TabValue =
   | "MEMBERS"
   | "EVENTS"
+  | "COURTS"
   | "CREATE"
   | "EDIT"
   | "SCHEDULE_MATCH"
@@ -63,6 +65,12 @@ const NAV_GROUPS: {
     label: "Events",
     items: [
       { value: "EVENTS", label: "Manage Events" },
+    ],
+  },
+  {
+    label: "Courts",
+    items: [
+      { value: "COURTS", label: "Courts & Clubs" },
     ],
   },
   {
@@ -475,6 +483,8 @@ function AdminPageContent() {
                   <MembersTab enabled={activeTab === "MEMBERS" && isAdmin} />
                 ) : activeTab === "EVENTS" ? (
                   <EventsTab enabled={activeTab === "EVENTS" && isAdmin} />
+                ) : activeTab === "COURTS" ? (
+                  <CourtsTab enabled={activeTab === "COURTS" && isAdmin} />
                 ) : activeTab === "LADDER_QUEUE" ? (
                   <LadderQueueTab enabled={activeTab === "LADDER_QUEUE" && isAdmin} />
                 ) : activeTab === "LADDER_ROULETTE" ? (

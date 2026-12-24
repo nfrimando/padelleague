@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { createHmac } from "node:crypto";
-import { getServerServiceClient } from "@/app/api/_lib/supabase";
+import { getServerServiceClient, getServerUserClient } from "@/app/api/_lib/supabase";
+import { FIELD_LABELS, type VenueForm } from "@/lib/courts/inputs";
 import { SUBMISSION_LIMITS, validateSubmission } from "@/lib/courts/submission";
 import { notifyVenueSubmission } from "@/lib/email/notifications/venueSubmission";
 
@@ -50,7 +51,19 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "That was quick! Please take a moment and send it again." }, { status: 400 });
   }
 
-  const v = validateSubmission(body);
+  // Signed-in callers may send structured changes (`proposed`); they're credited by user id.
+  let userId: string | null = null;
+  const authorization = request.headers.get("authorization");
+  if (authorization?.startsWith("Bearer ")) {
+    try {
+      const { data } = await getServerUserClient(authorization).auth.getUser();
+      userId = data.user?.id ?? null;
+    } catch {
+      userId = null;
+    }
+  }
+
+  const v = validateSubmission(body, { allowProposed: !!userId });
   if (!v.ok) {
     return NextResponse.json({ error: "Please check the highlighted fields.", errors: v.errors }, { status: 400 });
   }
@@ -90,7 +103,7 @@ export async function POST(request: Request) {
 
   const { data: inserted, error: insertError } = await db
     .from("venue_submissions")
-    .insert({ ...v.value, ip_hash: ipHash }) // review_status defaults to 'New' in the DB
+    .insert({ ...v.value, user_id: userId, ip_hash: ipHash }) // review_status defaults to 'New' in the DB
     .select("id")
     .single();
   if (insertError || !inserted) {
@@ -103,9 +116,12 @@ export async function POST(request: Request) {
     venueName,
     venueId: v.value.venue_id,
     changeType: v.value.change_type,
-    details: v.value.details,
+    details: v.value.details ?? "",
     sourceUrl: v.value.source_url,
     contact: v.value.contact_private,
+    proposed: v.value.proposed
+      ? Object.fromEntries(Object.entries(v.value.proposed).map(([k, val]) => [FIELD_LABELS[k as keyof VenueForm] ?? k, val]))
+      : null,
   }).catch((err) => console.error("[email] notifyVenueSubmission", err));
 
   return NextResponse.json({ ok: true });

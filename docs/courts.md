@@ -1,6 +1,6 @@
 # Court map (/courts) — runbook
 
-The public map of padel venues lives at **padelph.org/courts**. Data is in five Supabase tables.
+The public map of padel venues lives at **padelph.org/courts**. Data is in seven Supabase tables plus one storage bucket.
 After the first import, **Supabase is the master copy**. The workbook is only for bulk loads and for filling gaps.
 
 | Table | What it holds | Public? |
@@ -9,13 +9,15 @@ After the first import, **Supabase is the master copy**. The workbook is only fo
 | `courts` | One row per physical court. | Yes, except `notes` |
 | `venue_names` | Past names, with `used_from` / `used_until`. | Yes |
 | `venue_status_history` | Opened, expanded, closed, renamed and other events. | Yes, except `detail` |
-| `venue_submissions` | Public "Suggest an edit" / "Add a missing club" requests. | **No** — server-only |
+| `venue_submissions` | "Suggest an edit" / "Add a missing club" requests; `proposed` holds structured field changes from signed-in users. | **No** — server-only |
+| `venue_reviews` | Star rating + text, one per user per venue. | Yes, except `user_id`, `hidden`; hidden rows are invisible |
+| `venue_photos` | Uploaded photos; file in storage bucket `venue-photos`. | Approved only, without `user_id`, `status` |
 
 Court counts ("recorded", "open") are always calculated from `courts`; they are never stored.
 
 **League link:** `matches.venue_id` points at `venues`. A trigger fills it from the free-text `matches.venue`
 (matching `venues.name` or any `venues.aliases`, ignoring case and extra spaces). If a new match label shows up
-unlinked, add it as an alias and backfill:
+unlinked, link it in **Admin › Courts › Match venues** (adds the alias and backfills). The SQL fallback:
 
 ```sql
 update venues set aliases = array_append(aliases, 'New label') where venue_id = '…';
@@ -24,7 +26,9 @@ update matches set venue_id = resolve_venue_id(venue) where venue = 'New label';
 
 League stats per venue come from `get_venue_league_stats()` and `get_venue_league_players(venue_id)`.
 `venues.access` is the public/private flag: `Public`, `Members`, `Private` or `Unknown`.
-The page refreshes its data at most every **5 minutes**, so a dashboard edit appears within 5 minutes and needs no deploy.
+Edits made in **Admin › Courts** show on the site at once. A direct dashboard/SQL edit appears within **5 minutes** and needs no deploy.
+
+**Day to day, use Admin › Courts** (`/admin?tab=COURTS`, or the Edit link on a venue page). The SQL recipes below remain as a fallback.
 
 ## Dates
 
@@ -43,17 +47,16 @@ and a `Year` date that isn't 1 January. `No later than` always needs a full day.
 
 ---
 
-## Review a submission
+## Review a submission, photo or review
 
-You get an email for each one; the subject line is `Court map <change type>: <venue> (#id)`.
+You get an email for each suggestion and photo; the subject is `Court map <change type>: <venue> (#id)`.
 
-1. Supabase dashboard → **Table Editor** → `venue_submissions`.
-2. Filter `review_status` = `New` and sort by `submitted_at`.
-3. Read `details` and `source_url`. `contact_private` is never shown on the site; use it only to follow up.
-4. If it's right, make the change in `venues` / `courts` (see the recipes below).
-5. Set `review_status` to `Approved` or `Rejected`.
+1. Open **Admin › Courts › Review queue**.
+2. **Suggestions:** read the details and source. A signed-in suggestion shows current → proposed per field; tick the fields to apply and press Approve (it writes them and records the approval). Free-text ones: make the change in Venues, then Approve. Reject keeps the row as a record; Reopen undoes either.
+3. **Photos:** Approve publishes; Reject deletes the file and the row; Make cover puts it on the tile and hero (one cover per venue).
+4. **Reviews** go live at once. Hide removes one from the site (its author editing it doesn't unhide it).
 
-A rejected or approved row stays as a record. Nothing on the site reads this table.
+`contact_private` is never shown on the site; use it only to follow up.
 
 ## Record a closure
 
@@ -162,9 +165,9 @@ npm run courts:verify
 ```
 
 Uses only the public key. It proves an anonymous visitor:
-- can read public venue data,
-- can't read notes, confidence, history detail or any submission,
-- can't change anything.
+- can read public venue data, league stats and the review summary,
+- can't read notes, confidence, history detail, any submission, review `user_id`/`hidden`, hidden reviews or pending photos,
+- can't change anything, and can't upload to the `venue-photos` bucket.
 
 It's safe to run any time. Write attempts target rows that don't exist.
 
@@ -178,14 +181,18 @@ It's safe to run any time. Write attempts target rows that don't exist.
 The IP is stored only as an HMAC hash (`ip_hash`). The email goes to `ADMIN_NOTIFICATION_EMAIL` through Resend.
 To change the limits, edit `SUBMISSION_LIMITS` in `src/lib/courts/submission.ts`.
 
+Reviews and photos need sign-in: at most 10 review writes per user per hour, 12 photo uploads per user per day and
+20 pending photos per user (`REVIEW_LIMITS` / `PHOTO_LIMITS` in `src/lib/courts/community.ts`).
+
 ## Code map
 
 - Pages: `src/app/courts/` (`page.tsx`, `loading.tsx`, `opengraph-image.tsx`) and `src/app/courts/[venue_id]/` (venue page + OG image)
 - UI: `src/components/courts/`. `phMapData.ts` is generated.
 - Data and logic: `src/lib/courts/`
-- API: `src/app/api/courts/submissions/route.ts`
+- Admin: `src/components/admin/courts/` (tab UI) and `src/app/api/admin/courts/*` (all writes call `revalidateCourts`)
+- Public API: `src/app/api/courts/submissions/route.ts`, `src/app/api/courts/[venueId]/{reviews,photos}/route.ts`
 - Scripts: `scripts/courts/`
-- Schema: `supabase/migrations/20261223000000_add_venues_courts.sql`, league link `20261225000000_courts_league_link.sql`
+- Schema: `supabase/migrations/20261223000000_add_venues_courts.sql`, league link `20261225000000_courts_league_link.sql`, community `20261225000001_courts_community.sql` + `20261225000002_review_summary_definer.sql`
 
 **Boundary data** comes from geoBoundaries gbOpen PHL ADM1 + ADM3 (NAMRIA / PSA / OCHA Philippines, CC BY 3.0 IGO).
 It is credited in the page footer. To regenerate, download the two `simplifiedGeometryGeoJSON` files and run

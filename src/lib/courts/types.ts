@@ -110,6 +110,10 @@ export type Venue = VenueRow & {
   hasLocation: boolean;
   /** Null when the league has never played here. */
   league: VenueLeague | null;
+  /** Visible reviews (null = none yet). */
+  rating: { count: number; average: number } | null;
+  /** Approved cover photo path in the venue-photos bucket. */
+  coverPhoto: string | null;
   /** Dev only: coordinates are fake fixtures, never real data. */
   fakeLocation?: boolean;
 };

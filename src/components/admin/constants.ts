@@ -5,6 +5,8 @@ export const SCHEDULE_MATCH_TYPE_OPTIONS = [
   "finals",
 ] as const;
 
+// Labels admins pick for matches.venue. Each resolves to a court-map venue (name or alias)
+// via the matches_set_venue_id trigger; a new label needs an alias (Admin › Courts › Match venues).
 export const SCHEDULE_MATCH_VENUE_OPTIONS = [
   "ACC",
   "Manila Polo Club",
@@ -12,8 +14,10 @@ export const SCHEDULE_MATCH_VENUE_OPTIONS = [
   "MPC BGC",
   "Padel 300",
   "Palm Beach",
-  "Play Padel",
+  "Play Padel Greenfield",
+  "Play Padel McKinley",
   "Play Padel Pavilion",
+  "Prosmash Makati",
   "Unilab",
   "Warehouse 71",
 ] as const;

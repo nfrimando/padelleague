@@ -1,4 +1,5 @@
 import { CHANGE_TYPES, type ChangeType } from "./types";
+import { SUGGESTABLE_FIELDS, validateVenueForm } from "./inputs";
 
 export const SUBMISSION_LIMITS = {
   details: { min: 10, max: 4000 },
@@ -15,9 +16,11 @@ export type SubmissionInput = {
   venue_id: string | null;
   new_venue_name: string | null;
   change_type: ChangeType;
-  details: string;
+  details: string | null;
   source_url: string | null;
   contact_private: string | null;
+  /** Signed-in suggestions only: suggested field values as form text (see SUGGESTABLE_FIELDS). */
+  proposed: Record<string, string> | null;
 };
 
 export type ValidationResult =
@@ -30,9 +33,33 @@ function str(v: unknown): string | null {
   return t ? t : null;
 }
 
-/** Shared by the form (instant feedback) and the API route (authoritative). */
-export function validateSubmission(body: Record<string, unknown>): ValidationResult {
+/**
+ * Structured field changes: only suggestable fields, as strings, that validate as a venue edit.
+ * Returns null when nothing usable was sent.
+ */
+export function validateProposed(raw: unknown): { ok: true; value: Record<string, string> | null } | { ok: false; errors: Record<string, string> } {
+  if (raw == null) return { ok: true, value: null };
+  if (typeof raw !== "object" || Array.isArray(raw)) return { ok: false, errors: { proposed: "Invalid changes." } };
+  const value: Record<string, string> = {};
+  for (const [k, v] of Object.entries(raw as Record<string, unknown>)) {
+    if (!(SUGGESTABLE_FIELDS as readonly string[]).includes(k) || typeof v !== "string") continue;
+    value[k] = v.trim().slice(0, 1000);
+  }
+  if (Object.keys(value).length === 0) return { ok: true, value: null };
+  const check = validateVenueForm(value);
+  if (!check.ok) return { ok: false, errors: check.errors };
+  return { ok: true, value };
+}
+
+/**
+ * Shared by the form (instant feedback) and the API route (authoritative).
+ * `allowProposed` is for signed-in callers: structured changes may replace the free-text details.
+ */
+export function validateSubmission(body: Record<string, unknown>, opts: { allowProposed?: boolean } = {}): ValidationResult {
   const errors: Record<string, string> = {};
+  const proposedResult = opts.allowProposed ? validateProposed(body.proposed) : ({ ok: true, value: null } as const);
+  if (!proposedResult.ok) Object.assign(errors, proposedResult.errors);
+  const proposed = proposedResult.ok ? proposedResult.value : null;
   const venue_id = str(body.venue_id);
   const new_venue_name = str(body.new_venue_name);
   const change_type = str(body.change_type) as ChangeType | null;
@@ -49,8 +76,13 @@ export function validateSubmission(body: Record<string, unknown>): ValidationRes
   if (venue_id && !/^[a-z0-9]+(-[a-z0-9]+)*$/.test(venue_id)) errors.venue_id = "Unknown venue.";
   if (new_venue_name && new_venue_name.length > SUBMISSION_LIMITS.newVenueName) errors.new_venue_name = "That name is too long.";
 
-  if (!details || details.length < SUBMISSION_LIMITS.details.min) errors.details = `Tell us a bit more (at least ${SUBMISSION_LIMITS.details.min} characters).`;
-  else if (details.length > SUBMISSION_LIMITS.details.max) errors.details = `Please keep it under ${SUBMISSION_LIMITS.details.max} characters.`;
+  if (proposed && !details) {
+    // Structured changes speak for themselves.
+  } else if (!details || details.length < SUBMISSION_LIMITS.details.min) {
+    errors.details = proposed
+      ? `Add a little more context (at least ${SUBMISSION_LIMITS.details.min} characters) or leave it empty.`
+      : `Tell us a bit more (at least ${SUBMISSION_LIMITS.details.min} characters).`;
+  } else if (details.length > SUBMISSION_LIMITS.details.max) errors.details = `Please keep it under ${SUBMISSION_LIMITS.details.max} characters.`;
 
   if (source_url) {
     let ok = false;
@@ -71,9 +103,10 @@ export function validateSubmission(body: Record<string, unknown>): ValidationRes
       venue_id: change_type === "New venue" ? null : venue_id,
       new_venue_name: change_type === "New venue" ? new_venue_name : null,
       change_type: change_type!,
-      details: details!,
+      details: details ?? null,
       source_url,
       contact_private,
+      proposed: change_type === "New venue" ? null : proposed,
     },
   };
 }
