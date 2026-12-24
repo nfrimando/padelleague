@@ -1,4 +1,4 @@
-import { createClient } from "@supabase/supabase-js";
+import { getServerServiceClient, getServerUserClient } from "@/app/api/_lib/supabase";
 import { NextResponse } from "next/server";
 import { isUserAdmin } from "@/app/api/_lib/admin-check";
 
@@ -76,35 +76,8 @@ type AuthorizedAdminClientResult =
       response: NextResponse;
     };
 
-function getSupabaseClient(authorization: string) {
-  const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
-
-  if (!supabaseUrl || !supabaseAnonKey) {
-    throw new Error("Missing Supabase environment variables.");
-  }
-
-  return createClient(supabaseUrl, supabaseAnonKey, {
-    global: {
-      headers: {
-        Authorization: authorization,
-      },
-    },
-  });
-}
-
-function getSupabaseServiceClient() {
-  const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
-
-  if (!supabaseUrl || !serviceRoleKey) {
-    throw new Error(
-      "Missing required Supabase service role environment variables.",
-    );
-  }
-
-  return createClient(supabaseUrl, serviceRoleKey);
-}
+const getSupabaseClient = getServerUserClient;
+const getSupabaseServiceClient = getServerServiceClient;
 
 export type AdminSupabaseClient = ReturnType<typeof getSupabaseClient>;
 

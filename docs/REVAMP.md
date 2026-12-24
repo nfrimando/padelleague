@@ -53,7 +53,7 @@ Until a page or domain has been revamped, the existing rules in `CLAUDE.md` stil
 - [ ] **Courts:** migration `20261226000001` (venue type vs access) applied to prod and the code deployed (2026-12-24). Left: the Nordic House no longer uses "Private club" (the value is retired). Check "Mark's Farm Padel Court" (added 2026-12-24 as Resort · Private: if it's a home or rental, its pin should be approximate). Exact pre-rounding coordinates are backed up outside the repo.
 - [ ] **Courts wiki:** migration `20261227000001` applied to prod and `npm run courts:verify` passed (2026-12-24). Still to do after deploy: try add / edit / undo / verify as a non-admin and an admin.
 - [ ] Exercise the admin write flows (Matches, Players, Events roster, Courts) against prod as an admin.
-- [ ] **Drop `players.is_public`** (`20261228000003`): the code no longer reads it (this batch). Apply after the deploy; backup taken and a rolled-back dry run passed on 2026-12-24.
+- [x] **Drop `players.is_public`** (`20261228000003`): applied to prod 2026-12-24 once `40339dc` was live (backup in the contract folder). Anon public-column reads, `get_player_cards` and every main page checked after.
 - [x] Setup: prod schema baseline saved to [`docs/schema-baseline.md`](schema-baseline.md) (2026-12-24).
 
 **Navbar note:** the nav is Players, Matches, Events and Courts (Events came back on 2026-12-24). The ladder (8) is retired. Predict (9) and Tools (10) are archived (2026-12-24): their URLs redirect to `/dashboard` and nothing links to them.
@@ -114,7 +114,7 @@ Until a page or domain has been revamped, the existing rules in `CLAUDE.md` stil
   - Signed-in non-members can still list *unclaimed* profiles by real name (`get_claimable_players`), so they can find and claim their own profile.
   - `/join` referrer picking shows nicknames to applicants.
 - **Open:**
-  - ~~The `is_public` toggle is now meaningless.~~ Removed from Edit profile in the Dashboard review (7). The code stopped reading it on 2026-12-24; the column drop `20261228000003` waits for the deploy.
+  - ~~The `is_public` toggle is now meaningless.~~ Removed from Edit profile in the Dashboard review (7). Column dropped 2026-12-24 (`20261228000003`).
   - ~~The `player_claims` "admins can …" ALL policy has no USING clause.~~ Dropped in the privacy contract (2026-12-24).
 
 ## Page checklist

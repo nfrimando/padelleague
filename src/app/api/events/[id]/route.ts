@@ -1,10 +1,6 @@
 import { NextResponse } from "next/server";
-import { createClient } from "@supabase/supabase-js";
-import { getServerServiceClient } from "@/app/api/_lib/supabase";
+import { getServerAnonClient, getServerServiceClient } from "@/app/api/_lib/supabase";
 import { isAdminUser } from "@/app/api/events/_lib/auth";
-
-const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!;
-const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!;
 
 /**
  * GET /api/events/[id] — a published event, or a draft for admins.
@@ -20,7 +16,7 @@ export async function GET(
     return NextResponse.json({ error: "Invalid event ID." }, { status: 400 });
   }
 
-  const { data: published, error } = await createClient(supabaseUrl, supabaseAnonKey)
+  const { data: published, error } = await getServerAnonClient()
     .from("events")
     .select("*")
     .eq("event_id", eventId)

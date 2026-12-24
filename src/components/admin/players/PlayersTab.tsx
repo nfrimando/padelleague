@@ -7,12 +7,14 @@ import { usePlayerCards, invalidatePlayerCards } from "@/lib/usePlayerCards";
 import { replaceParams } from "@/lib/urlParams";
 import { Button, Chip, Notice, Segmented, adminFetch, errorMessage, inputCls } from "../ui";
 import { NewPlayerSheet, PlayerSheet, type AdminPlayer } from "./PlayerSheet";
+import { phoneOf } from "../contact";
 
-type Filter = "all" | "photo" | "unlinked";
+type Filter = "all" | "photo" | "unlinked" | "phone";
 
 /**
- * Admin › Players: find anyone, add a new player (name + starting rating), edit the basics.
- * Contact details and preferences are the player's own (Edit profile on their dashboard).
+ * Admin › Players: find anyone (name, nickname, email or phone), see how to reach them,
+ * add a new player (name + starting rating), edit the basics.
+ * Contact details and preferences are the player's own to edit (Edit profile on their dashboard).
  */
 export function PlayersTab() {
   const searchParams = useSearchParams();
@@ -45,17 +47,24 @@ export function PlayersTab() {
 
   const shown = useMemo(() => {
     const q = query.trim().toLowerCase();
-    const list = players.filter(
-      (p) =>
-        (filter === "all" || (filter === "photo" ? !p.image_link : !p.email)) &&
-        (!q || `${p.name ?? ""} ${p.nickname ?? ""} ${p.email ?? ""}`.toLowerCase().includes(q)),
-    );
+    const qDigits = q.replace(/\D/g, "");
+    const list = players.filter((p) => {
+      const missing = filter === "photo" ? !p.image_link : filter === "unlinked" ? !p.email : filter === "phone" ? !p.phone_number : true;
+      if (!missing) return false;
+      if (!q) return true;
+      if (`${p.name ?? ""} ${p.nickname ?? ""} ${p.email ?? ""}`.toLowerCase().includes(q)) return true;
+      // Phone search ignores spaces and a leading 0 / country code: "0917 123" finds "+63 917123…".
+      const digits = `${p.phone_number ?? ""}`.replace(/\D/g, "");
+      const needle = qDigits.replace(/^(63|0)/, "");
+      return needle.length >= 3 && digits.includes(needle);
+    });
     // Newest additions first, so a player you just created is at the top.
     return list.slice().sort((a, b) => b.player_id - a.player_id);
   }, [players, query, filter]);
 
   const unlinked = players.filter((p) => !p.email).length;
   const noPhoto = players.filter((p) => !p.image_link).length;
+  const noPhone = players.filter((p) => !p.phone_number).length;
   const editing = openId && openId !== "new" ? players.find((p) => String(p.player_id) === openId) ?? null : null;
 
   const saved = async (message: string, close = true) => {
@@ -90,6 +99,7 @@ export function PlayersTab() {
           { value: "all", label: `All ${players.length}` },
           { value: "photo", label: `No photo ${noPhoto}` },
           { value: "unlinked", label: `Not linked ${unlinked}` },
+          { value: "phone", label: `No phone ${noPhone}` },
         ]}
       />
 
@@ -98,7 +108,7 @@ export function PlayersTab() {
         <input
           value={query}
           onChange={(e) => setQuery(e.target.value)}
-          placeholder="Find by name, nickname or email…"
+          placeholder="Find by name, nickname, email or phone…"
           className={`${inputCls} pl-8`}
         />
       </div>
@@ -126,6 +136,7 @@ export function PlayersTab() {
                     </div>
                     <div className="truncate text-[11px] text-slate-500">
                       {card?.matchesCompleted ? `${card.matchesCompleted} matches` : "No matches yet"}
+                      {phoneOf(p.phone_country_code, p.phone_number) ? ` · ${phoneOf(p.phone_country_code, p.phone_number)}` : ""}
                       {p.email ? ` · ${p.email}` : ""}
                     </div>
                   </div>

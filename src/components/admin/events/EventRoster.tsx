@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import type { Event } from "@/lib/types";
 import { Button, Chip, ConfirmButton, Notice, SectionTitle, Segmented, adminFetch, errorMessage, inputCls } from "../ui";
+import { ContactLinks, phoneOf } from "../contact";
 
 type Payment = { id: string; status: string; method: string; amount: number; paid_at: string | null };
 
@@ -12,8 +13,17 @@ type Signup = {
   status: "applied" | "pending_payment" | "accepted" | "waitlisted" | "cancelled";
   pair_id: string | null;
   applicant_name: string | null;
+  applicant_contact: string | null;
+  applicant_email: string | null;
   created_at: string;
-  player: { player_id: number; name: string | null; nickname: string | null } | null;
+  player: {
+    player_id: number;
+    name: string | null;
+    nickname: string | null;
+    email: string | null;
+    phone_country_code: string | null;
+    phone_number: string | null;
+  } | null;
   payments: Payment[] | null;
 };
 
@@ -234,6 +244,11 @@ function SignupRow({
           )}
         </div>
       </div>
+
+      <ContactLinks
+        phone={signup.player ? phoneOf(signup.player.phone_country_code, signup.player.phone_number) : signup.applicant_contact}
+        email={signup.player?.email ?? signup.applicant_email}
+      />
 
       {paying && (
         <div className="flex flex-col gap-2 rounded-lg border border-slate-800 p-2.5 sm:flex-row sm:items-center">

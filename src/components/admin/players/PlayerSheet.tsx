@@ -8,6 +8,7 @@ import { shrinkPhoto } from "@/lib/shrinkPhoto";
 import { FocusPicker, type Focus } from "../FocusPicker";
 import { StepActions, StepNav, StepPanel, nextStep, useStep, type Step } from "../steps";
 import { Button, ConfirmButton, Field, Notice, Sheet, adminFetch, errorMessage, inputCls } from "../ui";
+import { ContactLinks, phoneOf } from "../contact";
 
 export type AdminPlayer = {
   player_id: number;
@@ -17,6 +18,10 @@ export type AdminPlayer = {
   image_link: string | null;
   initial_rating: number | null;
   created_at: string | null;
+  phone_country_code: string | null;
+  phone_number: string | null;
+  country: string | null;
+  preferred_side: "left" | "right" | "both" | null;
 };
 
 type StepKey = "basics" | "photo" | "account";
@@ -157,6 +162,17 @@ export function PlayerSheet({
 
   return (
     <Sheet open onClose={onClose} title={player.name ?? "Player"} subtitle={`Player #${player.player_id}`}>
+      <div className="space-y-1 rounded-xl border border-slate-800 bg-slate-900/40 px-3 py-2.5">
+        <ContactLinks phone={phoneOf(player.phone_country_code, player.phone_number)} email={player.email} />
+        {(player.country || player.preferred_side) && (
+          <p className="text-[11px] text-slate-500">
+            {[player.country, player.preferred_side && `plays ${player.preferred_side === "both" ? "both sides" : `${player.preferred_side} side`}`]
+              .filter(Boolean)
+              .join(" · ")}
+          </p>
+        )}
+      </div>
+
       <StepNav steps={steps} active={active} onSelect={go} />
 
       {active === "basics" && (

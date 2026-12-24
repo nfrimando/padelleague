@@ -50,7 +50,7 @@ Only signed-in **members** (auth email linked to a `players` row) and admins see
 - Get identity through the directory: `usePlayerDirectory` / `loadPlayerDirectory` / `withPlayerIdentities` (`src/lib/usePlayerDirectory.ts`), and `applyPlayerIdentity` / `applyTeamIdentities`. Server-rendered data is masked with `EMPTY_DIRECTORY`, and the client overlays it (`overlayPlayerIdentitiesDeep`).
 - The signed-in user's own row comes from `fetchPlayerByEmail` → RPC `get_my_player`.
 - API routes that return players to possibly-anonymous callers via the service client must use `maskPlayerForViewer` / `callerIsMember` (`src/app/api/_lib/viewerPrivacy.ts`).
-- `players.is_public` is retired (code removed; column dropped by `20261228000003` after deploy). Nothing unlocks identity for visitors.
+- `players.is_public` was dropped (2026-12-24). Nothing unlocks identity for visitors.
 
 ## Rating System
 

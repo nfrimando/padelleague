@@ -1,6 +1,6 @@
 import "server-only";
 import { unstable_cache } from "next/cache";
-import { createClient } from "@supabase/supabase-js";
+import { getServerAnonClient } from "@/app/api/_lib/supabase";
 import { assembleVenues, computeAsOf, computeTotals } from "./assemble";
 import { withFakeCoords } from "./fixtures";
 import { getServerServiceClient } from "@/app/api/_lib/supabase";
@@ -53,12 +53,7 @@ async function selectCovers(sb: ReturnType<typeof anonClient>) {
   return sb.from("venue_photos").select("venue_id,storage_path").eq("is_cover", true).range(0, 4999);
 }
 
-function anonClient() {
-  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const key = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
-  if (!url || !key) throw new Error("Supabase env vars are not set");
-  return createClient(url, key, { auth: { persistSession: false } });
-}
+const anonClient = getServerAnonClient;
 
 /** Venues with the verified badge; without it until migration 20261227000001 is applied. */
 async function selectVenueRows(sb: ReturnType<typeof anonClient>) {

@@ -1,6 +1,6 @@
 import "server-only";
 import { unstable_cache } from "next/cache";
-import { createClient } from "@supabase/supabase-js";
+import { getServerAnonClient } from "@/app/api/_lib/supabase";
 import { mapPlayerCardRow, type PlayerCardRow } from "@/lib/playerCardStats";
 import { homeCourt, shapeShareCard, type ShareCard, type VenueRef } from "./playerCard";
 
@@ -8,12 +8,7 @@ export const PLAYER_CARD_CACHE_TAG = "player-share-card";
 
 // The anon client on purpose: it can read only public columns, so the card
 // can never carry a real name, photo or contact detail.
-function anonClient() {
-  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const key = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
-  if (!url || !key) throw new Error("Supabase env vars are not set");
-  return createClient(url, key, { auth: { persistSession: false } });
-}
+const anonClient = getServerAnonClient;
 
 /** Venue ids of the player's completed matches (one entry per match). */
 async function completedMatchVenues(sb: ReturnType<typeof anonClient>, playerId: number): Promise<Array<string | null>> {
