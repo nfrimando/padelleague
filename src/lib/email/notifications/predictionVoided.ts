@@ -1,4 +1,5 @@
-import { sendEmail, NOTIFICATIONS_EMAIL } from "../send";
+import { sendEmail } from "../send";
+import { emailLayout, detailsTable, para, memberFooter, esc } from "../layout";
 import { buildUnsubscribeUrl } from "../unsubscribeToken";
 import { fetchPlayerPrefsMap } from "@/lib/notificationPreferences";
 import { getServerServiceClient } from "@/app/api/_lib/supabase";
@@ -21,7 +22,7 @@ function buildEmailHtml({
   team1Label,
   team2Label,
   dateLocal,
-  predictUrl,
+  matchesUrl,
   unsubscribePredictionsUrl,
   unsubscribeAllUrl,
 }: {
@@ -29,55 +30,26 @@ function buildEmailHtml({
   team1Label: string;
   team2Label: string;
   dateLocal: string | null;
-  predictUrl: string;
+  matchesUrl: string;
   unsubscribePredictionsUrl: string;
   unsubscribeAllUrl: string;
 }): string {
   const datePart = dateLocal ? ` on ${dateLocal}` : "";
-  return `
-    <div style="font-family: sans-serif; max-width: 480px; margin: 0 auto; color: #1a1a1a;">
-      <h2 style="margin-bottom: 4px;">Your Prediction Was Voided</h2>
-      <p style="color: #555; margin-top: 0;">Hi ${recipientName}, the roster for a match you predicted on has changed, so your pick has been cancelled.</p>
-
-      <table style="width: 100%; border-collapse: collapse; margin: 24px 0;">
-        <tr>
-          <td style="padding: 8px 0; color: #555; width: 140px;">Match</td>
-          <td style="padding: 8px 0; font-weight: 600;">${team1Label} vs ${team2Label}${datePart}</td>
-        </tr>
-        <tr>
-          <td style="padding: 8px 0; color: #555;">Reason</td>
-          <td style="padding: 8px 0;">Roster change — one or more players were updated</td>
-        </tr>
-      </table>
-
-      <p style="color: #555;">You can head back to the predict page to make a fresh pick with the updated lineup.</p>
-
-      <a
-        href="${predictUrl}"
-        style="
-          display: inline-block;
-          background: #16a34a;
-          color: #fff;
-          text-decoration: none;
-          padding: 12px 24px;
-          border-radius: 6px;
-          font-weight: 600;
-        "
-      >
-        Pick again
-      </a>
-
-      <p style="margin-top: 32px; color: #aaa; font-size: 12px;">
-        Padel League PH &mdash; ${NOTIFICATIONS_EMAIL}
-      </p>
-      <p style="margin-top: 8px; color: #aaa; font-size: 11px;">
-        You're receiving this because you're a Padel League PH member.
-        <a href="${unsubscribePredictionsUrl}" style="color: #aaa;">Unsubscribe from prediction emails</a>
-        &nbsp;&middot;&nbsp;
-        <a href="${unsubscribeAllUrl}" style="color: #aaa;">Unsubscribe from all emails</a>
-      </p>
-    </div>
-  `;
+  return emailLayout({
+    heading: "Your Prediction Was Voided",
+    intro: `Hi ${esc(recipientName)}, the roster for a match you predicted on has changed, so your pick has been cancelled.`,
+    body:
+      detailsTable([
+        ["Match", `${esc(team1Label)} vs ${esc(team2Label)}${esc(datePart)}`],
+        ["Reason", `<span style="font-weight: 400;">Roster change &mdash; one or more players were updated</span>`],
+      ]) + para("You can see the updated lineup on the matches page."),
+    cta: { label: "View matches", href: matchesUrl },
+    footer: memberFooter({
+      unsubscribeUrl: unsubscribePredictionsUrl,
+      label: "Unsubscribe from prediction emails",
+      allUrl: unsubscribeAllUrl,
+    }),
+  });
 }
 
 export async function notifyPredictionsVoided(
@@ -105,7 +77,7 @@ export async function notifyPredictionsVoided(
     }
   }
 
-  const predictUrl = `${SITE_URL}/predict`;
+  const matchesUrl = `${SITE_URL}/matches?view=feed`;
   const datePart = match.dateLocal ? ` on ${match.dateLocal}` : "";
   const matchLabel = `${match.team1Label} vs ${match.team2Label}${datePart}`;
 
@@ -131,13 +103,13 @@ export async function notifyPredictionsVoided(
       team1Label: match.team1Label,
       team2Label: match.team2Label,
       dateLocal: match.dateLocal,
-      predictUrl,
+      matchesUrl,
       unsubscribePredictionsUrl: predictor.playerId !== null
         ? buildUnsubscribeUrl(predictor.playerId, "predictions")
-        : predictUrl,
+        : matchesUrl,
       unsubscribeAllUrl: predictor.playerId !== null
         ? buildUnsubscribeUrl(predictor.playerId, "all")
-        : predictUrl,
+        : matchesUrl,
     });
 
     const result = await sendEmail({ to: predictor.email, subject, html });

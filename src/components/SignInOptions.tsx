@@ -6,9 +6,18 @@ import { supabase } from "@/lib/supabase";
 
 /**
  * Google + email sign-in, both returning to `redirectTo` (a path, e.g. "/join?path=claim").
- * Shared by `SignInPrompt` and /join.
+ * Shared by `SignInPrompt`, the site header, /join and /reset-password.
  */
-export default function SignInOptions({ redirectTo, className }: { redirectTo: string; className?: string }) {
+export default function SignInOptions({
+  redirectTo,
+  className,
+  onSuccess,
+}: {
+  redirectTo: string;
+  className?: string;
+  /** Called after an email sign-in succeeds (e.g. to close a dropdown). */
+  onSuccess?: () => void;
+}) {
   async function handleGoogleSignIn() {
     await supabase.auth.signInWithOAuth({
       provider: "google",
@@ -46,7 +55,7 @@ export default function SignInOptions({ redirectTo, className }: { redirectTo: s
         </svg>
         Continue with Google
       </button>
-      <EmailAuthForm redirectTo={redirectTo} />
+      <EmailAuthForm redirectTo={redirectTo} onSuccess={onSuccess} />
       <LegalConsentNote />
     </div>
   );

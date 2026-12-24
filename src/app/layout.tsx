@@ -3,6 +3,7 @@ import { Geist, Geist_Mono } from "next/font/google";
 import { Analytics } from '@vercel/analytics/next';
 import { SpeedInsights } from '@vercel/speed-insights/next';
 import "./globals.css";
+import { SITE_URL } from "@/lib/siteConfig";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -15,8 +16,11 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "Padel League",
+  // Resolves relative og:image / canonical URLs (e.g. the player card images).
+  metadataBase: new URL(SITE_URL),
+  title: "Padel League PH",
   description: "Men's Padel League in the Philippines",
+  openGraph: { siteName: "Padel League PH", type: "website" },
   icons: {
     icon: "/favicon.png",
   },

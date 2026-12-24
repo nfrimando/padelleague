@@ -1,3 +1,4 @@
+import { esc } from "../layout";
 import { displayName, sendPairEmail } from "./_pairEmail";
 
 type PairInviteData = {
@@ -31,7 +32,7 @@ export async function notifyPairInvite(data: PairInviteData): Promise<void> {
     heading: "You've got a partner invite",
     bodyHtml: `
       <p style="color: #374151;">
-        <strong>${initiator}</strong> signed up for <strong>${eventName}</strong> and picked you as their partner.
+        <strong>${esc(initiator)}</strong> signed up for <strong>${esc(eventName)}</strong> and picked you as their partner.
       </p>
       <p style="color: #374151;">
         Accepting signs you up for the event too. Your pair isn't confirmed until you accept.

@@ -24,7 +24,6 @@ type FormState = {
   phone_number: string;
   country: string;
   is_notifications_subscribed: boolean;
-  is_duel_roulette_opt_in: boolean;
   notif_match_results: boolean;
   notif_match_scheduled: boolean;
   notif_recruit_invitation: boolean;
@@ -51,7 +50,6 @@ export default function EditProfileModal({
     phone_number: player.phone_number ?? "",
     country: player.country ?? "PH",
     is_notifications_subscribed: player.is_notifications_subscribed ?? false,
-    is_duel_roulette_opt_in: player.is_duel_roulette_opt_in ?? false,
     notif_match_results: true,
     notif_match_scheduled: true,
     notif_recruit_invitation: true,
@@ -74,7 +72,6 @@ export default function EditProfileModal({
       phone_number: player.phone_number ?? "",
       country: player.country ?? "PH",
       is_notifications_subscribed: player.is_notifications_subscribed ?? false,
-      is_duel_roulette_opt_in: player.is_duel_roulette_opt_in ?? false,
       preferred_side: player.preferred_side ?? "",
       shirt_size: player.shirt_size ?? "",
       ig_handle: player.ig_handle ?? "",
@@ -164,7 +161,6 @@ export default function EditProfileModal({
           phone_number: form.phone_number || null,
           country: form.country || null,
           is_notifications_subscribed: form.is_notifications_subscribed,
-          is_duel_roulette_opt_in: form.is_duel_roulette_opt_in,
           preferred_side: form.preferred_side || null,
           shirt_size: form.shirt_size || null,
           ig_handle: form.ig_handle.trim() || null,
@@ -357,7 +353,7 @@ export default function EditProfileModal({
           </div>
         </div>
 
-        {/* Preferred schedule (used by Find a game) */}
+        {/* Preferred schedule (kept while Find a game is archived; see archive/predict-tools) */}
         <button
           type="button"
           onClick={() => setScheduleOpen(true)}
@@ -376,14 +372,6 @@ export default function EditProfileModal({
 
         {/* Toggles */}
         <div className="space-y-4">
-          <Toggle
-            checked={form.is_duel_roulette_opt_in}
-            onChange={(v) =>
-              setForm((f) => ({ ...f, is_duel_roulette_opt_in: v }))
-            }
-            label="Duel opt-in"
-            description="Join the duel roulette pool for matchmaking."
-          />
           <div className="space-y-3">
             <Toggle
               checked={form.is_notifications_subscribed}

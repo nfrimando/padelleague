@@ -24,6 +24,7 @@ Core tables: `players`, `matches`, `match_teams`, `match_sets`, `match_player_ra
 - Admin access is checked against the `admin_users` table
 - Event signups: **Approve** (`signups_events.status` `applied` → `accepted`) and **Mark paid** (a `payments` row with `status='paid'`) are independent admin marks, recorded by hand. There is no online payment. `pending_payment` is retired (the DB no longer accepts it; code that still maps it to `accepted` is harmless).
 - The ladder is retired: its code is in `archive/ladder/` (outside the build; see its README). Don't import from it.
+- Predict and Tools (Duel roulette, Find a game) are archived, revivable, in `archive/predict-tools/` (outside the build; see its README). `/predict` and `/tools*` redirect to `/dashboard`. Don't import from it. Their data stays (`predictions`, `prediction_results`, `player_schedule_preferences`), and the admin match routes still score, void or delete predictions for past matches.
 
 ## Player Rating Events Ledger
 
@@ -71,7 +72,7 @@ This rewards dominant wins (6-0 6-0) over squeaky wins (7-6 7-6).
 - `/matches` — every match as a month heat calendar (default; `?month=&day=`) or a day-grouped feed (`?view=feed`, Upcoming pinned on top), with event / type / player filters (`?event=&type=&players=`; 2 players show head to head)
 - `/events` — open/live/upcoming events as featured cards, then every past event by year (matches, players, most-wins leader). `/events/[event_id]`: hero, signup (plus a pay-the-organizer note once approved) while open, stats, per-event standings, latest matches, roster. Events are created in Admin › Events (no member proposals)
 - `/courts` — every padel club in the PH: a MapLibre street map (OpenFreeMap) beside club tiles (league favourites first); clicking a tile or pin focuses the club on the map and opens a card linking to its page (`?club=&site=`); collapsed filters (`?q=&region=&status=&type=&cover=&color=&verified=&sort=`); "Add a club" for anyone signed in; a one-line venue/court count and a slim passport row so the map shows at once; on phones an open search takes the whole toolbar row. `/courts/[venue_id]`: venue page with league stats at the club, best records, latest matches, photos, facts and "Edit this club" (or "Email a change" when verified). Admins edit everything in Admin › Courts. Runbook: `docs/courts.md`
-- `/dashboard` — the signed-in member's page: one scroll with a sticky jump nav (You · Rating · Courts · Matches · To do · People). Hero with **Share my card**, the rating chart, courts passport, upcoming + latest matches, to-dos (invites, rating requests, my signups, open events), partners + rivals, and a "More" footer (Predict, Tools)
+- `/dashboard` — the signed-in member's page: one scroll with a sticky jump nav (You · Rating · Courts · Matches · To do · People). Hero with **Share my card**, the rating chart, courts passport, upcoming + latest matches, to-dos (invites, rating requests, my signups, open events), partners + rivals
 - `/players/[id]/card?format=story|post|og` — the player's shareable stats card as a PNG (nickname and public stats only; also the profile's `opengraph-image`)
 - `/join` — asks "played before?" first: claim your profile (`?path=claim`), apply (`?path=new`) or apply for a friend (`?path=friend`). Application needs name, nickname, WhatsApp phone and 2+ members (the form asks for 3; `search_league_players`, nickname + "First L." only); warns on an unclaimed look-alike. Signed-in accounts see their status (`GET /api/membership/me`). Code in `src/components/join/`, rules in `src/lib/membership/`
 - `/assess/[id]` — a member rates a peer assessment (a new applicant or a recalibration) by comparisons. `/recruit*` and `/recalibrate*` redirect here or to the dashboard / Admin › Requests
@@ -146,6 +147,8 @@ Admin:
 await notifyXxx(...).catch((err) => console.error("[email] ...", err));
 ```
 Always include the person's name in the subject line (e.g. `"New Player Claim: ${name}"`) to prevent Gmail threading separate notifications.
+
+**Email layout** — build every email with `emailLayout` + `memberFooter` (players) or `adminFooter` (admins) from `src/lib/email/layout.ts`, and pass every user-typed value through `esc()`. Don't hand-write the HTML shell, button or footer.
 
 **Email rate limit** — Resend enforces 2 requests/second. The `sendEmail` helper in `src/lib/email/send.ts` enforces a 1.5s minimum gap between sends using module-level state. Do **not** add per-notification delays — they live in `sendEmail` only. Never send emails in parallel (`Promise.all`) from within a single request.
 

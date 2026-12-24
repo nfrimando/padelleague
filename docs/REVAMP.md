@@ -41,13 +41,13 @@ Until a page or domain has been revamped, the existing rules in `CLAUDE.md` stil
 
 ## Status
 
-**Next up:** pages 9 (`/predict`), 10 (`/tools`), 12, 14. The setup schema baseline is still open.
+**Next up:** every page has been reviewed once. Still open: the setup schema baseline, the rest of 6 (`/assess/[id]`) and the open items below.
 
 **To do (open items, oldest first):**
 - [x] **Deploy** the admin overhaul (13), courts, privacy code and `/join` (live 2026-12-24).
 - [ ] **Fix the 2 stale past "scheduled" matches** (e.g. Nov 27 and Dec 2) from Admin › Matches › Needs result: enter the result, forfeit or cancel.
 - [x] **Contract cleanup** (`20261228000001`, applied to prod 2026-12-24 after a rolled-back dry run): dropped `payments_paymongo` (21 rows), `webhook_events`, the 14 `ladder_*` tables and 8 functions, `players.ladder_auto_requeue`, `venue_reviews` + `get_venue_review_summary`, the legacy assessment tables (`signups_players_referrers`, `recalibration_requests`, `recalibration_respondents`) + `backfill_assessments()` (re-run first: nothing new, 87 assessments / 314 raters), and the `pending_payment` / `Private club` check values (0 rows used them). `event_proposals` was already gone. Every dropped table's rows are backed up as JSON in `~/Documents/padelleague-backups/2026-12-24-contract/`.
-- [ ] **Ladder leftovers:** `players.is_ladder_opt_in` dropped 2026-12-24 (`20261228000002`); still left: the ladder notification types in code / `player_notification_preferences` (page 14).
+- [x] **Ladder leftovers:** `players.is_ladder_opt_in` dropped 2026-12-24 (`20261228000002`). The ladder notification types left the code and their 30 `player_notification_preferences` rows were deleted in prod on 2026-12-24 (JSON backup in the contract backup folder). Old ladder unsubscribe links still show "unsubscribed" and write nothing.
 - [ ] **Vercel:** remove the `PAYMONGO_*` env vars (user step).
 - [x] **Privacy contract** `20261224000002` **applied to prod 2026-12-24** after the deploy (revised: no `is_ladder_opt_in` grant, no `webhook_events` step, drops the broken `player_claims` admin ALL policy) then `20261228000002`: apply once the privacy-prep change is deployed. A rolled-back dry run passed all 23 checks (anon / member / signed-in non-member) on 2026-12-24.
 - [ ] **Courts:** migration `20261226000001` (venue type vs access) **applied to prod 2026-12-24**; deploy the code. The Nordic House no longer uses "Private club" (the value is retired). Check "Mark's Farm Padel Court" (added 2026-12-24 as Resort · Private: if it's a home or rental, its pin should be approximate). Exact pre-rounding coordinates are backed up outside the repo.
@@ -55,7 +55,7 @@ Until a page or domain has been revamped, the existing rules in `CLAUDE.md` stil
 - [ ] Exercise the admin write flows (Matches, Players, Events roster, Courts) against prod as an admin.
 - [ ] Setup: snapshot the prod schema baseline.
 
-**Navbar note:** the nav is Players, Matches, Events and Courts (Events came back on 2026-12-24). The ladder (8) is retired. Predict (9) and Tools (10) are reachable only by URL or from the dashboard footer ("More"). Each of their reviews should decide whether the page keeps an entry point, moves elsewhere or is removed.
+**Navbar note:** the nav is Players, Matches, Events and Courts (Events came back on 2026-12-24). The ladder (8) is retired. Predict (9) and Tools (10) are archived (2026-12-24): their URLs redirect to `/dashboard` and nothing links to them.
 
 ## Progress log
 - 2026-12-23: Inventory done; decided on a page-by-page, in-place revamp. Created this doc.
@@ -87,6 +87,8 @@ Until a page or domain has been revamped, the existing rules in `CLAUDE.md` stil
 - 2026-12-24: **Contract cleanup.** Dropped the PayMongo, ladder, court-review and legacy assessment tables in prod (`20261228000001`, JSON backups outside the repo) and retired the `pending_payment` / `Private club` values. Prepared the privacy contract (revised `20261224000002` + `20261228000002`); a rolled-back dry run passed. It waits for the HomeStats / `PUBLIC_PLAYER_COLUMNS` change to deploy.
 - 2026-12-24: **Courts: community credit and a tighter header** (user request). Tiles, the map card and club pages credit community contributors ("Added by X · improved by Y", nicknames only, from non-admin `venue_revisions`); admin edits are never credited. Unverified clubs with no credit invite people to add what they know. The four stat tiles became one line (venues, courts open), the passport a slim row, and on phones an open search takes the whole toolbar row. `CourtsStats` removed.
 - 2026-12-24: **Privacy lockdown (0) done.** Contract `20261224000002` and `20261228000002` applied once the prep change was live. Checked through the public API: anon gets public player columns and counts, and 401 on name, email, `select=*` and prediction emails. Event signups, claims and the directory are empty for anon. Every main page returns 200 and `courts:verify` passes.
+- 2026-12-24: **Pages 9 and 10 archived (user).** `/predict` and `/tools` moved to `archive/predict-tools/` (outside the build, revivable; README explains how). The URLs redirect to `/dashboard`, the dashboard "More" footer is gone, and Edit profile no longer shows the Duel opt-in. Preferred schedule stays.
+- 2026-12-24: **Pages 12 and 14 done.** `/reset-password` rebuilt on the site header and `/join` styles, with a correct success message and a way to get a new link. Header: all four links fit on phones, and sign-in reuses `SignInOptions` (Terms note, Escape, a Join link). Root metadata gets `metadataBase` and "Padel League PH". All 21 emails moved onto one shared layout with escaped user text. Ladder notification types removed (30 prod rows deleted after a backup). Fixed the broken prediction unsubscribe link.
 
 ## Setup (before the first page)
 - [ ] Snapshot the prod schema plus row counts as a baseline (`supabase db query --linked`, run from a scratch dir). Save it under `docs/`.
@@ -304,19 +306,19 @@ The order is public pages, then member flows, then admin. The tables listed are 
 - **Decisions (2026-12-24, user):** **retired, whole feature.** Admin tabs, `/ladder` (redirects to `/players`), the match-route hooks, dashboard bits, opt-in toggles and ladder emails are gone. The code lives in `archive/ladder/` (excluded from tsconfig, eslint and vitest) with a README covering concepts, tables and how to restore it. The 16 `ladder_*` tables stay as read-only history. Left in place: `players.is_ladder_opt_in`, the ladder notification-preference rows and `public/ladder/*.png` (old emails link to them).
   - **Contract later:** drop the `ladder_*` tables and RPCs, `is_ladder_opt_in`, and the ladder notification types.
 
-### 9. [ ] `/predict` Match predictions
+### 9. [x] `/predict` Match predictions (archived)
 - **Files:** `predict/page.tsx` (449), `PredictMatchCard` (656), `PredictorLeaderboard` (106), `ConfirmPredictionModal`, `rewardDisplay.ts`. Logic is in `src/lib/predictions`, `src/lib/rewards/v1`.
 - **Tables:** predictions, prediction_results, matches, match_teams, match_sets, match_player_ratings, players, player_rating_events. RPC `get_predictor_leaderboard`.
-- **Decisions:** —
+- **Decisions:** **Archived 2026-12-24 (user): kept revivable in `archive/predict-tools/`** (see its README). `next.config.ts` redirects to `/dashboard` (307); the dashboard footer links are gone. Data stays in the DB. The public `api/predictions` and `api/predictor-leaderboard` routes went with it. Scoring, voiding and deleting predictions in the admin match routes stays, so editing a past match keeps the history consistent.
 
-### 10. [ ] `/tools`, `/tools/duel`, `/tools/find`
+### 10. [x] `/tools`, `/tools/duel`, `/tools/find` (archived)
 - **Files:**
   - `tools/page.tsx` (74)
   - `tools/duel/page.tsx` (130) + `DuelPoolSection` (306) + `generateFairDuel.ts`
   - `tools/find/page.tsx` (124) + `ScheduleHeatmap` (301)
 - **Tables:** players, player_rating_events, player_schedule_preferences. Duel also reads ladder tables.
 - **Known issues:** check that people actually use these. Duel overlaps with ladder roulette.
-- **Decisions:** —
+- **Decisions:** **Archived 2026-12-24 (user): kept revivable in `archive/predict-tools/`** (see its README). `next.config.ts` redirects to `/dashboard` (307); the dashboard footer links are gone. Data stays in the DB. Edit profile: the Duel opt-in toggle is hidden; **Preferred schedule stays** (user decision), so Find a game has fresh data if it comes back.
 
 ### 11. [x] `/courts` Courts map
 - **Files:** `src/app/courts/` (`page.tsx`, `[venue_id]/` with `VenueHero`, `VenueLeague`, `VenueImprove`, `VenueAdminLink`, OG images), `src/components/courts/` (`CourtsExplorer`, `VenueTile`, `CourtsPassport`, `VenueFacts`, map), `src/lib/courts/*` (`explore.ts` filter/sort, `passport.ts`, `usePlayerVenueRecords`). Phases 2–4: `src/components/admin/courts/` (Admin › Courts tab), `src/app/api/admin/courts/*`, `src/app/api/courts/[venueId]/{reviews,photos}`, `VenueReviews`, `VenuePhotos`, `SuggestChangesForm`, `src/lib/courts/{inputs,community,photos,revalidate}.ts`. Tests: `courtsExplore.test.ts`, `courtsInputs.test.ts`. See `docs/courts.md`.
@@ -335,9 +337,10 @@ The order is public pages, then member flows, then admin. The tables listed are 
   - **Photos + structured suggestions (phase 4):** signed-in users upload photos (resized in the browser to ≤1600px WebP, 3 MB cap, signed upload URL), held as pending until an admin approves; the cover photo replaces the gradient on the tile and hero. Signed-in users suggest field changes on a prefilled form (only changed fields are sent, stored in `venue_submissions.proposed`); anonymous visitors keep the free-text form.
   - **Data (phases 2–4):** migrations `20261225000001_courts_community` and `20261225000002_review_summary_definer` (applied). `user_id` and moderation columns are never granted to the public; hidden reviews and non-approved photos are filtered by RLS. `npm run courts:verify` checks all of it, plus storage.
 
-### 12. [ ] `/reset-password`
+### 12. [x] `/reset-password`
 - **Files:** `reset-password/page.tsx` (166). No tables.
-- **Decisions:** —
+- **Is it used?** Yes: it is where Supabase's password-reset email lands (`EmailAuthForm` › "Forgot password?"). 13 accounts use email + password, 4 of them active in the last 90 days.
+- **Decisions (2026-12-24):** keep it. It now uses `SiteHeader` and the `/join` styles (16px inputs, show/hide password, `autoComplete="new-password"`). Success says "Password updated. You're signed in." with a dashboard button (the old text said "You can now sign in", but the person is already signed in). An expired link explains itself and offers "Send a new link" (`SignInOptions`). `layout.tsx` adds a title and `noindex`.
 
 ### 13. [x] `/admin` Admin panel
 - **Was:** 13 tabs in ~10k lines (4 match tabs, 3 player tabs, a 1,591-line Events tab, Courts, 4 ladder tabs), light-mode first, status dropdowns and "Calculate" buttons.
@@ -364,13 +367,16 @@ The order is public pages, then member flows, then admin. The tables listed are 
   - Fix the 2 stale past "scheduled" matches from Needs result.
   - Admin write flows not yet exercised against prod by an admin.
 
-### 14. [ ] Shared chrome: header, navigation, emails
+### 14. [x] Shared chrome: header, navigation, emails
 - **Files:** `src/components/SiteHeader.tsx`, `src/app/layout.tsx`, `src/lib/email/*`
 - **Known issues:**
   - *(Corrected 2026-12-23)* An earlier note said `SiteHeader` pulls in ~24 tables. That was wrong. It only queried `matches` and `predictions`, for the Predict dot, and that was removed in the Home review. The header now only checks auth.
   - Nav links live in `NAV_LINKS` in `SiteHeader.tsx`.
   - Check email templates against the rules in `CLAUDE.md`.
-- **Decisions:** —
+- **Decisions (2026-12-24, user):**
+  - **Header:** all four links fit beside the logo on phones from 375px (tighter gaps and letter-spacing; below ~340px they scroll). The sign-in dropdown reuses `SignInOptions`, so it now carries the Terms/Privacy note; it closes on Escape or an outside click, has a "New to the league? Join" link, and spans the screen under the bar on phones.
+  - **Layout:** `metadataBase` from `SITE_URL`, default title "Padel League PH", `openGraph.siteName`. The description keeps "Men's" (user).
+  - **Emails:** one shell, `src/lib/email/layout.ts` (`emailLayout`, `memberFooter`, `adminFooter`, `detailsTable`, `panel`, `para`, `esc`). All 21 templates use it with the same subjects, recipients, preference checks and wording; every user-typed value is now HTML-escaped. Match results gained the "You're receiving this…" line. The prediction-voided email links to `/matches` (Predict is archived). The unsubscribe route now accepts `predictions`: those links used to fail with "Invalid notification type".
 
 ---
 

@@ -1,3 +1,4 @@
+import { esc } from "../layout";
 import { displayName, sendPairEmail } from "./_pairEmail";
 
 type PartnerLeftData = {
@@ -28,7 +29,7 @@ export async function notifyPartnerLeft(data: PartnerLeftData): Promise<void> {
     heading: "You need a new partner",
     bodyHtml: `
       <p style="color: #374151;">
-        <strong>${partner}</strong> ${what} <strong>${eventName}</strong>.
+        <strong>${esc(partner)}</strong> ${what} <strong>${esc(eventName)}</strong>.
       </p>
       <p style="color: #374151;">
         Your own spot is unchanged &mdash; you're now marked as looking for a partner, so the host can pair you up, or you can invite someone yourself.

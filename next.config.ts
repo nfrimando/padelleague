@@ -8,6 +8,11 @@ const nextConfig: NextConfig = {
       // The ladder was retired in the 2026-12 admin revamp (code in archive/ladder).
       // Only the page: public/ladder/*.png tier icons stay, since past emails link to them.
       { source: "/ladder", destination: "/players", permanent: false },
+      // Predict and Tools (Duel roulette, Find a game) are archived, revivable (code in
+      // archive/predict-tools). Temporary redirects so they can come back at the same URLs.
+      { source: "/predict", destination: "/dashboard", permanent: false },
+      { source: "/tools", destination: "/dashboard", permanent: false },
+      { source: "/tools/:path*", destination: "/dashboard", permanent: false },
       // Peer ratings moved to /assess/[id] and Admin › Requests (2026-12 membership revamp).
       // /recruit/[signupId] and /recalibrate/[id] are server redirects (old emails link there).
       { source: "/recruit", destination: "/dashboard", permanent: false },

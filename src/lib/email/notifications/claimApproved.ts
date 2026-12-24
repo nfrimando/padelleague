@@ -1,4 +1,5 @@
-import { sendEmail, NOTIFICATIONS_EMAIL } from "../send";
+import { sendEmail } from "../send";
+import { emailLayout, para, panel, memberFooter, esc } from "../layout";
 import { buildUnsubscribeUrl } from "../unsubscribeToken";
 import { getServerServiceClient } from "@/app/api/_lib/supabase";
 import { SITE_URL } from "@/lib/siteConfig";
@@ -26,42 +27,15 @@ function buildEmailHtml({
   profileUrl: string;
   unsubscribeAllUrl: string;
 }): string {
-  return `
-    <div style="font-family: sans-serif; max-width: 480px; margin: 0 auto; color: #1a1a1a;">
-      <h2 style="margin-bottom: 4px;">Profile Approved</h2>
-      <p style="color: #555; margin-top: 0;">Hi ${recipientName}, your profile claim has been reviewed and approved.</p>
-
-      <div style="border: 1px solid #e5e7eb; border-radius: 8px; padding: 16px; margin: 24px 0;">
-        <p style="margin: 0 0 6px 0; color: #555; font-size: 13px; text-transform: uppercase; letter-spacing: 0.05em;">Profile Linked</p>
-        <p style="margin: 0; font-size: 20px; font-weight: 700; color: #1a1a1a;">${profileDisplayName}</p>
-      </div>
-
-      <p style="color: #374151;">You can now log in and view your match history, ratings, and stats on your profile.</p>
-
-      <a
-        href="${profileUrl}"
-        style="
-          display: inline-block;
-          background: #16a34a;
-          color: #fff;
-          text-decoration: none;
-          padding: 12px 24px;
-          border-radius: 6px;
-          font-weight: 600;
-        "
-      >
-        View your profile
-      </a>
-
-      <p style="margin-top: 32px; color: #aaa; font-size: 12px;">
-        Padel League PH &mdash; ${NOTIFICATIONS_EMAIL}
-      </p>
-      <p style="margin-top: 4px; color: #aaa; font-size: 11px;">
-        You're receiving this because you're a Padel League PH member.
-        <a href="${unsubscribeAllUrl}" style="color: #aaa;">Unsubscribe</a>
-      </p>
-    </div>
-  `;
+  return emailLayout({
+    heading: "Profile Approved",
+    intro: `Hi ${esc(recipientName)}, your profile claim has been reviewed and approved.`,
+    body:
+      panel({ label: "Profile Linked", value: esc(profileDisplayName) }) +
+      para("You can now log in and view your match history, ratings, and stats on your profile."),
+    cta: { label: "View your profile", href: profileUrl },
+    footer: memberFooter({ unsubscribeUrl: unsubscribeAllUrl }),
+  });
 }
 
 export async function notifyClaimApproved(data: ClaimApprovedData): Promise<void> {

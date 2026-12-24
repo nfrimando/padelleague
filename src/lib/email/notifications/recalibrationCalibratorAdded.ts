@@ -1,4 +1,5 @@
-import { sendEmail, NOTIFICATIONS_EMAIL } from "../send";
+import { sendEmail } from "../send";
+import { emailLayout, para, panel, memberFooter, esc } from "../layout";
 import { buildUnsubscribeUrl } from "../unsubscribeToken";
 import { getServerServiceClient } from "@/app/api/_lib/supabase";
 import { SITE_URL } from "@/lib/siteConfig";
@@ -24,46 +25,22 @@ function buildEmailHtml({
   reviewUrl: string;
   unsubscribeAllUrl: string;
 }): string {
-  return `
-    <div style="font-family: sans-serif; max-width: 480px; margin: 0 auto; color: #1a1a1a;">
-      <h2 style="margin-bottom: 4px;">You've Been Added as a Calibrator</h2>
-      <p style="color: #555; margin-top: 0;">Hi ${calibratorName}, you've been asked to help recalibrate a member's rating on Padel League PH.</p>
-
-      <div style="border: 1px solid #e5e7eb; border-radius: 8px; padding: 16px; margin: 24px 0;">
-        <p style="margin: 0 0 6px 0; color: #555; font-size: 13px; text-transform: uppercase; letter-spacing: 0.05em;">Player</p>
-        <p style="margin: 0; font-size: 20px; font-weight: 700; color: #1a1a1a;">${requestorDisplayName}</p>
-        <p style="margin: 6px 0 0 0; color: #555; font-size: 13px;">Current rating: ${ratingAtRequest.toFixed(2)}</p>
-      </div>
-
-      <p style="color: #374151;">
-        Click below to view their profile and submit your independent rating assessment. Only your
-        rating is required &mdash; notes are optional.
-      </p>
-
-      <a
-        href="${reviewUrl}"
-        style="
-          display: inline-block;
-          background: #16a34a;
-          color: #fff;
-          text-decoration: none;
-          padding: 12px 24px;
-          border-radius: 6px;
-          font-weight: 600;
-        "
-      >
-        Submit Your Assessment
-      </a>
-
-      <p style="margin-top: 32px; color: #aaa; font-size: 12px;">
-        Padel League PH &mdash; ${NOTIFICATIONS_EMAIL}
-      </p>
-      <p style="margin-top: 4px; color: #aaa; font-size: 11px;">
-        You're receiving this because you're a Padel League PH member.
-        <a href="${unsubscribeAllUrl}" style="color: #aaa;">Unsubscribe</a>
-      </p>
-    </div>
-  `;
+  return emailLayout({
+    heading: "You've Been Added as a Calibrator",
+    intro: `Hi ${esc(calibratorName)}, you've been asked to help recalibrate a member's rating on Padel League PH.`,
+    body:
+      panel({
+        label: "Player",
+        value: esc(requestorDisplayName),
+        note: `Current rating: ${ratingAtRequest.toFixed(2)}`,
+      }) +
+      para(
+        `Click below to view their profile and submit your independent rating assessment. Only your
+        rating is required &mdash; notes are optional.`,
+      ),
+    cta: { label: "Submit Your Assessment", href: reviewUrl },
+    footer: memberFooter({ unsubscribeUrl: unsubscribeAllUrl }),
+  });
 }
 
 export async function notifyRecalibrationCalibratorAdded(

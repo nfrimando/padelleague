@@ -157,13 +157,6 @@ function MemberDashboard({ player, onPlayerSaved }: { player: Player; onPlayerSa
             <p className="px-4 sm:px-0 text-sm text-[#687FA3]">Your partners and rivals show up after your first match.</p>
           )}
         </Section>
-
-        <footer className="flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-[#687FA3]/10 px-4 pt-5 sm:px-0 text-[11px] font-black uppercase tracking-widest text-[#687FA3]">
-          <span className="text-[#687FA3]/60">More</span>
-          <Link href="/predict" className="hover:text-[#00C8DC] transition-colors">Predict</Link>
-          <Link href="/tools/duel" className="hover:text-[#00C8DC] transition-colors">Duel roulette</Link>
-          <Link href="/tools/find" className="hover:text-[#00C8DC] transition-colors">Find a game</Link>
-        </footer>
       </div>
 
       <ShareCardSheet

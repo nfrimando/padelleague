@@ -1,6 +1,6 @@
-import { sendEmail, NOTIFICATIONS_EMAIL } from "../send";
+import { sendEmail } from "../send";
+import { emailLayout, link, adminFooter, esc } from "../layout";
 import { SITE_URL } from "@/lib/siteConfig";
-import { escapeHtml } from "@/lib/courts/submission";
 
 type VenueSubmissionEmail = {
   id: number;
@@ -36,24 +36,22 @@ export async function notifyVenueSubmission(s: VenueSubmissionEmail): Promise<vo
       <td style="padding: 8px 0; font-weight: 600; white-space: pre-wrap;">${value}</td>
     </tr>`;
 
-  const html = `
-    <div style="font-family: sans-serif; max-width: 520px; margin: 0 auto; color: #1a1a1a;">
-      <h2 style="margin-bottom: 4px;">Court map: ${escapeHtml(s.changeType)} #${s.id}</h2>
-      <p style="color: #555; margin-top: 0;">Someone contributed on padelph.org/courts. Review it in <a href="${adminLink}" style="color:#0891b2;">Admin › Courts › Review queue</a>.</p>
+  const html = emailLayout({
+    width: 520,
+    heading: `Court map: ${esc(s.changeType)} #${s.id}`,
+    intro: `Someone contributed on padelph.org/courts. Review it in ${link(adminLink, "Admin › Courts › Review queue")}.`,
+    body: `
       <table style="width: 100%; border-collapse: collapse; margin: 24px 0;">
-        ${row("Venue", escapeHtml(s.venueName) + (s.venueId ? ` <span style="color:#888;font-weight:400">(${escapeHtml(s.venueId)})</span>` : " <span style=\"color:#888;font-weight:400\">(new)</span>"))}
-        ${row("Change", escapeHtml(s.changeType))}
-        ${s.details ? row("Details", escapeHtml(s.details)) : ""}
-        ${Object.entries(s.proposed ?? {}).map(([k, v]) => row(escapeHtml(k), escapeHtml(v || "(clear)"))).join("")}
-        ${row("Source", s.sourceUrl ? escapeHtml(s.sourceUrl) : "—")}
-        ${row("Contact", s.contact ? escapeHtml(s.contact) : "—")}
+        ${row("Venue", esc(s.venueName) + (s.venueId ? ` <span style="color:#888;font-weight:400">(${esc(s.venueId)})</span>` : " <span style=\"color:#888;font-weight:400\">(new)</span>"))}
+        ${row("Change", esc(s.changeType))}
+        ${s.details ? row("Details", esc(s.details)) : ""}
+        ${Object.entries(s.proposed ?? {}).map(([k, v]) => row(esc(k), esc(v || "(clear)"))).join("")}
+        ${row("Source", s.sourceUrl ? esc(s.sourceUrl) : "—")}
+        ${row("Contact", s.contact ? esc(s.contact) : "—")}
       </table>
-      ${venueLink ? `<p><a href="${venueLink}" style="color:#0891b2;">Open the venue page</a></p>` : ""}
-      <p style="margin-top: 32px; color: #aaa; font-size: 12px;">
-        Padel League PH &mdash; ${NOTIFICATIONS_EMAIL}. Links in this email were typed by the public; check before opening.
-      </p>
-    </div>
-  `;
+      ${venueLink ? `<p>${link(venueLink, "Open the venue page")}</p>` : ""}`,
+    footer: adminFooter("Links in this email were typed by the public; check before opening."),
+  });
 
   const result = await sendEmail({ to, subject, html });
   if (!result.ok) {

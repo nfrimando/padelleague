@@ -1,5 +1,5 @@
-// Shared weekly schedule-grid scaffolding used by the dashboard's schedule
-// alignment grid (WinProbabilityCalculator) and the Find Players heatmap.
+// Shared weekly schedule-grid scaffolding for the Preferred schedule editor. (The duel
+// alignment grid and the Find a game heatmap also used it; both are in archive/predict-tools.)
 // Days are stored 0–6 (0 = Mon … 6 = Sun) to match the visual column order below.
 // Hours run 6am → 11pm then wrap to midnight, matching player_schedule_preferences.
 

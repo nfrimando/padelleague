@@ -1,3 +1,4 @@
+import { esc } from "../layout";
 import { displayName, sendPairEmail } from "./_pairEmail";
 
 type PairDeclinedData = {
@@ -25,7 +26,7 @@ export async function notifyPairDeclined(data: PairDeclinedData): Promise<void> 
     heading: "Your partner invite was declined",
     bodyHtml: `
       <p style="color: #374151;">
-        <strong>${partner}</strong> declined your partner invite for <strong>${eventName}</strong>.
+        <strong>${esc(partner)}</strong> declined your partner invite for <strong>${esc(eventName)}</strong>.
       </p>
       <p style="color: #374151;">
         You're still signed up &mdash; you're now marked as looking for a partner, so the host can pair you up, or you can invite someone else.

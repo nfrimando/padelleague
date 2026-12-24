@@ -4,18 +4,23 @@ import { verifyUnsubscribeToken } from "@/lib/email/unsubscribeToken";
 import { setPlayerPref } from "@/lib/notificationPreferences";
 import { SITE_URL } from "@/lib/siteConfig";
 
-const VALID_TYPES = ["all", "match_results", "match_scheduled", "recruit_invitation", "signup_status", "ladder_match_assigned", "ladder_queue_updates", "partner_invite", "ladder_duo_updates"] as const;
+const VALID_TYPES = ["all", "match_results", "match_scheduled", "predictions", "recruit_invitation", "signup_status", "partner_invite"] as const;
 type UnsubscribeType = (typeof VALID_TYPES)[number];
+
+/** Retired types (the ladder): old email links still say "unsubscribed" but write nothing. */
+const LEGACY_LABELS: Record<string, string> = {
+  ladder_match_assigned: "ladder match assignment emails",
+  ladder_queue_updates: "ladder queue update emails",
+  ladder_duo_updates: "ladder duo invite and update emails",
+};
 
 const TYPE_LABELS: Record<UnsubscribeType, string> = {
   all: "all emails",
   match_results: "match result emails",
   match_scheduled: "match scheduling emails",
   recruit_invitation: "recruit assessment invitation emails",
+  predictions: "prediction emails",
   signup_status: "event signup status emails",
-  ladder_match_assigned: "ladder match assignment emails",
-  ladder_queue_updates: "ladder queue update emails",
-  ladder_duo_updates: "ladder duo invite and update emails",
   partner_invite: "event partner invite emails",
 };
 
@@ -34,7 +39,8 @@ export async function GET(request: NextRequest) {
     });
   }
 
-  if (!VALID_TYPES.includes(type as UnsubscribeType)) {
+  const isLegacy = type in LEGACY_LABELS;
+  if (!isLegacy && !VALID_TYPES.includes(type as UnsubscribeType)) {
     return new NextResponse(errorHtml("Invalid notification type."), {
       status: 400,
       headers: { "Content-Type": "text/html" },
@@ -54,6 +60,13 @@ export async function GET(request: NextRequest) {
   } catch {
     return new NextResponse(errorHtml("Invalid or expired unsubscribe link."), {
       status: 400,
+      headers: { "Content-Type": "text/html" },
+    });
+  }
+
+  if (isLegacy) {
+    return new NextResponse(successHtml(LEGACY_LABELS[type]), {
+      status: 200,
       headers: { "Content-Type": "text/html" },
     });
   }
