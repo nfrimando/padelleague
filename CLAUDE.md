@@ -69,7 +69,8 @@ This rewards dominant wins (6-0 6-0) over squeaky wins (7-6 7-6).
 - `/matches` — every match as a month heat calendar (default; `?month=&day=`) or a day-grouped feed (`?view=feed`, Upcoming pinned on top), with event / type / player filters (`?event=&type=&players=`; 2 players show head to head)
 - `/events` — open/live/upcoming events as featured cards, then every past event by year (matches, players, most-wins leader). `/events/[event_id]`: hero, signup (plus a pay-the-organizer note once approved) while open, stats, per-event standings, latest matches, roster. Events are created in Admin › Events (no member proposals)
 - `/courts` — every padel club in the PH: a MapLibre street map (OpenFreeMap) beside club tiles (league favourites first); clicking a tile or pin focuses the club on the map and opens a card linking to its page (`?club=&site=`); collapsed filters (`?q=&region=&status=&cover=&color=&sort=`). `/courts/[venue_id]`: venue page with league stats at the club, best records, latest matches, photos, facts and suggest-an-edit. Admins edit everything in Admin › Courts. Runbook: `docs/courts.md`
-- `/dashboard` — authenticated player dashboard
+- `/dashboard` — the signed-in member's page: one scroll with a sticky jump nav (You · To do · People · Courts · Matches · Rating). Hero with **Share my card**, to-dos (invites, rating requests, my signups, open events), partners + rivals, courts passport, upcoming + latest matches, the rating chart, and a "More" footer (Predict, Tools)
+- `/players/[id]/card?format=story|post|og` — the player's shareable stats card as a PNG (nickname and public stats only; also the profile's `opengraph-image`)
 - `/join` — new member application or profile claim
 - `/admin` — admin panel (gated by `admin_users` table): Matches · Players · Events · Courts, plus Requests when something is pending (`?tab=…&match=|event=`). Built from `src/components/admin/ui.tsx` (`Sheet`, `Field`, `MoreOptions`, `Segmented`, `ConfirmButton`, `adminFetch`): ask only what's required, prefill defaults, fold optional fields. Match result logic lives in `src/app/api/admin/matches/_lib/`
 
@@ -84,21 +85,25 @@ This rewards dominant wins (6-0 6-0) over squeaky wins (7-6 7-6).
 - `MatchFiltersCard` — event + type filter selectors (reuse on all match/player pages)
 - `SiteHeader` — sticky nav; accepts `rightSlot` for context-specific actions
 - `PlayerSearchBox` — search input with dropdown suggestions
+- `ProgressionSection`, `RivalriesSection` (`src/components/player/`) — rating chart over ledger events; per-opponent W–L. Used by the dashboard and profile
+- `CourtsPassport` — a member's W–L per club; takes `names`/`clubOf`/`leagueClubs` (from the courts data or `useClubIndex`)
+- `EditProfileModal` (includes the Preferred schedule row → `EditScheduleModal`)
 
 **Hooks** — use these before writing new fetch logic:
 
 Auth / current user:
 - `src/lib/useViewerIsMember.ts` — is the viewer a member (cached; backed by the directory)
 - `src/lib/useCurrentPlayer.ts` — **always use this first** when any component needs to know the signed-in user or their player record. Returns `{ user, player, isLinked, isLoading }`. `isLinked` is `true` when the auth email maps to a row in `players`. Never re-implement this fetch inline.
+- `src/lib/useNavHeight.ts` — the sticky site nav's height, for things that stick below it. `src/lib/useIsClient.ts` — client-only rendering without setState-in-effect
 - `src/lib/useAuthUser.ts` — fast, UI-only "is someone signed in?" (local session, no network, module-cached). Use for nav/CTA chrome that must not flicker; use `useCurrentPlayer` when you need the player row.
 
 Players:
 - `src/lib/usePlayers.ts` — list of players (supports `onlyActivePlayers`, `orderByName`, custom `select`)
 - `src/lib/usePlayerSearch.ts` — client-side filter by name/nickname
 - `src/lib/usePlayerMatchCounts.ts` — match counts + latest rating (latest rating overridden from the `player_rating_events` ledger)
-- `src/lib/usePlayerMatches.ts` — all matches for a player
 - `src/lib/usePlayerProfile.ts` — one player's profile data (identity-applied player, matches with teams and sets, ledger events). Derive stats with `useDashboardStats`.
-- `src/lib/usePlayerCards.ts` — card stats for every player (form, streak, sparkline, 30-day change, top partner), one cached RPC call. No identity fields.
+- `src/lib/usePlayerCards.ts` — card stats for every player (form, streak, sparkline, 30-day change, top partner), one cached RPC call. No identity fields. Row mapping in `src/lib/playerCardStats.ts` (server-safe)
+- `src/lib/share/` — the shareable player card: `playerCard.ts` (pure shaping, sizes, `shareCardUrl`), `playerCardData.ts` (server loader, anon client only, cached), `playerCardImage.tsx` (`renderShareCard`)
 - `src/lib/usePlayerDirectory.ts` — member-only identity directory (see Player Privacy)
 - `src/lib/usePlayerRatingEvents.ts` — **the ledger hook**: a player's rating events (oldest→newest) + `latestRating`. Use for current rating + progression. Pair with `describeRatingEvent` (`src/lib/ratingEventDisplay.ts`) to render hover detail.
 
@@ -115,7 +120,7 @@ Events:
 Courts:
 - `src/lib/courts/data.ts` — server loaders (`getCourtsData`, `getVenue`, `getVenueLeaguePlayers`), cached with tag `courts`; league stats come from `get_venue_league_stats`
 - `src/lib/courts/inputs.ts` — shared venue/court validation, Maps-link coordinate parser, partial dates; `community.ts` (photo limits + types), `photos.ts` (`photoUrl`), `revalidate.ts` (`revalidateCourts` after any write)
-- `src/lib/courts/explore.ts` — list filter/sort/labels; `src/lib/courts/usePlayerVenueRecords.ts` — the signed-in member's W–L per venue
+- `src/lib/courts/explore.ts` — list filter/sort/labels; `src/lib/courts/usePlayerVenueRecords.ts` — the signed-in member's W–L per venue; `src/lib/courts/useClubIndex.ts` — club names, site→club map and league club count, cached (for the passport off `/courts`)
 
 Admin:
 - `src/components/admin/steps.tsx` — the admin checklist: `StepNav` (categories as a submenu marked done / to fill / optional), `StepPanel`, `StepActions` (Save & next), `useStep`/`nextStep`. Every record editor uses it: ask the minimum to create, then fill one category at a time

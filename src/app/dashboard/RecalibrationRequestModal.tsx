@@ -23,36 +23,27 @@ function formatDate(iso: string): string {
   });
 }
 
-export default function RecalibrationRequestModal({
-  isOpen,
-  onClose,
-}: Props) {
-  const [mounted, setMounted] = useState(false);
-  const [loading, setLoading] = useState(false);
+/** Mounts the dialog only while open, so each opening starts from a fresh state. */
+export default function RecalibrationRequestModal({ isOpen, onClose }: Props) {
+  return isOpen ? <RecalibrationDialog onClose={onClose} /> : null;
+}
+
+function RecalibrationDialog({ onClose }: { onClose: () => void }) {
+  const [loading, setLoading] = useState(true);
   const [eligibility, setEligibility] = useState<Eligibility | null>(null);
   const [requestorNotes, setRequestorNotes] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [submitted, setSubmitted] = useState(false);
 
-  useEffect(() => setMounted(true), []);
-
   useEffect(() => {
-    if (!isOpen) return;
     document.body.style.overflow = "hidden";
     return () => {
       document.body.style.overflow = "";
     };
-  }, [isOpen]);
+  }, []);
 
   useEffect(() => {
-    if (!isOpen) return;
-    setError(null);
-    setSubmitted(false);
-    setRequestorNotes("");
-
-    setLoading(true);
-
     void (async () => {
       const {
         data: { session },
@@ -76,7 +67,7 @@ export default function RecalibrationRequestModal({
       }
       setLoading(false);
     })();
-  }, [isOpen]);
+  }, []);
 
   async function handleConfirm() {
     setSubmitting(true);
@@ -117,8 +108,6 @@ export default function RecalibrationRequestModal({
     setSubmitted(true);
   }
 
-  if (!mounted || !isOpen) return null;
-
   return createPortal(
     <div className="fixed inset-0 z-50 overflow-y-auto">
       <div className="flex min-h-full items-center justify-center p-4">
@@ -155,8 +144,8 @@ export default function RecalibrationRequestModal({
             <div className="space-y-4">
               <p className="text-sm text-white/80 leading-relaxed">
                 Your recalibration request has been submitted. The committee
-                will select respondents to assess your rating, and you'll be
-                emailed once it's resolved.
+                will select respondents to assess your rating, and you&apos;ll be
+                emailed once it&apos;s resolved.
               </p>
               <button
                 type="button"
@@ -170,7 +159,7 @@ export default function RecalibrationRequestModal({
             <div className="space-y-4">
               <div className="bg-amber-500/5 border border-amber-500/20 rounded-xl px-4 py-3">
                 <p className="font-bold text-amber-300 text-sm">
-                  You're not eligible yet
+                  You&apos;re not eligible yet
                 </p>
                 <p className="text-amber-200/60 text-xs leading-relaxed mt-0.5">
                   You can only request a recalibration every 3 months.
@@ -218,7 +207,7 @@ export default function RecalibrationRequestModal({
 
               <div className="space-y-1.5">
                 <label className="text-[10px] font-black uppercase tracking-[0.2em] text-[#687FA3]">
-                  Anything you'd like the committee to know? (optional)
+                  Anything you&apos;d like the committee to know? (optional)
                 </label>
                 <textarea
                   value={requestorNotes}

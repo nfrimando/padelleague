@@ -49,11 +49,10 @@ Until a page or domain has been revamped, the existing rules in `CLAUDE.md` stil
 - [ ] **Contract cleanup (after deploy, by hand, never `db push`):** drop `payments_paymongo`, `webhook_events` (if only PayMongo used it) and the `pending_payment` check value; drop the 16 `ladder_*` tables and RPCs, `players.is_ladder_opt_in` and the ladder notification types; drop `event_proposals`; drop `venue_reviews` and `get_venue_review_summary` (court reviews removed, 0 rows).
 - [ ] **Vercel:** remove the `PAYMONGO_*` env vars (user step).
 - [ ] **Privacy contract migration** `20261224000002` once the privacy code is deployed (see 0).
-- [ ] **Bug:** the `recruit_invitation` email preference never saves (missing from `VALID_NOTIF_TYPES` in `api/players/profile`). Fix in Membership (6) or Dashboard (7).
 - [ ] Exercise the admin write flows (Matches, Players, Events roster, Courts) against prod as an admin.
 - [ ] Setup: snapshot the prod schema baseline.
 
-**Navbar note:** the nav is Players, Matches, Events and Courts (Events came back on 2026-12-24). The ladder (8) is retired. Predict (9) and Tools (10) are reachable only by URL or from the dashboard. Each of their reviews should decide whether the page keeps an entry point, moves elsewhere or is removed.
+**Navbar note:** the nav is Players, Matches, Events and Courts (Events came back on 2026-12-24). The ladder (8) is retired. Predict (9) and Tools (10) are reachable only by URL or from the dashboard footer ("More"). Each of their reviews should decide whether the page keeps an entry point, moves elsewhere or is removed.
 
 ## Progress log
 - 2026-12-23: Inventory done; decided on a page-by-page, in-place revamp. Created this doc.
@@ -73,7 +72,9 @@ Until a page or domain has been revamped, the existing rules in `CLAUDE.md` stil
 - 2026-12-24: **Page 13 (`/admin`) done, and the ladder (8) retired.** Admin rebuilt from scratch: Matches · Players · Events · Courts, plus Requests when something is pending. Ladder code moved to `archive/ladder/` (outside the build; tables kept). PayMongo removed: approval and payment are two separate admin marks. Data step and contract items pending (see 13).
 - 2026-12-24: **Admin checklists + club photos.** Every admin editor is now split into categories with a submenu that shows each one as done, to fill or optional. "Save & next" jumps to the next unfilled category, and new records ask only the minimum before opening the checklist. Admin › Courts can upload club photos (live at once; the first becomes the cover) and recentre the cover with a focus picker. Migration `20261225000004` (`venue_photos.focus_x/y`) applied to prod 2026-12-24; anon can read both columns. Admin › Players can upload a photo with a square crop.
 - 2026-12-24: **Court reviews removed** (user decision). Nothing in prod was lost (0 rows). `venue_reviews` waits for the contract drop.
+- 2026-12-24: **Page 7 (`/dashboard`) done.** One scrolling page with a sticky jump nav (You · To do · People · Courts · Matches · Rating) instead of 4 tabs. New shareable stats card (server PNG, nickname only) for stories, posts and the `/players/[id]` link preview. Peers and Predictions tabs, the "Public profile" toggle and the hero schedule button removed.
 - 2026-12-24: **Navbar no longer shifts between tabs** (`SiteHeader`). Links are `<Link>` (client navigation keeps the cached auth state, so the account slot doesn't flash a placeholder). On desktop the bar is a 3-column grid with the links centred, and every tab has a transparent underline so the active one doesn't move. The account slot has a fixed height.
+- 2026-12-24: **Legal pages for Google OAuth verification.** New static `/about`, `/privacy` and `/terms` (shared shell `src/components/LegalPage.tsx`; contact email and date in `siteConfig.ts`). Linked from the homepage footer, with a "By continuing you agree…" note under the sign-in buttons on `SignInPrompt` and `/join`. Account deletion is an email request, handled by hand within 30 days.
 
 ---
 
@@ -99,7 +100,7 @@ Until a page or domain has been revamped, the existing rules in `CLAUDE.md` stil
   - Signed-in non-members can still list *unclaimed* profiles by real name (`get_claimable_players`), so they can find and claim their own profile.
   - `/join` referrer picking shows nicknames to applicants.
 - **Open:**
-  - The `is_public` toggle is now meaningless. Decide whether to remove it in the Dashboard review (7).
+  - ~~The `is_public` toggle is now meaningless.~~ Removed from Edit profile in the Dashboard review (7). The column stays until a contract drop; `api/players/profile` still accepts it.
   - The `player_claims` "admins can …" ALL policy has no USING clause. Check it in the Membership review (6).
 
 ## Page checklist
@@ -243,23 +244,29 @@ The order is public pages, then member flows, then admin. The tables listed are 
   - Look at one "peer assessment" concept, and at clearer names than `signups_*`.
 - **Decisions:** —
 
-### 7. [ ] `/dashboard` Signed-in player home
-- **Files:** `dashboard/page.tsx` (619) plus 12 sections:
-  - HeroSection (701)
-  - ProgressionSection (642)
-  - **WinProbabilityCalculator (895)**
-  - EditScheduleModal (363)
-  - RecalibrationRequestModal (303)
-  - SimilarPlayersSection (215)
-  - PredictionsTab (190)
-  - RivalriesSection (165)
-  - PartnersSection (151)
-  - DuoInvitePrompt (120)
-  - PartnerInvitePrompt (93)
-  - DashboardBanner (71)
-- **Tables:** ~30. It touches nearly every domain: ratings, ladder, events, payments, predictions, recalibration, schedule preferences.
-- **Known issues:** too much on one page. Decide which sections earn their place.
-- **Decisions:** —
+### 7. [x] `/dashboard` Signed-in player home
+- **Files:** `src/app/dashboard/` (`page.tsx` ~240, `DashboardHero`, `DashboardTodo` + `useDashboardTodos`, `MyMatches`, `SectionNav`, `ShareCardSheet`, `PartnerInvitePrompt`, `RatingRequestsPrompt`, `RecalibrationRequestModal`). Share card: `src/lib/share/` (`playerCard.ts` pure, `playerCardData.ts` server loader, `playerCardImage.tsx` layout), `src/app/players/[id]/card/route.ts`, `src/app/players/[id]/opengraph-image.tsx`. Tests: `src/__tests__/lib/playerShareCard.test.ts`.
+- **Tables:** players (own row via `get_my_player`), matches, match_teams, match_sets, player_rating_events, events, signups_events, payments (server, via `my-signups?detail=1`), event_signup_pairs, assessments, venues. RPCs `get_player_cards`, `get_venue_league_stats`.
+- **Was:** 4 tabs (Overview, Peers, Favorites, Predictions), ~4.2k lines, an events chip strip in the hero, its own auth + player fetch.
+- **Decisions (2026-12-24, user):**
+  - **One scrolling page, easy access to each section:** a sticky chip nav under the site nav (scroll-spy, smooth scroll, reduced-motion aware). Sections: **You** (hero), **To do** (only when something is pending, with a count), **People**, **Courts**, **Matches**, **Rating**, then a "More" footer.
+  - **Hero:** photo (tap to change), name, nickname, last-5 form dots, a streak chip (3+), rating with its 30-day change (`get_player_cards`), and Matches · W–L · Win % · Peak. Actions: **Share my card**, Edit profile, Request reassessment, Public profile →.
+  - **Shareable stats card (user decision: server image, nickname only):** a PNG built with `next/og` from public data only (the anon client), so it never carries a real name, photo or contact. It shows the nickname, rating + 30-day change, a sparkline, matches, W–L, win %, a streak, last-5 form, best duo (top partner's nickname · matches), home court (most completed matches, sites rolled up to the club) and "Since <year>". Formats: story 1080×1920, post 1080×1350, OG 1200×630. `GET /players/[id]/card?format=story|post|og[&download=1]` (CDN cache 1 h) and `/players/[id]/opengraph-image` (link previews for profiles). The sheet previews it, shares via the phone share sheet (`navigator.share` with the file), falls back to a download, and copies the profile link. The preview URL carries `&v=<matches>-<rating>` so a new result busts the CDN copy.
+  - **To do:** partner invites, rating requests, my live event signups (status, "Needs partner", approved-unpaid shows the `PaymentNote`) and events with signups open (Join / Pair up / Verify first). The old "played" chips are gone (that history is on `/events`). `GET /api/events/my-signups?detail=1` returns each live signup with its event and a `paid` flag, so the browser no longer reads `signups_events` or `payments` directly.
+  - **People:** the profile's `PartnersCard` (top 5 with W–L) and `RivalriesSection`.
+  - **Courts:** `CourtsPassport` (W–L per club, home court marked). It now takes light props (`names`, `clubOf`, `leagueClubs`), so the dashboard gets them from `useClubIndex` (venues + league stats, cached) instead of the full courts payload.
+  - **Matches:** my upcoming scheduled matches, then the latest 5 results as `MatchCard`s, and "All my matches" → `/matches?view=feed&players=<id>`.
+  - **Rating:** `ProgressionSection` over the whole ledger, as on the profile.
+  - **Removed (user decision):** the Peers tab (similar players + the 4-slot win-probability calculator, which stays on `/tools/duel`), the Predictions tab (Predict is linked from the footer), the "Public profile" (`is_public`) toggle, the hero's Preferred schedule button (it moved into Edit profile as a row that opens the schedule editor), the `?tab=` and `?p1..p4` URL state. Old `?tab=` links just land on the page.
+  - **No highlights / "year in padel"** this round (user decision).
+- **Code:**
+  - Uses `useCurrentPlayer` (no inline auth fetch) and `usePlayerProfile` + `useDashboardStats(..., Infinity)`.
+  - Moved: `WinProbabilityCalculator` → `src/app/tools/duel/`; `EditScheduleModal`, `SimilarPlayersSection` → `src/components/`; `ProgressionSection`, `RivalriesSection` → `src/components/player/`.
+  - Deleted: `HeroSection`, `PartnersSection`, `PredictionsTab`, `usePlayerMatches`, `useUnviewedPredictionResults`, `useUserPredictionHistory`.
+  - `get_player_cards` row mapping moved to `src/lib/playerCardStats.ts` so server code can use it. New shared hooks: `useNavHeight` (lifted from `MatchFeed`), `useIsClient`.
+  - Lint: fixed the pre-existing errors in the files touched (`RecalibrationRequestModal` now mounts fresh on open; `ProgressionSection` uses `useIsClient`). Repo lint is at 12 errors, all in untouched files.
+  - The `recruit_invitation` preference bug was already fixed (it is in `VALID_NOTIF_TYPES`, and prod `player_notification_preferences` has no type constraint). Closed.
+- **Not checked:** the signed-in dashboard wasn't clicked through in a browser this session (no member login available). The share-card PNGs, `/players/[id]/opengraph-image` and every affected page were checked on a production build against prod data.
 
 ### 8. [x] `/ladder` Solo and duo ladder
 - **Files:** `ladder/page.tsx` (9) → `LadderView` (606), `LadderDuoView` (296), `LadderDuoPanel` (514), `LadderQueuePanel` (342), plus `LadderOptInBanner`, `LadderResultsPanel` and `LadderTierBadge`. Logic is in `src/lib/ladder/*` (22 files), `ladderData.ts` and `ladderDuoData.ts`. See `.claude/ladder.md`.

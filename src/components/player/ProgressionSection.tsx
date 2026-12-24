@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useEffect, useState } from "react";
+import { useRef, useEffect } from "react";
 import {
   ResponsiveContainer,
   LineChart,
@@ -11,6 +11,7 @@ import {
   CartesianGrid,
 } from "recharts";
 import Link from "next/link";
+import { useIsClient } from "@/lib/useIsClient";
 import type { ChartPoint, DashboardStats } from "@/lib/useDashboardStats";
 import { describeRatingEvent } from "@/lib/ratingEventDisplay";
 import type { Player } from "@/lib/types";
@@ -450,8 +451,7 @@ export default function ProgressionSection({
 }: Props) {
   const hasData = chartData.length >= 2;
   const scrollRef = useRef<HTMLDivElement>(null);
-  const [mounted, setMounted] = useState(false);
-  useEffect(() => { setMounted(true); }, []);
+  const mounted = useIsClient();
 
   // Auto-scroll to latest (rightmost) card on load
   useEffect(() => {

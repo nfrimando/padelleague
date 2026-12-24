@@ -1,36 +1,14 @@
 "use client";
 
-import { useEffect, useState } from "react";
 import Link from "next/link";
 import { ChevronRight } from "lucide-react";
-import { supabase } from "@/lib/supabase";
-
-type OpenRequest = { id: number; kind: "applicant" | "recalibration"; nickname: string | null };
+import type { RatingRequest } from "./useDashboardTodos";
 
 /**
  * "You've been asked to rate N players": the member's open peer-assessment requests, each linking
  * to /assess/[id]. Renders nothing when there are none.
  */
-export default function RatingRequestsPrompt() {
-  const [open, setOpen] = useState<OpenRequest[]>([]);
-
-  useEffect(() => {
-    let cancelled = false;
-    void (async () => {
-      const {
-        data: { session },
-      } = await supabase.auth.getSession();
-      if (!session) return;
-      const res = await fetch("/api/assessments", { headers: { Authorization: `Bearer ${session.access_token}` } });
-      if (!res.ok) return;
-      const json = (await res.json()) as { open?: OpenRequest[] };
-      if (!cancelled) setOpen(json.open ?? []);
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, []);
-
+export default function RatingRequestsPrompt({ requests: open }: { requests: RatingRequest[] }) {
   if (open.length === 0) return null;
 
   return (

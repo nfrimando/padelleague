@@ -7,6 +7,26 @@ export type EventSignupStatus =
   | "waitlisted"
   | "cancelled";
 
+/** One live signup with its event, for the dashboard (`?detail=1`). */
+export type MySignupDetail = {
+  id: string;
+  event_id: number;
+  status: EventSignupStatus;
+  looking_for_partner: boolean;
+  /** an admin has recorded a payment (always false for free events) */
+  paid: boolean;
+  event: {
+    name: string | null;
+    start_date: string | null;
+    end_date: string | null;
+    status: string | null;
+    signup_mode: "individual" | "paired" | null;
+    requires_payment: boolean;
+    registration_fee: number | null;
+    payment_instructions: string | null;
+  };
+};
+
 export function signupStatusLabel(status: EventSignupStatus): string {
   switch (status) {
     case "applied":

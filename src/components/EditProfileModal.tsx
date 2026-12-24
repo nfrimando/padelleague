@@ -2,12 +2,13 @@
 
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
-import { X } from "lucide-react";
+import { CalendarClock, ChevronRight, X } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 import { countryToFlag } from "@/lib/utils";
 import { COUNTRY_LIST, PHONE_CODES } from "@/lib/countries";
 import type { Player } from "@/lib/types";
 import Toggle from "@/components/Toggle";
+import EditScheduleModal from "@/components/EditScheduleModal";
 
 type Props = {
   player: Player;
@@ -22,7 +23,6 @@ type FormState = {
   phone_country_code: string;
   phone_number: string;
   country: string;
-  is_public: boolean;
   is_notifications_subscribed: boolean;
   is_duel_roulette_opt_in: boolean;
   notif_match_results: boolean;
@@ -50,7 +50,6 @@ export default function EditProfileModal({
     phone_country_code: player.phone_country_code ?? "+63",
     phone_number: player.phone_number ?? "",
     country: player.country ?? "PH",
-    is_public: player.is_public ?? false,
     is_notifications_subscribed: player.is_notifications_subscribed ?? false,
     is_duel_roulette_opt_in: player.is_duel_roulette_opt_in ?? false,
     notif_match_results: true,
@@ -62,6 +61,7 @@ export default function EditProfileModal({
     shirt_size: player.shirt_size ?? "",
     ig_handle: player.ig_handle ?? "",
   });
+  const [scheduleOpen, setScheduleOpen] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -73,7 +73,6 @@ export default function EditProfileModal({
       phone_country_code: player.phone_country_code ?? "+63",
       phone_number: player.phone_number ?? "",
       country: player.country ?? "PH",
-      is_public: player.is_public ?? false,
       is_notifications_subscribed: player.is_notifications_subscribed ?? false,
       is_duel_roulette_opt_in: player.is_duel_roulette_opt_in ?? false,
       preferred_side: player.preferred_side ?? "",
@@ -125,15 +124,16 @@ export default function EditProfileModal({
   useEffect(() => {
     if (!isOpen) return;
     document.body.style.overflow = "hidden";
+    // While the schedule editor is open on top, Escape belongs to it.
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
+      if (e.key === "Escape" && !scheduleOpen) onClose();
     };
     window.addEventListener("keydown", onKey);
     return () => {
       document.body.style.overflow = "";
       window.removeEventListener("keydown", onKey);
     };
-  }, [isOpen, onClose]);
+  }, [isOpen, onClose, scheduleOpen]);
 
   async function handleSave() {
     setSaving(true);
@@ -163,7 +163,6 @@ export default function EditProfileModal({
           phone_country_code: form.phone_number ? form.phone_country_code : null,
           phone_number: form.phone_number || null,
           country: form.country || null,
-          is_public: form.is_public,
           is_notifications_subscribed: form.is_notifications_subscribed,
           is_duel_roulette_opt_in: form.is_duel_roulette_opt_in,
           preferred_side: form.preferred_side || null,
@@ -358,17 +357,25 @@ export default function EditProfileModal({
           </div>
         </div>
 
+        {/* Preferred schedule (used by Find a game) */}
+        <button
+          type="button"
+          onClick={() => setScheduleOpen(true)}
+          className="w-full flex items-center gap-3 rounded-xl border border-[#687FA3]/20 bg-[#1a2540] px-4 py-2.5 text-left hover:border-[#00C8DC]/40 transition-colors"
+        >
+          <CalendarClock size={16} className="shrink-0 text-[#687FA3]" />
+          <span className="flex-1 min-w-0">
+            <span className="block text-sm font-bold text-white">Preferred schedule</span>
+            <span className="block text-xs text-[#687FA3]">When you can usually play, so others can find a game with you.</span>
+          </span>
+          <ChevronRight size={14} className="shrink-0 text-[#687FA3]" />
+        </button>
+
         {/* Divider */}
         <div className="border-t border-[#687FA3]/10" />
 
         {/* Toggles */}
         <div className="space-y-4">
-          <Toggle
-            checked={form.is_public}
-            onChange={(v) => setForm((f) => ({ ...f, is_public: v }))}
-            label="Public profile"
-            description="Anyone can see your photo and contact details. When off, only league members can."
-          />
           <Toggle
             checked={form.is_duel_roulette_opt_in}
             onChange={(v) =>
@@ -461,6 +468,13 @@ export default function EditProfileModal({
         </div>
       </div>
       </div>
+      <EditScheduleModal
+        playerId={Number(player.player_id)}
+        adminTargetPlayerId={adminTargetPlayerId}
+        isOpen={scheduleOpen}
+        onClose={() => setScheduleOpen(false)}
+        onSaved={() => setScheduleOpen(false)}
+      />
     </div>,
     document.body,
   );

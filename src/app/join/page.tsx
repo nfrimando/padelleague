@@ -5,6 +5,7 @@ import { useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useState } from "react";
 import ProfileLinkingPanel from "@/components/ProfileLinkingPanel";
 import EmailAuthForm from "@/components/EmailAuthForm";
+import { LegalConsentNote } from "@/components/LegalPage";
 import SiteHeader from "@/components/SiteHeader";
 import { supabase } from "@/lib/supabase";
 import { fetchPlayerByEmail } from "@/lib/playerLookup";
@@ -534,6 +535,7 @@ function JoinPageContent() {
                     Continue with Google
                   </button>
                   <EmailAuthForm redirectTo="/join" />
+                  <LegalConsentNote className="mt-3" />
                 </div>
               )}
 

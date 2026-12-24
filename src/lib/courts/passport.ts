@@ -30,3 +30,32 @@ export function playerVenueRecords(
   }
   return [...byVenue.values()].sort((a, b) => b.matches - a.matches || a.venueId.localeCompare(b.venueId));
 }
+
+export type ClubIndex = {
+  /** Club id → club name. */
+  names: Map<string, string>;
+  /** Venue/site id → club id. */
+  clubOf: Map<string, string>;
+  /** Clubs (sites rolled up) that have hosted a completed league match. */
+  leagueClubs: number;
+};
+
+export type ClubVenueRow = { venue_id: string; name: string; parent_venue_id: string | null };
+export type ClubLeagueRow = { venue_id: string; matches_completed: number | null };
+
+/** Pure: builds the index from venue rows and per-venue league match counts. */
+export function buildClubIndex(venues: ClubVenueRow[], league: ClubLeagueRow[]): ClubIndex {
+  const ids = new Set(venues.map((v) => v.venue_id));
+  const clubOf = new Map<string, string>();
+  const names = new Map<string, string>();
+  for (const v of venues) {
+    const club = v.parent_venue_id && ids.has(v.parent_venue_id) ? v.parent_venue_id : v.venue_id;
+    clubOf.set(v.venue_id, club);
+    if (club === v.venue_id) names.set(v.venue_id, v.name);
+  }
+  const played = new Set<string>();
+  for (const r of league) {
+    if ((r.matches_completed ?? 0) > 0) played.add(clubOf.get(r.venue_id) ?? r.venue_id);
+  }
+  return { names, clubOf, leagueClubs: played.size };
+}

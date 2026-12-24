@@ -18,6 +18,7 @@ import { COVERS, SURFACE_COLORS, VENUE_STATUSES, type CourtsData } from "@/lib/c
 import { replaceParams } from "@/lib/urlParams";
 import CourtsMap, { type MapSelection } from "./CourtsMap";
 import CourtsPassport from "./CourtsPassport";
+import { clubIdIndex } from "@/lib/courts/assemble";
 import SuggestEditForm from "./SuggestEditForm";
 import VenueTile from "./VenueTile";
 
@@ -101,6 +102,15 @@ function CourtsExplorerView({
   };
 
   const filterKey = JSON.stringify(filter);
+  const passport = useMemo(
+    () => ({
+      names: new Map(venues.map((v) => [v.venue_id, v.name])),
+      clubOf: clubIdIndex(venues),
+      leagueClubs: venues.filter((v) => (v.league?.matches ?? 0) > 0).length,
+    }),
+    [venues],
+  );
+
   const shown = useMemo(
     () => sortVenues(venues.filter((v) => venueMatches(v, filter)), sort),
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -142,7 +152,9 @@ function CourtsExplorerView({
 
   return (
     <>
-      <CourtsPassport venues={venues} />
+      <div className="mb-4 empty:mb-0">
+        <CourtsPassport {...passport} />
+      </div>
 
       {/* Toolbar: search, filters (collapsed by default), view, add a club */}
       <div className="flex items-center gap-2">

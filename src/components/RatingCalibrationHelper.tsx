@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import SimilarPlayersSection from "@/app/dashboard/SimilarPlayersSection";
+import SimilarPlayersSection from "@/components/SimilarPlayersSection";
 import PlayerSearchBox from "@/components/PlayerSearchBox";
 import { supabase } from "@/lib/supabase";
 import { usePlayers } from "@/lib/usePlayers";

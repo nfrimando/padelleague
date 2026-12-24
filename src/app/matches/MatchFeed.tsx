@@ -10,6 +10,7 @@ import {
   type IndexedMatch,
 } from "@/lib/matchIndex";
 import type { MatchWithTeams } from "@/lib/types";
+import { useNavHeight } from "@/lib/useNavHeight";
 
 const PAGE_SIZE = 20;
 
@@ -69,20 +70,6 @@ export function DayHeader({
 }
 
 /** Height of the sticky site header, so day headers stick right below it. */
-function useNavHeight() {
-  const [height, setHeight] = useState(64);
-  useEffect(() => {
-    const nav = document.querySelector("nav");
-    if (!nav) return;
-    const update = () => setHeight(nav.getBoundingClientRect().height);
-    update();
-    const observer = new ResizeObserver(update);
-    observer.observe(nav);
-    return () => observer.disconnect();
-  }, []);
-  return height;
-}
-
 /**
  * Every filtered match, newest first, grouped by day under sticky headers;
  * upcoming (scheduled) matches pinned on top. Loads card data 20 at a time as

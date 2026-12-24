@@ -7,7 +7,7 @@ import RatingRangeFilter from "@/components/RatingRangeFilter";
 import { DuelPoolPlayer } from "@/lib/useDuelPool";
 import { generateFairDuel } from "@/lib/generateFairDuel";
 import type { Player } from "@/lib/types";
-import type { SlotKey } from "@/app/dashboard/WinProbabilityCalculator";
+import type { SlotKey } from "./WinProbabilityCalculator";
 
 function poolToPlayer(p: DuelPoolPlayer): Player {
   return {

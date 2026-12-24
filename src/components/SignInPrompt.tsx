@@ -3,6 +3,7 @@
 import Link from "next/link";
 import SiteHeader from "@/components/SiteHeader";
 import EmailAuthForm from "@/components/EmailAuthForm";
+import { LegalConsentNote } from "@/components/LegalPage";
 import { supabase } from "@/lib/supabase";
 
 type SignInPromptProps = {
@@ -73,6 +74,7 @@ export default function SignInPrompt({
               Continue with Google
             </button>
             <EmailAuthForm redirectTo={redirectTo} />
+            <LegalConsentNote />
           </div>
 
           {showJoinLink && (

@@ -21,7 +21,7 @@ import {
   schedHourLabel,
   fullSchedHourLabel,
 } from "@/lib/scheduleGrid";
-import EditScheduleModal from "./EditScheduleModal";
+import EditScheduleModal from "@/components/EditScheduleModal";
 
 const FORMULA_NAME = "v3";
 

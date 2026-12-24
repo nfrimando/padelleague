@@ -9,7 +9,7 @@ import MembersOnlyGate from "@/components/MembersOnlyGate";
 import WinProbabilityCalculator, {
   WinProbabilityCalculatorHandle,
   SlotKey,
-} from "@/app/dashboard/WinProbabilityCalculator";
+} from "./WinProbabilityCalculator";
 import { usePlayerRatingEvents } from "@/lib/usePlayerRatingEvents";
 import { useDuelPool } from "@/lib/useDuelPool";
 import DuelPoolSection from "./DuelPoolSection";

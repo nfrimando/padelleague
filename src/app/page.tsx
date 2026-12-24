@@ -305,6 +305,19 @@ export default function HomePage() {
             ))}
           </div>
         </div>
+        <div className="max-w-7xl mx-auto px-6 mt-8 flex flex-wrap justify-center md:justify-end gap-x-6 gap-y-2 text-[11px] text-[#687FA3]/70">
+          {(
+            [
+              ["/about", "About"],
+              ["/privacy", "Privacy Policy"],
+              ["/terms", "Terms of Service"],
+            ] as const
+          ).map(([href, label]) => (
+            <Link key={href} href={href} className="hover:text-white transition-colors">
+              {label}
+            </Link>
+          ))}
+        </div>
       </footer>
 
       <div className="fixed bottom-3 right-3 text-[11px] text-gray-500">

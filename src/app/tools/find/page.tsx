@@ -7,7 +7,7 @@ import { ChevronLeft, Pencil } from "lucide-react";
 import SiteHeader from "@/components/SiteHeader";
 import MembersOnlyGate from "@/components/MembersOnlyGate";
 import RatingRangeFilter from "@/components/RatingRangeFilter";
-import EditScheduleModal from "@/app/dashboard/EditScheduleModal";
+import EditScheduleModal from "@/components/EditScheduleModal";
 import { useAllPlayerSchedules } from "@/lib/useAllPlayerSchedules";
 import ScheduleHeatmap from "./ScheduleHeatmap";
 import type { Player } from "@/lib/types";
