@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { ArrowRight, CalendarDays, Crown, Users, Swords } from "lucide-react";
+import { ArrowRight, CalendarDays, Crown, Users, Swords, Trophy } from "lucide-react";
 import type { Event, Player } from "@/lib/types";
 import type { EventSummary, StandingRow } from "@/lib/eventStats";
 import type { EventSignupStatus } from "@/lib/eventSignupStatus";
@@ -14,6 +14,7 @@ import {
   formatDate,
   formatDateRange,
   ratingRangeLabel,
+  standingsHref,
   type EventDisplayStatus,
 } from "./eventDisplay";
 import { PlayerAvatar, playerLabel } from "./PlayerFaces";
@@ -52,6 +53,35 @@ function StatusChip({ status }: { status: EventDisplayStatus }) {
       )}
       {STATUS_LABEL[status]}
     </span>
+  );
+}
+
+/** Makes the whole card a link to the event page, under any links inside it (z-10). */
+function CardLink({ event }: { event: Event }) {
+  return (
+    <Link
+      href={`/events/${event.event_id}`}
+      aria-label={`View ${eventName(event)}`}
+      className="absolute inset-0 z-[1] rounded-[inherit] focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#00C8DC]/60"
+    />
+  );
+}
+
+/** The event's hand-made standings page (a static HTML), when it has one. */
+function StandingsLink({ event, className = "" }: { event: Event; className?: string }) {
+  const href = standingsHref(event);
+  if (!href) return null;
+  return (
+    <a
+      href={href}
+      target="_blank"
+      rel="noopener"
+      className={`relative z-10 inline-flex items-center gap-1.5 rounded-full border border-[#687FA3]/30 font-black text-[#c5d2e6] transition-colors hover:border-[#00C8DC]/50 hover:text-[#00C8DC] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#00C8DC]/60 ${className}`}
+    >
+      <Trophy size={13} />
+      Standings
+      <span aria-hidden>↗</span>
+    </a>
   );
 }
 
@@ -106,10 +136,8 @@ export function FeaturedEventCard({
   ].filter(Boolean) as string[];
 
   return (
-    <Link
-      href={`/events/${event.event_id}`}
-      className="group block overflow-hidden rounded-3xl border border-[#00C8DC]/20 bg-[#162032]/80 transition-colors hover:border-[#00C8DC]/45 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#00C8DC]/60"
-    >
+    <div className="group relative isolate overflow-hidden rounded-3xl border border-[#00C8DC]/20 bg-[#162032]/80 transition-colors hover:border-[#00C8DC]/45">
+      <CardLink event={event} />
       <EventBanner event={event} className="h-28 sm:h-36" />
       <div className="-mt-10 relative space-y-3 p-5 sm:p-6">
         <div className="flex flex-wrap items-center gap-1.5">
@@ -149,7 +177,8 @@ export function FeaturedEventCard({
           </div>
         )}
         <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
-          <span className="text-xs text-[#687FA3]">
+          <span className="flex flex-wrap items-center gap-3 text-xs text-[#687FA3]">
+            <StandingsLink event={event} className="px-3 py-1.5 text-xs" />
             {status === "live" && summary && summary.matches > 0
               ? `${summary.matches} matches played`
               : open && deadline
@@ -168,7 +197,7 @@ export function FeaturedEventCard({
           </span>
         </div>
       </div>
-    </Link>
+    </div>
   );
 }
 
@@ -196,10 +225,8 @@ export function LatestEventCard({
     { label: "Players", value: rostersLoading ? "–" : (summary?.players ?? 0) },
   ];
   return (
-    <Link
-      href={`/events/${event.event_id}`}
-      className="group block overflow-hidden rounded-3xl border border-[#00C8DC]/20 bg-[#162032]/80 transition-colors hover:border-[#00C8DC]/45 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#00C8DC]/60"
-    >
+    <div className="group relative isolate overflow-hidden rounded-3xl border border-[#00C8DC]/20 bg-[#162032]/80 transition-colors hover:border-[#00C8DC]/45">
+      <CardLink event={event} />
       <EventBanner event={event} className="h-28 sm:h-40" />
       <div className="relative -mt-12 grid grid-cols-1 gap-5 p-5 sm:p-6 md:grid-cols-[minmax(0,1fr)_minmax(0,20rem)] md:gap-8">
         <div className="flex min-w-0 flex-col gap-4">
@@ -234,10 +261,13 @@ export function LatestEventCard({
               </div>
             ))}
           </div>
-          <span className="mt-auto inline-flex w-fit items-center gap-1.5 rounded-full border border-[#687FA3]/30 px-4 py-2 text-sm font-black text-white transition-colors group-hover:border-[#00C8DC]/50">
-            View event
-            <ArrowRight size={15} />
-          </span>
+          <div className="mt-auto flex flex-wrap items-center gap-2">
+            <span className="inline-flex w-fit items-center gap-1.5 rounded-full border border-[#687FA3]/30 px-4 py-2 text-sm font-black text-white transition-colors group-hover:border-[#00C8DC]/50">
+              View event
+              <ArrowRight size={15} />
+            </span>
+            <StandingsLink event={event} className="px-4 py-2 text-sm" />
+          </div>
         </div>
 
         {(rostersLoading || top.length > 0) && (
@@ -278,7 +308,7 @@ export function LatestEventCard({
           </div>
         )}
       </div>
-    </Link>
+    </div>
   );
 }
 
@@ -304,10 +334,8 @@ export function EventCard({
   const leader = leaders?.[0];
   const leaderPlayer = leader ? playersById.get(leader.playerId) : undefined;
   return (
-    <Link
-      href={`/events/${event.event_id}`}
-      className="group flex flex-col gap-3 rounded-2xl border border-[#687FA3]/10 bg-[#162032]/60 p-4 transition-colors hover:border-[#00C8DC]/30 hover:bg-[#162032] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#00C8DC]/60"
-    >
+    <div className="group relative isolate flex flex-col gap-3 rounded-2xl border border-[#687FA3]/10 bg-[#162032]/60 p-4 transition-colors hover:border-[#00C8DC]/30 hover:bg-[#162032]">
+      <CardLink event={event} />
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-1.5">
@@ -340,6 +368,7 @@ export function EventCard({
           </span>{" "}
           players
         </span>
+        <StandingsLink event={event} className="ml-auto px-2.5 py-1 text-[11px]" />
       </div>
 
       {(rostersLoading || leader) && (
@@ -363,7 +392,7 @@ export function EventCard({
           )}
         </div>
       )}
-    </Link>
+    </div>
   );
 }
 

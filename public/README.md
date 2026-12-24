@@ -19,6 +19,10 @@ Rules:
 - **No spaces, no underscores.** Use hyphens.
 - **No PII in filenames** — they're guessable. Don't put player emails or phone numbers in the path.
 
+## Linking a page from its event
+
+Event standings pages (`11.html`, `duo_standings.html`) are linked from the event's cards on `/events` and its event page. After uploading, set the path (e.g. `/duo_standings.html`) in **Admin › Events › (event) › Event page › Standings page**. Regenerating the file under the same name needs no admin change.
+
 ---
 
 ## Upload workflow

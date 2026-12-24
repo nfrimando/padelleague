@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { ArrowLeft, CalendarDays, Gauge, Settings2 } from "lucide-react";
+import { ArrowLeft, CalendarDays, ExternalLink, Gauge, Settings2, Trophy } from "lucide-react";
 import type { Event } from "@/lib/types";
 import { isEventRated } from "@/lib/eventRatedStatus";
 import {
@@ -13,6 +13,7 @@ import {
   formatDate,
   formatDateRange,
   ratingRangeLabel,
+  standingsHref,
   type EventDisplayStatus,
 } from "../eventDisplay";
 import { EventBanner } from "../EventCards";
@@ -34,6 +35,7 @@ export default function EventHero({
   const range = ratingRangeLabel(event);
   const isDraft = event.visibility === "draft";
   const upcomingish = status !== "completed";
+  const standings = standingsHref(event);
 
   const facts: { label: string; value: string }[] = [
     ...(upcomingish && event.signup_deadline
@@ -132,6 +134,19 @@ export default function EventHero({
                 </div>
               ))}
             </dl>
+          )}
+
+          {standings && (
+            <a
+              href={standings}
+              target="_blank"
+              rel="noopener"
+              className="inline-flex items-center gap-2 rounded-full border border-[#00C8DC]/40 bg-[#00C8DC]/10 px-4 py-2 text-sm font-black text-white transition-colors hover:border-[#00C8DC]/70 hover:bg-[#00C8DC]/20 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#00C8DC]/60"
+            >
+              <Trophy size={15} className="text-[#00C8DC]" />
+              Standings &amp; awards
+              <ExternalLink size={13} className="text-[#687FA3]" />
+            </a>
           )}
         </div>
       </div>

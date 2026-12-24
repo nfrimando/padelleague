@@ -34,6 +34,20 @@ function feeFields(value: unknown): Record<string, unknown> | null {
   return fee ? { registration_fee: fee, requires_payment: true } : { requires_payment: false };
 }
 
+/**
+ * The event's standings page: a static HTML in `public/` (`/11.html`) or an https URL.
+ * A bare `11.html` becomes `/11.html`. Empty = none; anything else is invalid.
+ */
+function standingsPath(value: unknown): { ok: true; value: string | null } | { ok: false } {
+  const raw = typeof value === "string" ? value.trim() : "";
+  if (!raw) return { ok: true, value: null };
+  if (raw.startsWith("/") || raw.startsWith("https://")) return { ok: true, value: raw };
+  if (/^[\w.-]+\.html?$/i.test(raw)) return { ok: true, value: `/${raw}` };
+  return { ok: false };
+}
+
+const BAD_STANDINGS = "The standings page must be a path like /11.html or an https:// link.";
+
 /** GET /api/admin/events — list all events */
 export async function GET(request: Request) {
   const authResult = await getAuthorizedAdminClient(request);
@@ -90,6 +104,9 @@ export async function POST(request: Request) {
   const text = (key: string) =>
     typeof body[key] === "string" && (body[key] as string).trim() ? (body[key] as string).trim() : null;
 
+  const standings = standingsPath(body.url_link);
+  if (!standings.ok) return NextResponse.json({ error: BAD_STANDINGS }, { status: 400 });
+
   const insert: Record<string, unknown> = {
     name,
     event_type: text("event_type") ?? "open_event",
@@ -101,6 +118,7 @@ export async function POST(request: Request) {
     registration_status: body.registration_status === "closed" ? "closed" : "open",
     status: statusFromDates(startDate, endDate),
     image_url: text("image_url"),
+    url_link: standings.value,
     description: text("description"),
     format: text("format"),
     player_limit: typeof body.player_limit === "number" && body.player_limit > 0 ? body.player_limit : null,
@@ -158,6 +176,11 @@ export async function PATCH(request: Request) {
   }
   if (Object.prototype.hasOwnProperty.call(body, "image_url")) {
     update.image_url = typeof body.image_url === "string" && body.image_url.trim() ? body.image_url.trim() : null;
+  }
+  if (Object.prototype.hasOwnProperty.call(body, "url_link")) {
+    const standings = standingsPath(body.url_link);
+    if (!standings.ok) return NextResponse.json({ error: BAD_STANDINGS }, { status: 400 });
+    update.url_link = standings.value;
   }
   if (Object.prototype.hasOwnProperty.call(body, "description")) {
     update.description = typeof body.description === "string" && body.description.trim() ? body.description.trim() : null;

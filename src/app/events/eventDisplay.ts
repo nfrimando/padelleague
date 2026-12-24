@@ -98,3 +98,12 @@ export function feeLabel(event: Pick<Event, "requires_payment" | "registration_f
 export function eventYear(event: Pick<Event, "start_date" | "end_date">): string {
   return (event.start_date ?? event.end_date ?? "").slice(0, 4) || "Undated";
 }
+
+/**
+ * The event's hand-made standings page (a static HTML in `public/`, e.g. `/11.html`), set in
+ * Admin › Events › Event page. A site path or an https URL; null when the event has none.
+ */
+export function standingsHref(event: Pick<Event, "url_link">): string | null {
+  const href = event.url_link?.trim();
+  return href && (href.startsWith("/") || href.startsWith("https://")) ? href : null;
+}

@@ -30,6 +30,7 @@ type Form = {
   format: string;
   description: string;
   image_url: string;
+  standings_url: string;
   is_rated: boolean;
   notes: string;
 };
@@ -48,6 +49,7 @@ function formOf(e: Event | null): Form {
     format: e?.format ?? "",
     description: e?.description ?? "",
     image_url: e?.image_url ?? "",
+    standings_url: e?.url_link ?? "",
     is_rated: e?.is_rated ?? true,
     notes: e?.notes ?? "",
   };
@@ -67,6 +69,7 @@ function payloadOf(f: Form) {
     format: f.format,
     description: f.description,
     image_url: f.image_url,
+    url_link: f.standings_url,
     is_rated: f.is_rated,
     notes: f.notes,
   };
@@ -77,7 +80,7 @@ type StepKey = "basics" | "signups" | "page" | "publish" | "roster";
 const STEP_FIELDS: Record<StepKey, (keyof Form)[]> = {
   basics: ["name", "event_type", "start_date", "end_date"],
   signups: ["fee", "payment_instructions", "signup_mode", "signup_deadline", "player_limit"],
-  page: ["description", "format", "image_url", "is_rated", "notes"],
+  page: ["description", "format", "image_url", "standings_url", "is_rated", "notes"],
   publish: [],
   roster: [],
 };
@@ -92,7 +95,9 @@ function blockerOf(f: Form): string | null {
         ? "The end date is before the start."
         : f.fee.trim() && (!Number.isFinite(feeNum) || feeNum < 0)
           ? "The fee must be a number."
-          : null;
+          : f.standings_url.trim() && !/^(\/|https:\/\/|[\w.-]+\.html?$)/i.test(f.standings_url.trim())
+            ? "The standings page must be a path like /11.html."
+            : null;
 }
 
 /**
@@ -218,7 +223,7 @@ function EventSteps({ event, onClose, onDone }: { event: Event; onClose: () => v
       key: "page",
       label: "Event page",
       status: toFill(!!saved.description.trim()),
-      note: saved.description.trim() ? [saved.format && "format", saved.image_url && "image"].filter(Boolean).join(" · ") || "description" : "no description",
+      note: saved.description.trim() ? [saved.format && "format", saved.image_url && "image", saved.standings_url && "standings"].filter(Boolean).join(" · ") || "description" : "no description",
       dirty: dirtyIn("page"),
     },
     { key: "publish", label: "Publish", status: isDraft ? "todo" : "done", note: isDraft ? "draft" : "published" },
@@ -364,6 +369,9 @@ function EventSteps({ event, onClose, onDone }: { event: Event; onClose: () => v
           </Field>
           <Field label="Image URL" optional>
             <input type="url" value={form.image_url} onChange={(e) => set("image_url", e.target.value)} className={inputCls} />
+          </Field>
+          <Field label="Standings page" optional hint="A hand-made page in public/, e.g. /duo_standings.html. Linked from the event cards and page.">
+            <input value={form.standings_url} onChange={(e) => set("standings_url", e.target.value)} placeholder="/11.html" className={inputCls} />
           </Field>
           <label className="flex cursor-pointer items-center justify-between gap-3 text-sm text-slate-300">
             <span>
