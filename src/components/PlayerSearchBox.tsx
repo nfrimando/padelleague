@@ -44,9 +44,12 @@ export default function PlayerSearchBox({
     (!selectedPlayerName ||
       value.trim().toLowerCase() !== selectedPlayerName.trim().toLowerCase());
 
-  useEffect(() => {
+  // Typing or new suggestions clear the highlighted row (adjusted during render, not in an effect).
+  const [highlightFor, setHighlightFor] = useState({ value, suggestions });
+  if (highlightFor.value !== value || highlightFor.suggestions !== suggestions) {
+    setHighlightFor({ value, suggestions });
     setActiveSuggestionIndex(-1);
-  }, [value, suggestions]);
+  }
 
   return (
     <div className="relative">

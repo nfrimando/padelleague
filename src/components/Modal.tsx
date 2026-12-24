@@ -1,6 +1,7 @@
 "use client";
 
-import { ReactNode, useEffect, useState } from "react";
+import { ReactNode, useEffect } from "react";
+import { useIsClient } from "@/lib/useIsClient";
 import { createPortal } from "react-dom";
 
 type ModalProps = {
@@ -18,10 +19,7 @@ export function Modal({
   children,
   maxWidth = "md",
 }: ModalProps) {
-  const [mounted, setMounted] = useState(false);
-  useEffect(() => {
-    setMounted(true);
-  }, []);
+  const mounted = useIsClient();
 
   useEffect(() => {
     if (!isOpen) return;

@@ -16,24 +16,18 @@ type UsePlayersOptions = {
 
 export function usePlayers(options: UsePlayersOptions = {}) {
   const { enabled = true, orderByName = false } = options;
-  const [players, setPlayers] = useState<Player[]>([]);
-  const [loading, setLoading] = useState(enabled !== false);
-  const [error, setError] = useState<string | null>(null);
+  // Results keyed by the ordering they were loaded with; loading is derived from that,
+  // so nothing is reset synchronously inside the effect.
+  const [loaded, setLoaded] = useState<{ orderByName: boolean; players: Player[]; error: string | null } | null>(
+    null,
+  );
 
   useEffect(() => {
-    if (!enabled) {
-      setPlayers([]);
-      setLoading(false);
-      setError(null);
-      return;
-    }
+    if (!enabled) return;
 
     let isMounted = true;
 
     async function fetchPlayers() {
-      setLoading(true);
-      setError(null);
-
       const [{ data, error: fetchError }, directory] = await Promise.all([
         supabase.from("players").select(PUBLIC_PLAYER_COLUMNS),
         loadPlayerDirectory(),
@@ -44,8 +38,7 @@ export function usePlayers(options: UsePlayersOptions = {}) {
       }
 
       if (fetchError) {
-        setPlayers([]);
-        setError(fetchError.message || "Failed to load players");
+        setLoaded({ orderByName, players: [], error: fetchError.message || "Failed to load players" });
       } else {
         const rows = ((data || []) as unknown as Player[]).map((p) =>
           applyPlayerIdentity(p, directory),
@@ -53,23 +46,23 @@ export function usePlayers(options: UsePlayersOptions = {}) {
         if (orderByName) {
           rows.sort((a, b) => a.name.localeCompare(b.name));
         }
-        setPlayers(rows);
+        setLoaded({ orderByName, players: rows, error: null });
       }
-
-      setLoading(false);
     }
 
-    fetchPlayers();
+    void fetchPlayers();
 
     return () => {
       isMounted = false;
     };
   }, [enabled, orderByName]);
 
+  const current = enabled && loaded?.orderByName === orderByName ? loaded : null;
   return {
-    players,
-    setPlayers,
-    loading,
-    error,
+    players: current?.players ?? NO_PLAYERS,
+    loading: enabled && !current,
+    error: current?.error ?? null,
   };
 }
+
+const NO_PLAYERS: Player[] = [];

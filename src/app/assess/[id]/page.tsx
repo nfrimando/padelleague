@@ -9,6 +9,7 @@ import MembersOnlyGate from "@/components/MembersOnlyGate";
 import { SurveyModal } from "@/components/assessment/SurveyModal";
 import { supabase } from "@/lib/supabase";
 import type { AssessmentKind, AssessmentStatus } from "@/lib/assessment/resolve";
+import { CARD, INPUT, PRIMARY_BTN, GHOST_BTN } from "@/components/join/ui";
 
 type AssessmentView = {
   assessment: { id: number; kind: AssessmentKind; status: AssessmentStatus; requested_at: string; player_id: number | null };
@@ -52,6 +53,7 @@ function AssessView() {
   const { id } = useParams<{ id: string }>();
   const [state, setState] = useState<State>({ stage: "loading" });
   const [surveyOpen, setSurveyOpen] = useState(false);
+  const closeSurvey = useCallback(() => setSurveyOpen(false), []);
 
   const load = useCallback(async () => {
     const res = await authedFetch(`/api/assessments/${id}`);
@@ -79,7 +81,7 @@ function AssessView() {
           </div>
         )}
         {state.stage === "error" && (
-          <div className="space-y-4 py-16 text-center">
+          <div className={`${CARD} space-y-4 text-center`}>
             <p className="text-sm text-slate-300">{state.message}</p>
             <Link href="/dashboard" className="text-sm text-[#00C8DC] hover:underline">
               Back to your dashboard
@@ -95,7 +97,7 @@ function AssessView() {
           assessmentId={state.data.assessment.id}
           kind={state.data.assessment.kind}
           subject={state.data.subject}
-          onClose={() => setSurveyOpen(false)}
+          onClose={closeSurvey}
           onCompleted={() => void load()}
         />
       )}
@@ -159,7 +161,7 @@ function Loaded({
       )}
 
       {me && open && (
-        <section className="space-y-4 rounded-2xl border border-slate-800 bg-slate-900/40 p-5">
+        <section className={`${CARD} space-y-4`}>
           {done ? (
             <div className="flex items-start gap-3">
               <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-emerald-400" />
@@ -177,16 +179,16 @@ function Loaded({
                   ? `How does ${name} compare?`
                   : `Help re-rate ${name}`}
               </p>
-              <p className="text-slate-400">
-                You&apos;ll see up to 10 players. For each one, say whether {name} would usually beat them. Skip anyone
-                you don&apos;t know. Your answers are anonymous, and the rating they produce stays hidden from you.
+              <p className="leading-relaxed text-slate-400">
+                You&apos;ll see up to 10 players you may know. For each one, tap who would usually win, or skip them.
+                It takes about a minute. Your answers stay private, and the rating they produce is hidden from you.
               </p>
             </div>
           )}
           <button
             type="button"
             onClick={onStart}
-            className="w-full rounded-xl bg-[#00C8DC] px-4 py-3 text-sm font-black text-[#0E1523] transition-colors hover:bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00C8DC]/50"
+            className={PRIMARY_BTN}
           >
             {done ? "Retake the comparisons" : inProgress ? "Continue" : `Rate ${name}`}
           </button>
@@ -235,7 +237,7 @@ function NotesField({
           rows={3}
           maxLength={2000}
           placeholder="Anything that helps, e.g. how often you've played them."
-          className="w-full rounded-lg border border-slate-700 bg-slate-900/80 px-3 py-2 text-sm text-slate-100 placeholder:text-slate-500 focus:border-[#00C8DC]/60 focus:outline-none focus:ring-2 focus:ring-[#00C8DC]/20"
+          className={INPUT}
         />
       </label>
       <div className="flex items-center justify-end gap-3">
@@ -245,7 +247,7 @@ function NotesField({
           type="button"
           onClick={() => void save()}
           disabled={!dirty || status === "saving"}
-          className="rounded-lg border border-slate-700 px-3 py-1.5 text-xs text-slate-200 transition-colors hover:border-slate-500 disabled:cursor-not-allowed disabled:opacity-50"
+          className={`${GHOST_BTN} !w-auto !py-2`}
         >
           {status === "saving" ? "Saving…" : "Save note"}
         </button>

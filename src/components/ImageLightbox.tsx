@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect } from "react";
+import { useIsClient } from "@/lib/useIsClient";
 import { createPortal } from "react-dom";
 
 type Props = {
@@ -11,8 +12,7 @@ type Props = {
 };
 
 export default function ImageLightbox({ isOpen, onClose, src, alt }: Props) {
-  const [mounted, setMounted] = useState(false);
-  useEffect(() => setMounted(true), []);
+  const mounted = useIsClient();
 
   useEffect(() => {
     if (!isOpen) return;

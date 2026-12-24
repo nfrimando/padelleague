@@ -14,7 +14,6 @@ type ProfileUpdateBody = {
   phone_country_code?: string | null;
   phone_number?: string | null;
   country?: string | null;
-  is_public?: boolean;
   is_notifications_subscribed?: boolean;
   is_duel_roulette_opt_in?: boolean;
   preferred_side?: "left" | "right" | "both" | null;
@@ -96,15 +95,6 @@ export async function PATCH(request: NextRequest) {
     updates.country = body.country;
   }
 
-  if (body.is_public !== undefined) {
-    if (typeof body.is_public !== "boolean") {
-      return NextResponse.json(
-        { error: "is_public must be a boolean" },
-        { status: 400 },
-      );
-    }
-    updates.is_public = body.is_public;
-  }
 
   if (body.is_notifications_subscribed !== undefined) {
     if (typeof body.is_notifications_subscribed !== "boolean") {

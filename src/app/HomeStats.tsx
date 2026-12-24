@@ -14,7 +14,6 @@ type AvatarPlayer = {
   name: string | null;
   nickname: string | null;
   image_link: string | null;
-  is_public: boolean | null;
 };
 
 type MonthBucket = { key: string; label: string; count: number };

@@ -2,6 +2,7 @@
 
 import { useState, useRef, useEffect } from "react";
 import { createPortal } from "react-dom";
+import { useIsClient } from "@/lib/useIsClient";
 import Link from "next/link";
 import type { RatingEventDescription } from "@/lib/ratingEventDisplay";
 
@@ -140,10 +141,8 @@ export default function RatingSparkline({
 }) {
   const [hoveredIdx, setHoveredIdx] = useState<number | null>(null);
   const [tooltipPos, setTooltipPos] = useState<{ x: number; y: number } | null>(null);
-  const [mounted, setMounted] = useState(false);
+  const mounted = useIsClient();
   const svgRef = useRef<SVGSVGElement>(null);
-
-  useEffect(() => setMounted(true), []);
 
   if (history.length < 2) return null;
 

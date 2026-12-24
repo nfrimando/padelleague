@@ -47,19 +47,13 @@ export type PlayerRatingEventsResult = {
 export function usePlayerRatingEvents(
   playerId: string | null,
 ): PlayerRatingEventsResult {
-  const [events, setEvents] = useState<PlayerRatingEvent[]>([]);
-  const [latestRating, setLatestRating] = useState<number | null>(null);
-  const [loading, setLoading] = useState(false);
+  // The loaded events, keyed by the player they belong to: switching players shows
+  // nothing (loading) until that player's events arrive, without resetting state in the effect.
+  const [loaded, setLoaded] = useState<{ playerId: string; events: PlayerRatingEvent[] } | null>(null);
 
   useEffect(() => {
-    if (!playerId) {
-      setEvents([]);
-      setLatestRating(null);
-      return;
-    }
-
+    if (!playerId) return;
     let cancelled = false;
-    setLoading(true);
 
     async function load() {
       const { data, error } = await supabase
@@ -72,9 +66,7 @@ export function usePlayerRatingEvents(
       if (cancelled) return;
 
       if (error) {
-        setEvents([]);
-        setLatestRating(null);
-        setLoading(false);
+        setLoaded({ playerId: playerId as string, events: [] });
         return;
       }
 
@@ -82,11 +74,7 @@ export function usePlayerRatingEvents(
         .map(mapRatingEventRow)
         .filter((e) => Number.isFinite(e.ratingAfter));
 
-      setEvents(mapped);
-      setLatestRating(
-        mapped.length > 0 ? mapped[mapped.length - 1].ratingAfter : null,
-      );
-      setLoading(false);
+      setLoaded({ playerId: playerId as string, events: mapped });
     }
 
     void load();
@@ -95,5 +83,13 @@ export function usePlayerRatingEvents(
     };
   }, [playerId]);
 
-  return { events, latestRating, loading };
+  const current = playerId && loaded?.playerId === playerId ? loaded : null;
+  const events = current?.events ?? NO_EVENTS;
+  return {
+    events,
+    latestRating: events.length > 0 ? events[events.length - 1].ratingAfter : null,
+    loading: !!playerId && !current,
+  };
 }
+
+const NO_EVENTS: PlayerRatingEvent[] = [];

@@ -46,15 +46,15 @@ const WINDOW_SIZE = 24;
 export function useSimilarPlayers(
   currentPlayerId: string | number | null,
 ): UseSimilarPlayersResult {
-  const [players, setPlayers] = useState<SimilarPlayer[]>([]);
-  const [currentPlayerIndex, setCurrentPlayerIndex] = useState(-1);
-  const [loading, setLoading] = useState(false);
+  // Results keyed by the player they were built for; loading is derived, not set in the effect.
+  const [loaded, setLoaded] = useState<{ key: string; players: SimilarPlayer[]; index: number } | null>(null);
+  const key = currentPlayerId ? String(currentPlayerId) : null;
 
   useEffect(() => {
     if (!currentPlayerId) return;
 
     let cancelled = false;
-    setLoading(true);
+    const loadedKey = String(currentPlayerId);
 
     (async () => {
       const { data: rawPlayerRows, error: playersError } = await supabase
@@ -68,9 +68,7 @@ export function useSimilarPlayers(
 
       if (playersError || !playerRows) {
         console.error("[useSimilarPlayers] players query error:", playersError);
-        setPlayers([]);
-        setCurrentPlayerIndex(-1);
-        setLoading(false);
+        setLoaded({ key: loadedKey, players: [], index: -1 });
         return;
       }
 
@@ -123,9 +121,7 @@ export function useSimilarPlayers(
       const targetIndex = ranked.findIndex((p) => p.isCurrentPlayer);
 
       if (targetIndex === -1) {
-        setPlayers([]);
-        setCurrentPlayerIndex(-1);
-        setLoading(false);
+        setLoaded({ key: loadedKey, players: [], index: -1 });
         return;
       }
 
@@ -134,9 +130,7 @@ export function useSimilarPlayers(
       const end = Math.min(ranked.length, targetIndex + half + 1);
       const windowed = ranked.slice(start, end);
 
-      setPlayers(windowed);
-      setCurrentPlayerIndex(windowed.findIndex((p) => p.isCurrentPlayer));
-      setLoading(false);
+      setLoaded({ key: loadedKey, players: windowed, index: windowed.findIndex((p) => p.isCurrentPlayer) });
     })();
 
     return () => {
@@ -144,5 +138,12 @@ export function useSimilarPlayers(
     };
   }, [currentPlayerId]);
 
-  return { players, currentPlayerIndex, loading };
+  const current = key && loaded?.key === key ? loaded : null;
+  return {
+    players: current?.players ?? NO_SIMILAR,
+    currentPlayerIndex: current?.index ?? -1,
+    loading: !!key && !current,
+  };
 }
+
+const NO_SIMILAR: SimilarPlayer[] = [];

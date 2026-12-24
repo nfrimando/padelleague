@@ -48,12 +48,13 @@ Until a page or domain has been revamped, the existing rules in `CLAUDE.md` stil
 - [ ] **Fix the 2 stale past "scheduled" matches** (e.g. Nov 27 and Dec 2) from Admin › Matches › Needs result: enter the result, forfeit or cancel.
 - [x] **Contract cleanup** (`20261228000001`, applied to prod 2026-12-24 after a rolled-back dry run): dropped `payments_paymongo` (21 rows), `webhook_events`, the 14 `ladder_*` tables and 8 functions, `players.ladder_auto_requeue`, `venue_reviews` + `get_venue_review_summary`, the legacy assessment tables (`signups_players_referrers`, `recalibration_requests`, `recalibration_respondents`) + `backfill_assessments()` (re-run first: nothing new, 87 assessments / 314 raters), and the `pending_payment` / `Private club` check values (0 rows used them). `event_proposals` was already gone. Every dropped table's rows are backed up as JSON in `~/Documents/padelleague-backups/2026-12-24-contract/`.
 - [x] **Ladder leftovers:** `players.is_ladder_opt_in` dropped 2026-12-24 (`20261228000002`). The ladder notification types left the code and their 30 `player_notification_preferences` rows were deleted in prod on 2026-12-24 (JSON backup in the contract backup folder). Old ladder unsubscribe links still show "unsubscribed" and write nothing.
-- [ ] **Vercel:** remove the `PAYMONGO_*` env vars (user step).
+- [x] **Vercel:** `PAYMONGO_*` env vars removed (user, 2026-12-24).
 - [x] **Privacy contract** `20261224000002` **applied to prod 2026-12-24** after the deploy (revised: no `is_ladder_opt_in` grant, no `webhook_events` step, drops the broken `player_claims` admin ALL policy) then `20261228000002`: apply once the privacy-prep change is deployed. A rolled-back dry run passed all 23 checks (anon / member / signed-in non-member) on 2026-12-24.
-- [ ] **Courts:** migration `20261226000001` (venue type vs access) **applied to prod 2026-12-24**; deploy the code. The Nordic House no longer uses "Private club" (the value is retired). Check "Mark's Farm Padel Court" (added 2026-12-24 as Resort · Private: if it's a home or rental, its pin should be approximate). Exact pre-rounding coordinates are backed up outside the repo.
+- [ ] **Courts:** migration `20261226000001` (venue type vs access) applied to prod and the code deployed (2026-12-24). Left: the Nordic House no longer uses "Private club" (the value is retired). Check "Mark's Farm Padel Court" (added 2026-12-24 as Resort · Private: if it's a home or rental, its pin should be approximate). Exact pre-rounding coordinates are backed up outside the repo.
 - [ ] **Courts wiki:** migration `20261227000001` applied to prod and `npm run courts:verify` passed (2026-12-24). Still to do after deploy: try add / edit / undo / verify as a non-admin and an admin.
 - [ ] Exercise the admin write flows (Matches, Players, Events roster, Courts) against prod as an admin.
-- [ ] Setup: snapshot the prod schema baseline.
+- [ ] **Drop `players.is_public`** (`20261228000003`): the code no longer reads it (this batch). Apply after the deploy; backup taken and a rolled-back dry run passed on 2026-12-24.
+- [x] Setup: prod schema baseline saved to [`docs/schema-baseline.md`](schema-baseline.md) (2026-12-24).
 
 **Navbar note:** the nav is Players, Matches, Events and Courts (Events came back on 2026-12-24). The ladder (8) is retired. Predict (9) and Tools (10) are archived (2026-12-24): their URLs redirect to `/dashboard` and nothing links to them.
 
@@ -89,9 +90,10 @@ Until a page or domain has been revamped, the existing rules in `CLAUDE.md` stil
 - 2026-12-24: **Privacy lockdown (0) done.** Contract `20261224000002` and `20261228000002` applied once the prep change was live. Checked through the public API: anon gets public player columns and counts, and 401 on name, email, `select=*` and prediction emails. Event signups, claims and the directory are empty for anon. Every main page returns 200 and `courts:verify` passes.
 - 2026-12-24: **Pages 9 and 10 archived (user).** `/predict` and `/tools` moved to `archive/predict-tools/` (outside the build, revivable; README explains how). The URLs redirect to `/dashboard`, the dashboard "More" footer is gone, and Edit profile no longer shows the Duel opt-in. Preferred schedule stays.
 - 2026-12-24: **Pages 12 and 14 done.** `/reset-password` rebuilt on the site header and `/join` styles, with a correct success message and a way to get a new link. Header: all four links fit on phones, and sign-in reuses `SignInOptions` (Terms note, Escape, a Join link). Root metadata gets `metadataBase` and "Padel League PH". All 21 emails moved onto one shared layout with escaped user text. Ladder notification types removed (30 prod rows deleted after a backup). Fixed the broken prediction unsubscribe link.
+- 2026-12-24: **Page 6 closed, lint green, schema baseline.** `/assess/[id]`: the comparison opens as a bottom sheet on phones with both players side by side, answers named after the winner ("Juanito is better" / "Migs is better"), a progress bar and Escape to close; the page uses the `/join` styles (16px note box). Lint errors 8 → 0 (`useIsClient`; fetch hooks derive `loading` from keyed results). Prod schema baseline in `docs/schema-baseline.md`. `is_public` removed from code; its column drop waits for the deploy.
 
 ## Setup (before the first page)
-- [ ] Snapshot the prod schema plus row counts as a baseline (`supabase db query --linked`, run from a scratch dir). Save it under `docs/`.
+- [x] Snapshot the prod schema plus row counts as a baseline: [`docs/schema-baseline.md`](schema-baseline.md) (2026-12-24: 27 tables, 28 functions, 31 policies).
 
 ## 0. [x] Privacy lockdown *(added 2026-12-24; ticks when the contract migration is applied)*
 - **Rule (user decision):** only signed-in members (auth email linked to a `players` row) and admins see real names, photos and contact details. Visitors and signed-in non-members see **nicknames and initials**. The `is_public` toggle no longer unlocks anything for visitors.
@@ -112,8 +114,8 @@ Until a page or domain has been revamped, the existing rules in `CLAUDE.md` stil
   - Signed-in non-members can still list *unclaimed* profiles by real name (`get_claimable_players`), so they can find and claim their own profile.
   - `/join` referrer picking shows nicknames to applicants.
 - **Open:**
-  - ~~The `is_public` toggle is now meaningless.~~ Removed from Edit profile in the Dashboard review (7). The column stays until a contract drop; `api/players/profile` still accepts it.
-  - The `player_claims` "admins can …" ALL policy has no USING clause. Check it in the Membership review (6).
+  - ~~The `is_public` toggle is now meaningless.~~ Removed from Edit profile in the Dashboard review (7). The code stopped reading it on 2026-12-24; the column drop `20261228000003` waits for the deploy.
+  - ~~The `player_claims` "admins can …" ALL policy has no USING clause.~~ Dropped in the privacy contract (2026-12-24).
 
 ## Page checklist
 
@@ -247,12 +249,12 @@ The order is public pages, then member flows, then admin. The tables listed are 
   - `events.status` is stale-prone; display derives from dates. Consider dropping the column or setting it automatically in the Admin › Events review (13).
   - Payments split (`payments` / `payments_paymongo`) and `signups_events` / `event_signup_pairs` are unchanged. They go to Admin › Events (13), with expand/contract.
 
-### 6. [ ] Membership and assessment flows: `/join`, `/assess/[id]` *(was `/register`, `/recruit`, `/recalibrate`)*
+### 6. [x] Membership and assessment flows: `/join`, `/assess/[id]` *(was `/register`, `/recruit`, `/recalibrate`)*
 - **Now:** `/recruit`, `/recalibrate` and `/register` redirect (`next.config.ts`: to `/dashboard`, `/admin?tab=requests`, `/events`). `/recruit/[signupId]` and `/recalibrate/[id]` are server redirects to `/assess/[id]` for old emails (`application_id` / `legacy_recalibration_id`). Event registration lives on each event's page.
 - **One peer assessment:** `assessments` (kind `applicant` | `recalibration`) + `assessment_raters` (migration `20261226000000`). Raters compare the player on `/assess/[id]` (`SurveyModal`); the dashboard lists "You've been asked to rate…"; admins decide in Admin › Requests (`AssessmentSheet`, which also shows the `/assess/[id]` link to copy or share with a ready message, `AssessmentShareLink`): approve an applicant at the raters' average (3+) or an override, keep or update a recalibration (a `recalibration` ledger event), or cancel. Rules in `src/lib/assessment/resolve.ts`.
 - **Who rates:** an applicant's named members on `/join` are invited by email at once. A recalibration starts with no raters: the admin adds them from **suggestions** (members who played most with or against the player in the last 180 days, `src/lib/assessment/suggest.ts`, `GET /api/admin/assessments/[id]/suggestions`), or anyone via "Someone else". Adding emails the rater.
 - **Emails:** rater invites (`recruitInvitation`, `recalibrationCalibratorAdded`), admins on a recalibration request, the player on a resolved recalibration, and a **welcome** with the starting rating when an applicant is approved as a new player (`memberApproved`).
-- **Tables:** players, player_claims, signups_players (= membership applications), assessments, assessment_raters. Legacy, read-only until a contract drop: signups_players_referrers, recalibration_requests, recalibration_respondents.
+- **Tables:** players, player_claims, signups_players (= membership applications), assessments, assessment_raters. (The legacy signups_players_referrers, recalibration_requests and recalibration_respondents were dropped 2026-12-24.)
 - **Decisions (2026-12-24, user):** 3 ratings to approve (admin tops up or overrides). Recalibration raters are suggested to the admin, never auto-emailed. Welcome approved applicants. Keep the dashboard rating prompt.
 - **`/join` redesign (2026-12-24, user):** prod showed 24 of 70 applications matching an existing player (people re-applying instead of claiming) and 48 of 70 sent without signing in (so the approved player wasn't linked).
   - **One question first:** "Have you played a league match before?" → **Claim your profile** (explains that the organizers already made it; sign in, then `ClaimFinder` with likely matches from the account name, then "Yes, this is me"), or **Apply** (new), or **Apply for a friend**. Path in `?path=claim|new|friend` (pushState, so back works; old `?apply=1` maps to `new`).
@@ -261,7 +263,8 @@ The order is public pages, then member flows, then admin. The tables listed are 
   - **Friend mode:** never uses the sender's auth email for the applicant; records `signups_players.submitted_by_player_id` / `submitted_by_name`; a signed-in member is prefilled as the first rater.
   - **Status, not a form again:** `GET /api/membership/me` (player, latest claim, application in review with "N of M rated") drives `/join` and the dashboard's unlinked view (`UnlinkedAccount`, replacing `ProfileLinkingPanel`). The apply API returns 409 for an account that's already a member or already has an application in review.
   - Code: `src/components/join/*`, `src/lib/membership/{apply,search}.ts` (tests `membershipApply.test.ts`), `SignInOptions` (shared with `SignInPrompt`). Migration `20261228000000_join_redesign` (expand only) **applied to prod 2026-12-24**.
-- **Still open:** the `player_claims` admin policy (see Privacy notes), clearer names than `signups_*`, and the contract drop of the legacy tables.
+- **`/assess/[id]` review (2026-12-24):** the survey is a bottom sheet on phones (safe-area padded), players side by side at every width, answer buttons name the winner instead of "Better / Worse", progress bar, Escape closes, "I don't know Migs". The page uses the `/join` styles; the note box is 16px on phones. Copy says it takes about a minute.
+- **Still open:** clearer names than `signups_*` (cross-cutting). ~~The `player_claims` admin policy~~ dropped in the privacy contract; ~~the legacy tables~~ dropped in `20261228000001`.
 
 ### 7. [x] `/dashboard` Signed-in player home
 - **Files:** `src/app/dashboard/` (`page.tsx` ~240, `DashboardHero`, `DashboardTodo` + `useDashboardTodos`, `MyMatches`, `SectionNav`, `ShareCardSheet`, `PartnerInvitePrompt`, `RatingRequestsPrompt`, `RecalibrationRequestModal`). Share card: `src/lib/share/` (`playerCard.ts` pure, `playerCardData.ts` server loader, `playerCardImage.tsx` layout), `src/app/players/[id]/card/route.ts`, `src/app/players/[id]/opengraph-image.tsx`. Tests: `src/__tests__/lib/playerShareCard.test.ts`.
@@ -383,7 +386,7 @@ The order is public pages, then member flows, then admin. The tables listed are 
 ## Cross-cutting notes
 
 These are things no single page owns. Resolve each one during the page in brackets, or as its own item when it comes up.
-- ~~**Payments split by provider**~~ → PayMongo removed in 13; `payments_paymongo` waits for the contract drop.
+- ~~**Payments split by provider**~~ → PayMongo removed in 13; `payments_paymongo` dropped 2026-12-24.
 - ~~**Ladder solo/duo duplication**~~ → ladder retired in 8.
 - **Identity:** players link to auth by `email`, and `admin_users` is a separate table. Consider `players.auth_user_id` and an admin role → *(6 Membership / 13 Admin)*
 - **`signups_*` naming is confusing:** `signups_players` means membership applications → *(6)*
@@ -397,4 +400,4 @@ These are things no single page owns. Resolve each one during the page in bracke
 - **Rating ledger:** `player_rating_events` is good. Keep it as the model for other ledgers.
 - **`players.created_at` is not a join date.** Every row is from the 2026-04-11 import, while matches date back to 2024-07. Use the first completed match, or add a real `joined_at`, for anything about when people joined.
 - **Player privacy (members-only identity):** see *0. Privacy lockdown*. Select only `PUBLIC_PLAYER_COLUMNS` from `players` in browser code, and get names/photos through `usePlayerDirectory` / `applyPlayerIdentity`.
-- **Lint baseline is not green:** ~38 pre-existing errors (mostly `react-hooks/set-state-in-effect`) as of 2026-12-24. Don't add new ones. Fix them per page.
+- **Lint is green** (0 errors, 2026-12-24). Keep it that way: for client-only rendering use `useIsClient`; for fetch hooks key the result by its input and derive `loading` instead of resetting state in an effect (see `usePlayers`, `usePlayerRatingEvents`).

@@ -26,7 +26,6 @@ export type Player = {
   phone_country_code?: string | null;
   phone_number?: string | null;
   country?: string | null;
-  is_public?: boolean;
   is_notifications_subscribed?: boolean;
   preferred_side?: "left" | "right" | "both" | null;
   shirt_size?: string | null;

@@ -89,40 +89,27 @@ async function loadEventSnapshot(): Promise<EventSnapshot> {
 }
 
 export function useEventMap(enabled = true) {
-  const [eventMap, setEventMap] = useState<Record<number, string>>({});
-  const [events, setEvents] = useState<EventRow[]>([]);
-  const [loading, setLoading] = useState(false);
+  // Starts from the module cache when it's already filled, so a remount shows events at once.
+  const [snapshot, setSnapshot] = useState<EventSnapshot | null>(cachedEventSnapshot);
 
   useEffect(() => {
-    if (!enabled) {
-      setEventMap({});
-      setEvents([]);
-      setLoading(false);
-      return;
-    }
-
+    if (!enabled || snapshot) return;
     let cancelled = false;
-    if (cachedEventSnapshot) {
-      setEventMap(cachedEventSnapshot.eventMap);
-      setEvents(cachedEventSnapshot.events);
-      setLoading(false);
-      return;
-    }
-
-    setLoading(true);
-    void loadEventSnapshot().then((snapshot) => {
-      if (cancelled) {
-        return;
-      }
-      setEventMap(snapshot.eventMap);
-      setEvents(snapshot.events);
-      setLoading(false);
+    void loadEventSnapshot().then((loaded) => {
+      if (!cancelled) setSnapshot(loaded);
     });
-
     return () => {
       cancelled = true;
     };
-  }, [enabled]);
+  }, [enabled, snapshot]);
 
-  return { eventMap, events, loading };
+  if (!enabled) return { eventMap: NO_EVENT_MAP, events: NO_EVENTS, loading: false };
+  return {
+    eventMap: snapshot?.eventMap ?? NO_EVENT_MAP,
+    events: snapshot?.events ?? NO_EVENTS,
+    loading: !snapshot,
+  };
 }
+
+const NO_EVENT_MAP: Record<number, string> = {};
+const NO_EVENTS: EventRow[] = [];
