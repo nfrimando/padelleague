@@ -7,7 +7,6 @@ import {
   partnerIdOf,
   type PairRow,
 } from "./pairs";
-import { notifySignupPaymentRequired } from "@/lib/email/notifications/signupPaymentRequired";
 import { notifySignupAccepted } from "@/lib/email/notifications/signupAccepted";
 import { notifyPartnerLeft } from "@/lib/email/notifications/partnerLeft";
 
@@ -126,7 +125,7 @@ export async function applySignupStatus({
   }
 
   // Status emails, one recipient at a time.
-  if (status === "pending_payment" || status === "accepted") {
+  if (status === "accepted") {
     for (const row of signups) {
       if (row.player_id == null) continue;
       if (statusBefore.get(row.id) === status) continue;
@@ -148,15 +147,9 @@ export async function applySignupStatus({
         eventName,
       };
 
-      if (status === "pending_payment") {
-        await notifySignupPaymentRequired(notifyData).catch((err) =>
-          console.error("[email] notifySignupPaymentRequired failed:", err),
-        );
-      } else {
-        await notifySignupAccepted(notifyData).catch((err) =>
-          console.error("[email] notifySignupAccepted failed:", err),
-        );
-      }
+      await notifySignupAccepted(notifyData).catch((err) =>
+        console.error("[email] notifySignupAccepted failed:", err),
+      );
     }
   }
 

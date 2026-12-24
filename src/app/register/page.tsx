@@ -637,22 +637,13 @@ export default function RegisterPage() {
                 className={`mx-auto flex w-fit items-center gap-2 border px-4 py-2 rounded-lg text-sm font-bold ${signupStatusBadgeClass(signupStatus)}`}
               >
                 {signupStatusLabel(signupStatus)}
-                {signupStatus !== "pending_payment" && (
-                  <> for {selectedEvent ? eventLabel(selectedEvent) : "this event"}</>
-                )}
+                <> for {selectedEvent ? eventLabel(selectedEvent) : "this event"}</>
               </div>
-              {signupStatus === "pending_payment" && (
-                <p className="text-white/60 text-sm">
-                  Your application was accepted. Please complete payment to confirm your spot.
-                </p>
-              )}
               <Link
                 href="/dashboard"
                 className="mt-3 block text-[#00C8DC] text-sm font-bold hover:underline"
               >
-                {signupStatus === "pending_payment"
-                  ? "Go to dashboard to pay →"
-                  : "Go to your dashboard →"}
+                Go to your dashboard →
               </Link>
             </div>
           )}

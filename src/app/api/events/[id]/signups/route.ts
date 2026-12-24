@@ -104,6 +104,8 @@ export async function GET(
     status: EventSignupStatus;
     looking_for_partner: boolean;
     pair: PairPartnerView | null;
+    /** an admin has recorded a payment for this signup */
+    paid: boolean;
   } | null = null;
   let viewerIncomingInvite: PairPartnerView | null = null;
 
@@ -124,7 +126,17 @@ export async function GET(
       ) ?? null;
 
     if (viewerRow) {
+      let viewerPaid = false;
+      if (event.requires_payment) {
+        const { count } = await serviceClient
+          .from("payments")
+          .select("signup_id", { count: "exact", head: true })
+          .eq("signup_id", viewerRow.id)
+          .eq("status", "paid");
+        viewerPaid = (count ?? 0) > 0;
+      }
       viewerSignup = {
+        paid: viewerPaid,
         id: viewerRow.id as string,
         status: viewerRow.status as EventSignupStatus,
         looking_for_partner: Boolean(viewerRow.looking_for_partner),

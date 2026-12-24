@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 
 // Small "i" affordance with a hover/tap tooltip. Hover alone never fires on touch,
 // so the icon is a real button that toggles the bubble as well.
-// Pass `children` to use any other element as the trigger (e.g. the ladder cushion shield).
+// Pass `children` to use any other element as the trigger.
 export default function InfoTooltip({
   text,
   label = "More info",

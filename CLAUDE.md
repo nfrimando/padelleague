@@ -10,7 +10,7 @@ We are revamping the app **page by page** in place (not a rewrite). For each pag
 
 ## Data Model
 
-Core tables: `players`, `matches`, `match_teams`, `match_sets`, `match_player_ratings`, `player_rating_events`, `events`, `signups_events`, `signups_players`, `player_claims`, `payments`, `payments_paymongo`, `webhook_events`, `admin_users`.
+Core tables: `players`, `matches`, `match_teams`, `match_sets`, `match_player_ratings`, `player_rating_events`, `events`, `signups_events`, `signups_players`, `player_claims`, `payments`, `admin_users`. (`payments_paymongo`, `webhook_events` and the `ladder_*` tables are legacy, kept until a contract drop.)
 
 - Players link to auth via `players.email = auth.user.email`
 - Match structure: `matches` → `match_teams` (team 1 & 2) → each team has `player_1_id` + `player_2_id`
@@ -20,6 +20,8 @@ Core tables: `players`, `matches`, `match_teams`, `match_sets`, `match_player_ra
 - Court map sites: `venues.parent_venue_id` makes a venue a *site* (second location) of a club: one tile/page per club, a map pin per site, league stats roll up (`get_venue_league_stats`). Never show booking or directions: the league is independent of the clubs.
 - Court map community: `venue_reviews` (one per user per venue, live, admins hide), `venue_photos` (pending until approved; files in storage bucket `venue-photos`), `venue_submissions.proposed` (structured field changes). Public writes go through `/api/courts/*` server routes; `user_id` is never exposed.
 - Admin access is checked against the `admin_users` table
+- Event signups: **Approve** (`signups_events.status` `applied` → `accepted`) and **Mark paid** (a `payments` row with `status='paid'`) are independent admin marks, recorded by hand. There is no online payment. Legacy `pending_payment` means approved and unpaid; treat it like `accepted`.
+- The ladder is retired: its code is in `archive/ladder/` (outside the build; see its README). Don't import from it.
 
 ## Player Rating Events Ledger
 
@@ -65,11 +67,11 @@ This rewards dominant wins (6-0 6-0) over squeaky wins (7-6 7-6).
 - `/players` — every player as a "trading card", with search (`?q=`) and sort (`?sort=`: on fire = 30-day rating gain (default; podium for the top 3), recently active, top rated, win %, most matches, streak, new faces); stats from the `get_player_cards` RPC. Replaced the old `/leaderboard`, which now redirects to `/players?sort=rating`
 - `/players/[id]` — player profile: hero, full rating chart, partners, rivalries, match history
 - `/matches` — every match as a month heat calendar (default; `?month=&day=`) or a day-grouped feed (`?view=feed`, Upcoming pinned on top), with event / type / player filters (`?event=&type=&players=`; 2 players show head to head)
-- `/events` — open/live/upcoming events as featured cards, then every past event by year (matches, players, most-wins leader). `/events/[event_id]`: hero, signup + payment while open, stats, per-event standings, latest matches, roster. Events are created in Admin › Events (no member proposals)
+- `/events` — open/live/upcoming events as featured cards, then every past event by year (matches, players, most-wins leader). `/events/[event_id]`: hero, signup (plus a pay-the-organizer note once approved) while open, stats, per-event standings, latest matches, roster. Events are created in Admin › Events (no member proposals)
 - `/courts` — every padel club in the PH: a MapLibre street map (OpenFreeMap) beside club tiles (league favourites first); clicking a tile or pin focuses the club on the map and opens a card linking to its page (`?club=&site=`); collapsed filters (`?q=&region=&status=&cover=&color=&sort=`). `/courts/[venue_id]`: venue page with league stats at the club, best records, latest matches, photos, reviews, facts and suggest-an-edit. Admins edit everything in Admin › Courts. Runbook: `docs/courts.md`
 - `/dashboard` — authenticated player dashboard
 - `/join` — new member application or profile claim
-- `/admin` — admin panel (gated by `admin_users` table)
+- `/admin` — admin panel (gated by `admin_users` table): Matches · Players · Events · Courts, plus Requests when something is pending (`?tab=…&match=|event=`). Built from `src/components/admin/ui.tsx` (`Sheet`, `Field`, `MoreOptions`, `Segmented`, `ConfirmButton`, `adminFetch`): ask only what's required, prefill defaults, fold optional fields. Match result logic lives in `src/app/api/admin/matches/_lib/`
 
 ## Reuse First
 
@@ -109,10 +111,6 @@ Matches:
 Events:
 - `src/lib/useEventStats.ts` — per-event match/player counts and the rosters for standings, from the cached match indexes. Pure helpers in `src/lib/eventStats.ts` (`summarizeEvents`, `eventStandings`, `buildMatchRosters`); display helpers in `src/app/events/eventDisplay.ts` (`displayStatus` derives status from dates — use it instead of raw `events.status`)
 - `src/lib/useEventMap.ts` — shared event id→label lookup (cached in memory, avoid duplicate fetches)
-- `src/lib/useMatchEvents.ts` — event options derived from matches (for filter dropdowns)
-
-Ladder (see `.claude/ladder.md`):
-- Solo ladder: `src/lib/ladder/*` (standings ledger `ladder_standing_events`, queue, cycles). Duo ladder: separate `ladder_duo_*` tables and `src/lib/ladder/ladderDuo*.ts` — never add duo rows to the solo tables.
 
 Courts:
 - `src/lib/courts/data.ts` — server loaders (`getCourtsData`, `getVenue`, `getVenueLeaguePlayers`), cached with tag `courts`; league stats come from `get_venue_league_stats`
@@ -120,9 +118,9 @@ Courts:
 - `src/lib/courts/explore.ts` — list filter/sort/labels; `src/lib/courts/usePlayerVenueRecords.ts` — the signed-in member's W–L per venue
 
 Admin:
-- `src/lib/useLoadedMatchDetails.ts` — loads full match details including pre-ratings for admin tools
-- `src/lib/useMatchRatingPreview.ts` — previews rating impact from set scores before completing a match
-- `src/lib/useScheduledMatches.ts` — list of scheduled matches for admin complete/update tabs
+- `src/components/admin/useAdminLookups.ts` — `useAdminEvents` (+ `invalidateAdminEvents`), `useEventOptions`, `useVenueNames`, `usePlayerOptions`
+- `src/components/admin/matches/matchForm.ts` — pure score parsing, rating preview and new-match defaults
+- After admin writes call `invalidateMatchCaches` (`useMatchIndex.ts`) / `invalidatePlayerCards` so lists refresh
 
 ## Coding Principles
 

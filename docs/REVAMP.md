@@ -41,9 +41,19 @@ Until a page or domain has been revamped, the existing rules in `CLAUDE.md` stil
 
 ## Status
 
-**Next up:** apply the privacy **contract** migration (`20261224000002`) once the privacy code is deployed (see *0. Privacy lockdown*), then the Membership flows (page 6). The setup schema baseline is still open.
+**Next up:** deploy the admin overhaul (13). Apply the privacy **contract** migration (`20261224000002`) once the privacy code is deployed (see *0. Privacy lockdown*), then the Membership flows (page 6). The setup schema baseline is still open.
 
-**Navbar note:** the nav is Players, Matches, Events and Courts (Events came back on 2026-12-24). Ladder (8), Predict (9) and Tools (10) are reachable only by URL or from the dashboard. Each of their reviews should decide whether the page keeps an entry point, moves elsewhere or is removed.
+**To do (open items, oldest first):**
+- [ ] **Deploy** the admin overhaul (13). Until then prod runs the old code: approved-but-unpaid players see a plain "Accepted".
+- [ ] **Fix the 2 stale past "scheduled" matches** (e.g. Nov 27 and Dec 2) from Admin › Matches › Needs result: enter the result, forfeit or cancel.
+- [ ] **Contract cleanup (after deploy, by hand, never `db push`):** drop `payments_paymongo`, `webhook_events` (if only PayMongo used it) and the `pending_payment` check value; drop the 16 `ladder_*` tables and RPCs, `players.is_ladder_opt_in` and the ladder notification types; drop `event_proposals`.
+- [ ] **Vercel:** remove the `PAYMONGO_*` env vars (user step).
+- [ ] **Privacy contract migration** `20261224000002` once the privacy code is deployed (see 0).
+- [ ] **Bug:** the `recruit_invitation` email preference never saves (missing from `VALID_NOTIF_TYPES` in `api/players/profile`). Fix in Membership (6) or Dashboard (7).
+- [ ] Exercise the admin write flows (Matches, Players, Events roster, Courts) against prod as an admin.
+- [ ] Setup: snapshot the prod schema baseline.
+
+**Navbar note:** the nav is Players, Matches, Events and Courts (Events came back on 2026-12-24). The ladder (8) is retired. Predict (9) and Tools (10) are reachable only by URL or from the dashboard. Each of their reviews should decide whether the page keeps an entry point, moves elsewhere or is removed.
 
 ## Progress log
 - 2026-12-23: Inventory done; decided on a page-by-page, in-place revamp. Created this doc.
@@ -60,6 +70,7 @@ Until a page or domain has been revamped, the existing rules in `CLAUDE.md` stil
 - 2026-12-24: **Page 11 (`/courts`) phase 1 of 4 done.** Simpler list with collapsed filters, a page per venue (`/courts/[venue_id]`), league stats per club (`matches.venue_id`, migration `20261225000000`, applied), a courts passport for members and `/matches?venue=`. Phases 2–4 (Admin › Courts, reviews, photos + structured suggestions) are next.
 - 2026-12-24: **`/courts` follow-up.** Play Padel Pavilion is a *site* of the Greenfield club (`venues.parent_venue_id`, migration `20261225000003`): one club, two pins, stats roll up. The SVG map became a MapLibre street map (OpenFreeMap dark, one colour for every club, clusters); tiles and pins focus the club on the map and open a card whose main action is the club page. Court-colour backdrops replaced by one brand backdrop. Booking and directions removed (the league is independent of the clubs). New surface colour: Terracotta.
 - 2026-12-24: **Page 11 (`/courts`) done.** Phases 2–4: Admin › Courts (venue + court editor, Maps-link coordinates, review queue with field diffs, match-venue linking), reviews with admin hide, photo uploads and structured suggestions with admin approval. Migrations `20261225000001`/`…02` applied; e2e checked against prod with a throwaway user (22/22), admin write flows not yet exercised by an admin.
+- 2026-12-24: **Page 13 (`/admin`) done, and the ladder (8) retired.** Admin rebuilt from scratch: Matches · Players · Events · Courts, plus Requests when something is pending. Ladder code moved to `archive/ladder/` (outside the build; tables kept). PayMongo removed: approval and payment are two separate admin marks. Data step and contract items pending (see 13).
 - 2026-12-24: **Navbar no longer shifts between tabs** (`SiteHeader`). Links are `<Link>` (client navigation keeps the cached auth state, so the account slot doesn't flash a placeholder). On desktop the bar is a 3-column grid with the links centred, and every tab has a transparent underline so the active one doesn't move. The account slot has a fixed height.
 
 ---
@@ -213,7 +224,7 @@ The order is public pages, then member flows, then admin. The tables listed are 
     - The latest 6 matches, with a link to `/matches?event=<id>&view=feed`.
     - The roster shows only until the event is completed.
     - About + rating details. `notes` stays private.
-  - **Removed from the detail page** (Admin › Events already does all of it): the inline edit modal, delete, publish/unpublish and draft banners, the creator signup manager (status selects, pending invites, break-up-pair) and "Created by". Admins get a "Manage in admin" link (`/admin?tab=EVENTS`).
+  - **Removed from the detail page** (Admin › Events already does all of it): the inline edit modal, delete, publish/unpublish and draft banners, the creator signup manager (status selects, pending invites, break-up-pair) and "Created by". Admins get a "Manage in admin" link (`/admin?tab=events&event=ID`).
   - **API trims:** `PATCH`/`DELETE /api/events/[id]` and `PATCH /api/events/[id]/signups/[signupId]` were deleted (only the old page used them). `GET /api/events/[id]` shows drafts to admins only. `GET .../signups` lost the creator/manager branch: admins see the roster even when it's hidden.
 - **Data notes (no schema change this round):**
   - `event_proposals` has no code. Drop it in a later contract migration.
@@ -248,7 +259,7 @@ The order is public pages, then member flows, then admin. The tables listed are 
 - **Known issues:** too much on one page. Decide which sections earn their place.
 - **Decisions:** —
 
-### 8. [ ] `/ladder` Solo and duo ladder
+### 8. [x] `/ladder` Solo and duo ladder
 - **Files:** `ladder/page.tsx` (9) → `LadderView` (606), `LadderDuoView` (296), `LadderDuoPanel` (514), `LadderQueuePanel` (342), plus `LadderOptInBanner`, `LadderResultsPanel` and `LadderTierBadge`. Logic is in `src/lib/ladder/*` (22 files), `ladderData.ts` and `ladderDuoData.ts`. See `.claude/ladder.md`.
 - **Tables:** 16 `ladder_*` tables, and RPCs for queue join, create and cancel. Solo and duo are **duplicated**:
 
@@ -264,7 +275,8 @@ The order is public pages, then member flows, then admin. The tables listed are 
 - **Known issues:**
   - The API routes are mirrored too: `/api/ladder/queue/*` vs `/api/ladder/duo-queue/*`, plus the admin equivalents.
   - Look at a single "ladder entry" (1 or 2 players) model.
-- **Decisions:** —
+- **Decisions (2026-12-24, user):** **retired, whole feature.** Admin tabs, `/ladder` (redirects to `/players`), the match-route hooks, dashboard bits, opt-in toggles and ladder emails are gone. The code lives in `archive/ladder/` (excluded from tsconfig, eslint and vitest) with a README covering concepts, tables and how to restore it. The 16 `ladder_*` tables stay as read-only history. Left in place: `players.is_ladder_opt_in`, the ladder notification-preference rows and `public/ladder/*.png` (old emails link to them).
+  - **Contract later:** drop the `ladder_*` tables and RPCs, `is_ladder_opt_in`, and the ladder notification types.
 
 ### 9. [ ] `/predict` Match predictions
 - **Files:** `predict/page.tsx` (449), `PredictMatchCard` (656), `PredictorLeaderboard` (106), `ConfirmPredictionModal`, `rewardDisplay.ts`. Logic is in `src/lib/predictions`, `src/lib/rewards/v1`.
@@ -301,24 +313,24 @@ The order is public pages, then member flows, then admin. The tables listed are 
 - **Files:** `reset-password/page.tsx` (166). No tables.
 - **Decisions:** —
 
-### 13. [ ] `/admin` Admin panel (review tab by tab)
-- **Files:** `admin/page.tsx` (502), `src/components/admin/*`
-- **Known issues:** 12+ tabs in one page, and several tab components are 500–1600 lines.
-- Sub-checklist:
-  - [ ] **Matches:**
-    - ScheduleMatchTab (548)
-    - CompleteMatchTab (708)
-    - **UpdateMatchTab (1367)**
-    - ReviseScoreTab (774)
-    - APIs: `admin/matches/[matchId]/update` (**1003**) and `.../revise` (759) hold heavy business logic.
-  - [ ] **Events:** **EventsTab (1591)**. APIs: `admin/events`, `admin/signups`, `admin/signups/pair`.
-  - [ ] **Members:**
-    - MembersTab (601), CreatePlayerTab (216), EditPlayerTab (341)
-    - APIs: `admin/membership-applications`, `admin/player-claims`, `admin/players/*`
-  - [ ] **Ladder:**
-    - LadderCyclesTab (481), LadderStartCyclePanel (729), LadderDuosTab (710), LadderQueueTab (650), LadderRouletteTab (464)
-    - Its logic is in the ladder (8) review.
-- **Decisions:** —
+### 13. [x] `/admin` Admin panel
+- **Was:** 13 tabs in ~10k lines (4 match tabs, 3 player tabs, a 1,591-line Events tab, Courts, 4 ladder tabs), light-mode first, status dropdowns and "Calculate" buttons.
+- **Decisions (2026-12-24, user):** the admin's job is to set matches, players, courts and events. Ask only what's required, prefill smart defaults, fold optional fields away. Keep the membership inbox and event draft/publish. Remove resend-emails, manual add/pair in events and bulk status selects. Retire the ladder (8). Signups get two independent admin marks, **Approve** and **Mark paid**, recorded by hand; **PayMongo removed**.
+- **Done:**
+  - **Shell** (`src/components/admin/AdminShell.tsx`, `ui.tsx`): tabs Matches · Players · Events · Courts, plus Requests (n) when something is pending. `?tab=matches|players|events|courts|requests` with `&match=` / `&event=` deep links; legacy values (`SCHEDULE_MATCH`, `EVENTS`, `MEMBERS`, …) still land. Forms open in a `Sheet` (right drawer on desktop, bottom sheet on mobile).
+  - **Matches** (`src/components/admin/matches/`): sections Needs result (past scheduled, oldest first) · Upcoming · Results (player search, event filter). New match: 4 players with type-ahead and win probability, date (today), venue / event / type prefilled from the live event and last used (`localStorage`); time and YouTube folded; "Already played?" takes the score and records it in one go. Match sheet: Enter result (3rd set only on 1–1, live rating preview), Edit score (only when it's the latest match for all 4; reason shown otherwise), details, players (not on completed), forfeit / cancel / delete. `semis` is now accepted.
+  - **Server:** `admin/matches/_lib/` (`matchInput`, `matchTeams`, `recordResult`, `reviseEligibility`). `update` is a thin dispatcher; `create` takes optional `sets`; `revise` has a GET eligibility check. Status `assigned` dropped. Deleted unused routes: `matches/[id]/ratings`, `resend-emails`, `admin/ratings` (integrity), `resolve-predictions`, `players/[id]/verify`, `signups/pair`, the manual-add `POST admin/signups`.
+  - **Players:** list + sheet. New player needs name and starting rating (prefilled 3.00, the prod median/mode); nickname defaults to the first name; photo folded. Changing a rating warns that it rewrites the `initial_rating` event.
+  - **Requests:** claims and applications in one inbox (approve applications with a starting rating). No History toggle: both endpoints return pending items only.
+  - **Events:** list (drafts/live/upcoming, past) + sheet. New events need name and start date and save as drafts; fee, signups and page content are folded. Empty fee = free (`requires_payment=false`). `status` is derived from the dates on save. Publish/unpublish and open/close signups are buttons. Roster: pairs grouped, Approve / Decline / Restore, Mark paid (amount = fee, method remembered) and Undo paid.
+  - **Payments:** `POST admin/signups/[id]/payment` records a paid `payments` row without touching status, and still sends the player's receipt email. Public side: approved + unpaid shows "Approved · pay the organizer" with `events.payment_instructions` (`PaymentNote`). Deleted `/api/payments/create-link`, `/api/payments/webhook`, `PendingPaymentPanel`, `DashboardBanner` and the `paymentCompleted` / `signupPaymentRequired` emails. Unpaid signups no longer lock the dashboard, tools or recalibration.
+  - Caches: `invalidateMatchCaches`, `invalidatePlayerCards`, `invalidateAdminEvents` after admin writes.
+  - Tests: `adminMatchForm.test.ts` (score parsing, 3rd-set rule, defaults).
+- **Pending:**
+  - ~~**Data step:**~~ done 2026-12-24: 13 `pending_payment` signups moved to `accepted` in prod (accepted 40 → 53, 0 `pending_payment` left). No emails sent.
+  - **Contract later:** drop `payments_paymongo`, `webhook_events` (if only PayMongo used it) and the `pending_payment` check value; remove `PAYMONGO_*` env vars from Vercel; drop `event_proposals`.
+  - Fix the 2 stale past "scheduled" matches from Needs result.
+  - Admin write flows not yet exercised against prod by an admin.
 
 ### 14. [ ] Shared chrome: header, navigation, emails
 - **Files:** `src/components/SiteHeader.tsx`, `src/app/layout.tsx`, `src/lib/email/*`
@@ -333,8 +345,8 @@ The order is public pages, then member flows, then admin. The tables listed are 
 ## Cross-cutting notes
 
 These are things no single page owns. Resolve each one during the page in brackets, or as its own item when it comes up.
-- **Payments split by provider:** `payments` vs `payments_paymongo` → *(13 Admin › Events; deferred from 5)*
-- **Ladder solo/duo duplication**, in tables, routes and lib → *(8 Ladder)*
+- ~~**Payments split by provider**~~ → PayMongo removed in 13; `payments_paymongo` waits for the contract drop.
+- ~~**Ladder solo/duo duplication**~~ → ladder retired in 8.
 - **Identity:** players link to auth by `email`, and `admin_users` is a separate table. Consider `players.auth_user_id` and an admin role → *(6 Membership / 13 Admin)*
 - **`signups_*` naming is confusing:** `signups_players` means membership applications → *(6)*
 - **Champions aren't stored anywhere.** Matches can't tell who won an event (see 5). Add an explicit record if we want champions on events, players or home.
@@ -342,9 +354,8 @@ These are things no single page owns. Resolve each one during the page in bracke
 - **Data access spread out:** ~22 page/component files call Supabase directly. Move those queries into data modules when the page is reviewed.
 - **Duplicate / legacy code:**
   - `src/lib/ratingCalculator.ts` vs `src/lib/ratings/v3/*`
-  - `matchRatingPreview.ts` vs `useMatchRatingPreview.ts`
   - 9 separate `createClient(` call sites
-- **Tests:** only 12 test files. Add tests around logic before changing it: rating, ladder, payments webhook.
+- **Tests:** only 12 test files. Add tests around logic before changing it: rating, payments.
 - **Rating ledger:** `player_rating_events` is good. Keep it as the model for other ledgers.
 - **`players.created_at` is not a join date.** Every row is from the 2026-04-11 import, while matches date back to 2024-07. Use the first completed match, or add a real `joined_at`, for anything about when people joined.
 - **Player privacy (members-only identity):** see *0. Privacy lockdown*. Select only `PUBLIC_PLAYER_COLUMNS` from `players` in browser code, and get names/photos through `usePlayerDirectory` / `applyPlayerIdentity`.

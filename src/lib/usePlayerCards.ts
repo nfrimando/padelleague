@@ -86,6 +86,11 @@ function loadPlayerCards(): Promise<PlayerCardsMap> {
   return cached;
 }
 
+/** Drops the cached cards so the next mount refetches (after an admin write). */
+export function invalidatePlayerCards() {
+  cached = null;
+}
+
 /** Card stats for every player, keyed by player_id. */
 export function usePlayerCards(): { cards: PlayerCardsMap; loading: boolean } {
   const [state, setState] = useState<{ cards: PlayerCardsMap; loading: boolean }>(

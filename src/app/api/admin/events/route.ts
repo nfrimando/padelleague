@@ -15,6 +15,25 @@ function parseRestrictions(value: unknown): EventRestrictions | null {
   return Object.keys(restrictions).length > 0 ? restrictions : null;
 }
 
+/**
+ * The stored `status` follows the dates (displayStatus derives it the same way), so admins never
+ * set it by hand. `today` is the league's local date.
+ */
+function statusFromDates(start: string | null, end: string | null): "upcoming" | "ongoing" | "completed" {
+  const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Manila" }).format(new Date());
+  if (end && today > end) return "completed";
+  if (start && today < start) return "upcoming";
+  return start ? "ongoing" : "upcoming";
+}
+
+/** Fee in, `registration_fee` + `requires_payment` out. Empty or 0 = free. */
+function feeFields(value: unknown): Record<string, unknown> | null {
+  if (value === undefined) return null;
+  const fee = typeof value === "number" && Number.isFinite(value) && value > 0 ? value : null;
+  // registration_fee is NOT NULL; a free event keeps whatever is stored and just stops asking.
+  return fee ? { registration_fee: fee, requires_payment: true } : { requires_payment: false };
+}
+
 /** GET /api/admin/events — list all events */
 export async function GET(request: Request) {
   const authResult = await getAuthorizedAdminClient(request);
@@ -39,8 +58,8 @@ export async function GET(request: Request) {
   return NextResponse.json({ events: data });
 }
 
-/** POST /api/admin/events — create an event
- *  Body: { name?, event_type?, start_date, end_date, registration_fee?, registration_status?, status?, restrictions? }
+/** POST /api/admin/events — create an event, as a draft.
+ *  Body: { name, start_date, event_type?, end_date?, registration_fee?, signup_mode?, … }
  */
 export async function POST(request: Request) {
   const authResult = await getAuthorizedAdminClient(request);
@@ -54,43 +73,43 @@ export async function POST(request: Request) {
   }
 
   const startDate =
-    typeof body.start_date === "string" ? body.start_date.trim() : null;
-  const endDate = typeof body.end_date === "string" ? body.end_date.trim() : null;
-
-  if (!startDate || !endDate) {
-    return NextResponse.json(
-      { error: "start_date and end_date are required." },
-      { status: 400 },
-    );
+    typeof body.start_date === "string" && body.start_date.trim() ? body.start_date.trim() : null;
+  if (!startDate) {
+    return NextResponse.json({ error: "start_date is required." }, { status: 400 });
   }
+  // One-day events are the common case: the end date defaults to the start.
+  const endDate =
+    typeof body.end_date === "string" && body.end_date.trim() ? body.end_date.trim() : startDate;
+  if (endDate < startDate) {
+    return NextResponse.json({ error: "The end date can't be before the start date." }, { status: 400 });
+  }
+  const name = typeof body.name === "string" && body.name.trim() ? body.name.trim() : null;
+  if (!name) {
+    return NextResponse.json({ error: "name is required." }, { status: 400 });
+  }
+  const text = (key: string) =>
+    typeof body[key] === "string" && (body[key] as string).trim() ? (body[key] as string).trim() : null;
 
   const insert: Record<string, unknown> = {
-    name: typeof body.name === "string" && body.name.trim() ? body.name.trim() : null,
-    event_type:
-      typeof body.event_type === "string" && body.event_type.trim()
-        ? body.event_type.trim()
-        : "league_season",
+    name,
+    event_type: text("event_type") ?? "open_event",
     start_date: startDate,
     end_date: endDate,
-    signup_deadline: typeof body.signup_deadline === "string" && body.signup_deadline.trim() ? body.signup_deadline.trim() : null,
-    registration_fee:
-      typeof body.registration_fee === "number" && body.registration_fee > 0
-        ? body.registration_fee
-        : 1000,
-    payment_instructions: typeof body.payment_instructions === "string" && body.payment_instructions.trim() ? body.payment_instructions.trim() : null,
-    registration_status:
-      typeof body.registration_status === "string"
-        ? body.registration_status
-        : "open",
-    status: typeof body.status === "string" ? body.status : "upcoming",
-    image_url: typeof body.image_url === "string" && body.image_url.trim() ? body.image_url.trim() : null,
-    description: typeof body.description === "string" && body.description.trim() ? body.description.trim() : null,
-    format: typeof body.format === "string" && body.format.trim() ? body.format.trim() : null,
+    signup_deadline: text("signup_deadline"),
+    ...(feeFields(body.registration_fee) ?? { requires_payment: false }),
+    payment_instructions: text("payment_instructions"),
+    registration_status: body.registration_status === "closed" ? "closed" : "open",
+    status: statusFromDates(startDate, endDate),
+    image_url: text("image_url"),
+    description: text("description"),
+    format: text("format"),
     player_limit: typeof body.player_limit === "number" && body.player_limit > 0 ? body.player_limit : null,
-    notes: typeof body.notes === "string" && body.notes.trim() ? body.notes.trim() : null,
+    notes: text("notes"),
     restrictions: parseRestrictions(body.restrictions),
     signup_mode: parseSignupMode(body.signup_mode) ?? "individual",
-    visibility: "published",
+    is_rated: body.is_rated !== false,
+    // New events start hidden; Publish makes them public.
+    visibility: "draft",
   };
 
   const { supabase } = authResult;
@@ -155,9 +174,9 @@ export async function PATCH(request: Request) {
   if (Object.prototype.hasOwnProperty.call(body, "payment_instructions")) {
     update.payment_instructions = typeof body.payment_instructions === "string" && body.payment_instructions.trim() ? body.payment_instructions.trim() : null;
   }
-  if (typeof body.registration_fee === "number" && body.registration_fee > 0) {
-    update.registration_fee = body.registration_fee;
-  }
+  const fee = feeFields(body.registration_fee);
+  if (fee) Object.assign(update, fee);
+  if (typeof body.is_rated === "boolean") update.is_rated = body.is_rated;
   if (Object.prototype.hasOwnProperty.call(body, "restrictions")) {
     update.restrictions = parseRestrictions(body.restrictions);
   }
@@ -175,6 +194,18 @@ export async function PATCH(request: Request) {
   }
 
   const { supabase } = authResult;
+
+  // Keep the stored status in step with the dates unless the caller set it explicitly.
+  if (update.status === undefined && ("start_date" in update || "end_date" in update)) {
+    const { data: current } = await supabase
+      .from("events")
+      .select("start_date, end_date")
+      .eq("event_id", eventId)
+      .maybeSingle();
+    const start = (update.start_date as string | undefined) ?? (current?.start_date as string | null) ?? null;
+    const end = "end_date" in update ? (update.end_date as string | null) : ((current?.end_date as string | null) ?? null);
+    update.status = statusFromDates(start, end);
+  }
 
   // Reconcile existing signups before the mode actually changes.
   if (nextSignupMode) {

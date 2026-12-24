@@ -26,7 +26,7 @@ export async function notifyNewMemberApplication(applicant: Applicant): Promise<
 
   const displayName = applicant.name ?? applicant.email ?? "Unknown";
   const subject = `New Member Application: ${displayName}`;
-  const adminUrl = `${SITE_URL}/admin?tab=MEMBERS`;
+  const adminUrl = `${SITE_URL}/admin?tab=requests`;
 
   const html = `
     <div style="font-family: sans-serif; max-width: 480px; margin: 0 auto; color: #1a1a1a;">

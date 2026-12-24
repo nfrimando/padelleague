@@ -33,6 +33,7 @@
 , "src/lib/supabase.js"  ],
   "exclude": [
     "node_modules",
+    "archive",
     "playwright.config.ts",
     "vitest.config.ts",
     "src/__tests__/**",

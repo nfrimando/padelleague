@@ -3,13 +3,9 @@ import { getAuthorizedAdminClient } from "@/app/api/admin/_lib/auth";
 import { applySignupStatus } from "@/app/api/events/_lib/signupStatus";
 import type { EventSignupStatus } from "@/lib/eventSignupStatus";
 
-const ALLOWED_SIGNUP_STATUSES: EventSignupStatus[] = [
-  "applied",
-  "pending_payment",
-  "accepted",
-  "waitlisted",
-  "cancelled",
-];
+// Admin marks: approve (accepted), decline (cancelled), or undo back to applied. Payment is
+// recorded separately (./payment) and never changes the status.
+const ALLOWED_SIGNUP_STATUSES: EventSignupStatus[] = ["applied", "accepted", "cancelled"];
 
 /** PATCH /api/admin/signups/:signupId — update signup status
  *  Body: { status, apply_to_partner? }
@@ -49,7 +45,7 @@ export async function PATCH(
     return NextResponse.json(
       {
         error:
-          "status must be one of applied, pending_payment, accepted, waitlisted, cancelled.",
+          "status must be one of applied, accepted, cancelled.",
       },
       { status: 400 },
     );

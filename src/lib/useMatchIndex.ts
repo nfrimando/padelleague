@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { supabase } from "@/lib/supabase";
-import { loadMatchDetails } from "@/lib/matchDetails";
+import { forgetMatchDetails, loadMatchDetails } from "@/lib/matchDetails";
 import { onPlayerDirectoryChange } from "@/lib/usePlayerDirectory";
 import {
   INDEX_MATCH_COLUMNS,
@@ -74,10 +74,32 @@ function loadMatchIndex(): Promise<IndexedMatch[]> {
  * Every match (except `assigned`) as a light row: the base for filtering,
  * grouping and counting on /matches. ~920 rows; cached for the session.
  */
+const indexListeners = new Set<() => void>();
+
+/**
+ * Drops the cached match indexes and match details (all of them, or just `ids`) and tells mounted
+ * `useMatchIndex` hooks to reload. Call after an admin write to matches.
+ */
+export function invalidateMatchCaches(ids?: number[]) {
+  indexPromise = null;
+  playerIndexPromise = null;
+  forgetMatchDetails(ids);
+  indexListeners.forEach((fn) => fn());
+}
+
 export function useMatchIndex() {
   const [matches, setMatches] = useState<IndexedMatch[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [version, setVersion] = useState(0);
+
+  useEffect(() => {
+    const bump = () => setVersion((v) => v + 1);
+    indexListeners.add(bump);
+    return () => {
+      indexListeners.delete(bump);
+    };
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -94,7 +116,7 @@ export function useMatchIndex() {
     return () => {
       active = false;
     };
-  }, []);
+  }, [version]);
 
   return { matches, loading, error };
 }
@@ -153,10 +175,15 @@ export function useMatchDetails(ids: number[]) {
   const [error, setError] = useState<string | null>(null);
   const [identityVersion, setIdentityVersion] = useState(0);
 
-  useEffect(
-    () => onPlayerDirectoryChange(() => setIdentityVersion((v) => v + 1)),
-    [],
-  );
+  useEffect(() => {
+    const bump = () => setIdentityVersion((v) => v + 1);
+    const off = onPlayerDirectoryChange(bump);
+    indexListeners.add(bump); // invalidateMatchCaches
+    return () => {
+      off();
+      indexListeners.delete(bump);
+    };
+  }, []);
 
   useEffect(() => {
     let active = true;

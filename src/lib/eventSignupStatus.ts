@@ -11,8 +11,7 @@ export function signupStatusLabel(status: EventSignupStatus): string {
   switch (status) {
     case "applied":
       return "Applied — Pending Approval";
-    case "pending_payment":
-      return "Payment Required";
+    case "pending_payment": // legacy: approved, not yet paid
     case "accepted":
       return "Accepted";
     case "waitlisted":
@@ -27,7 +26,6 @@ export function signupStatusBadgeClass(status: EventSignupStatus): string {
     case "applied":
       return "bg-amber-500/10 border-amber-500/30 text-amber-300";
     case "pending_payment":
-      return "bg-orange-500/10 border-orange-500/30 text-orange-300";
     case "accepted":
       return "bg-emerald-500/10 border-emerald-500/30 text-emerald-400";
     case "waitlisted":
@@ -81,7 +79,6 @@ export type ViewerSignupStateKind =
   | "closed"
   | "not_signed_up"
   | "applied"
-  | "pending_payment"
   | "accepted"
   | "waitlisted"
   | "invite_received"
@@ -111,6 +108,8 @@ export type ViewerSignupStateInput = {
   incomingInviteFrom: string | null;
   /** formatted fee, e.g. "₱1,200" — null when the event needs no payment */
   feeLabel: string | null;
+  /** an admin has recorded the viewer's payment */
+  paid?: boolean;
 };
 
 export type ViewerSignupState = {
@@ -128,7 +127,6 @@ export type ViewerSignupState = {
 
 const PILL_SLATE = "bg-slate-800 border-slate-700 text-slate-300";
 const PILL_AMBER = "bg-amber-500/10 border-amber-500/30 text-amber-300";
-const PILL_ORANGE = "bg-orange-500/10 border-orange-500/30 text-orange-300";
 const PILL_EMERALD = "bg-emerald-500/10 border-emerald-500/40 text-emerald-400";
 const PILL_CYAN = "bg-[#00C8DC]/10 border-[#00C8DC]/40 text-[#00C8DC]";
 const PILL_VIOLET = LOOKING_FOR_PARTNER_BADGE_CLASS;
@@ -154,6 +152,7 @@ export function describeViewerSignupState(
     pair,
     incomingInviteFrom,
     feeLabel,
+    paid = false,
   } = input;
 
   const suppressed = !registrationOpen || signupDeadlinePassed;
@@ -191,29 +190,16 @@ export function describeViewerSignupState(
 
   if (isLiveSignup(signupStatus)) {
     switch (signupStatus) {
-      case "pending_payment":
-        return {
-          kind: "pending_payment",
-          pillLabel: "Signed Up · Payment Required",
-          pillClass: PILL_ORANGE,
-          headline: feeLabel
-            ? `Your spot is held. Pay ${feeLabel} to confirm it.`
-            : "Your spot is held. Complete payment to confirm it.",
-          sub:
-            signupMode === "paired" && pair?.status === "accepted"
-              ? `Playing with ${partner} — your partner pays separately.`
-              : null,
-          isSignedUp: true,
-          // Paying is always allowed, even after signups close.
-          actionsSuppressed: false,
-          canWithdraw: true,
-        };
+      case "pending_payment": // legacy: approved, not yet paid
       case "accepted":
         return {
           kind: "accepted",
           pillLabel: "You're In",
           pillClass: PILL_EMERALD,
-          headline: "You're confirmed for this event.",
+          headline:
+            feeLabel && !paid
+              ? `You're confirmed. Pay ${feeLabel} to the organizer.`
+              : "You're confirmed for this event.",
           sub:
             signupMode === "paired" && pair?.status === "accepted"
               ? `Playing with ${partner}.`

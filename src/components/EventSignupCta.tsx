@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import PlayerCard from "@/components/PlayerCard";
-import PendingPaymentPanel from "@/components/PendingPaymentPanel";
+import PaymentNote from "@/components/PaymentNote";
 import {
   describeViewerSignupState,
   type ViewerSignupState,
@@ -15,6 +15,8 @@ export type ViewerSignupInfo = {
   status: EventSignupStatus;
   looking_for_partner: boolean;
   pair: PairPartnerView | null;
+  /** an admin has recorded a payment for this signup */
+  paid?: boolean;
 };
 
 type Props = {
@@ -50,8 +52,6 @@ function cardBorderClass(state: ViewerSignupState): string {
   switch (state.kind) {
     case "accepted":
       return "border-emerald-500/40";
-    case "pending_payment":
-      return "border-orange-500/40";
     case "invite_received":
       return "border-[#00C8DC]/40";
     case "solo_looking":
@@ -80,14 +80,11 @@ function partnerChip(status: EventSignupStatus, paid: boolean): {
   label: string;
   cls: string;
 } {
-  if (status === "accepted" && paid) {
+  if ((status === "accepted" || status === "pending_payment") && paid) {
     return { label: "Paid", cls: "bg-emerald-500/10 border-emerald-500/30 text-emerald-400" };
   }
-  if (status === "accepted") {
+  if (status === "accepted" || status === "pending_payment") {
     return { label: "Confirmed", cls: "bg-emerald-500/10 border-emerald-500/30 text-emerald-400" };
-  }
-  if (status === "pending_payment") {
-    return { label: "Unpaid", cls: "bg-orange-500/10 border-orange-500/30 text-orange-300" };
   }
   if (status === "cancelled") {
     return { label: "Withdrawn", cls: "bg-red-500/10 border-red-500/30 text-red-300" };
@@ -121,6 +118,7 @@ export function resolveSignupState(props: {
     registrationOpen: event.registration_status === "open",
     signupDeadlinePassed: deadlinePassed,
     signupStatus: viewerSignup?.status ?? null,
+    paid: viewerSignup?.paid ?? false,
     lookingForPartner: viewerSignup?.looking_for_partner ?? false,
     pair: viewerSignup?.pair
       ? {
@@ -270,15 +268,16 @@ export default function EventSignupCta({
         </p>
       )}
 
-      {/* Payment sits inside the card so there's one place to act. */}
-      {state.kind === "pending_payment" && viewerSignup?.id && (
-        <PendingPaymentPanel
-          signupId={viewerSignup.id}
-          eventLabel={event.name ?? `Event #${event.event_id}`}
-          registrationFee={event.registration_fee}
-          paymentInstructions={event.payment_instructions}
-        />
-      )}
+      {/* Approved but no payment recorded yet: how to pay the organizer. */}
+      {state.kind === "accepted" &&
+        event.requires_payment &&
+        (event.registration_fee ?? 0) > 0 &&
+        !viewerSignup?.paid && (
+          <PaymentNote
+            registrationFee={event.registration_fee}
+            paymentInstructions={event.payment_instructions}
+          />
+        )}
 
       {/* Actions */}
       {state.kind === "invite_received" && viewerIncomingInvite && !state.actionsSuppressed && (
@@ -395,8 +394,7 @@ export default function EventSignupCta({
 
       {(state.kind === "applied" ||
         state.kind === "accepted" ||
-        state.kind === "waitlisted" ||
-        state.kind === "pending_payment") && (
+        state.kind === "waitlisted") && (
         <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-2">
           {isPaired && confirmedPartner && !state.actionsSuppressed && (
             <button
@@ -410,8 +408,7 @@ export default function EventSignupCta({
           )}
           {isPaired &&
             !confirmedPartner &&
-            !state.actionsSuppressed &&
-            state.kind !== "pending_payment" && (
+            !state.actionsSuppressed && (
               <button
                 type="button"
                 disabled={busy}
@@ -445,7 +442,6 @@ type StickyBarProps = {
   onSignupSolo: () => void;
   onOpenPartnerPicker: () => void;
   onAcceptInvite: (pairId: string) => void;
-  onScrollToCard: () => void;
 };
 
 /**
@@ -460,7 +456,6 @@ export function EventSignupStickyBar({
   onSignupSolo,
   onOpenPartnerPicker,
   onAcceptInvite,
-  onScrollToCard,
 }: StickyBarProps) {
   let action: { label: string; run: () => void; cyan?: boolean } | null = null;
 
@@ -475,8 +470,6 @@ export function EventSignupStickyBar({
       signupMode === "paired"
         ? { label: "Sign Up With a Partner", run: onOpenPartnerPicker }
         : { label: "Sign Me Up", run: onSignupSolo };
-  } else if (state.kind === "pending_payment") {
-    action = { label: "Pay Now", run: onScrollToCard };
   } else if (state.kind === "solo_looking" && !state.actionsSuppressed) {
     action = { label: "Invite a Partner", run: onOpenPartnerPicker };
   }

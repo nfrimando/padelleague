@@ -13,7 +13,7 @@ import type { PlayerSortKey } from "./playerSort";
 
 type PodiumSort = Exclude<PlayerSortKey, "active">;
 
-// Same gold / silver / bronze as the ladder podium (LadderResultsPanel).
+// Gold / silver / bronze medal colours.
 const MEDALS = [
   {
     label: "1st",

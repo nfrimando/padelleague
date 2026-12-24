@@ -58,10 +58,12 @@ export default function VenueEditor({
   venueId,
   data,
   onSaved,
+  onDeleted,
 }: {
   venueId: string | null;
   data: CourtsAdminData;
   onSaved: (venueId: string | null) => Promise<void>;
+  onDeleted: () => Promise<void>;
 }) {
   const venue = venueId ? data.venues.find((v) => v.venue_id === venueId) ?? null : null;
   const initial = useMemo(() => (venue ? venueToForm(venue) : EMPTY_FORM), [venue]);
@@ -285,6 +287,85 @@ export default function VenueEditor({
           onSaved={() => onSaved(venue.venue_id)}
         />
       )}
+      {venue && (
+        <DeleteVenue
+          venueId={venue.venue_id}
+          name={venue.name}
+          courts={data.courts.filter((c) => c.venue_id === venue.venue_id).length}
+          photos={data.photos.filter((p) => p.venue_id === venue.venue_id).length}
+          reviews={data.reviews.filter((r) => r.venue_id === venue.venue_id).length}
+          hasSites={hasSites}
+          onDeleted={onDeleted}
+        />
+      )}
+    </div>
+  );
+}
+
+/** For mistakes only (a duplicate, a test). A club that shut down is marked Closed instead. */
+function DeleteVenue({
+  venueId, name, courts, photos, reviews, hasSites, onDeleted,
+}: {
+  venueId: string;
+  name: string;
+  courts: number;
+  photos: number;
+  reviews: number;
+  hasSites: boolean;
+  onDeleted: () => Promise<void>;
+}) {
+  const [confirming, setConfirming] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const parts = [
+    courts && `${courts} court${courts === 1 ? "" : "s"}`,
+    reviews && `${reviews} review${reviews === 1 ? "" : "s"}`,
+    photos && `${photos} photo${photos === 1 ? "" : "s"}`,
+  ].filter(Boolean);
+
+  async function remove() {
+    setBusy(true);
+    setError(null);
+    try {
+      await courtsAdmin(`/venues/${venueId}`, "DELETE");
+      await onDeleted();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Delete failed.");
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className="rounded-xl border border-rose-500/20 p-4">
+      <h3 className="text-sm font-semibold text-slate-200">Delete venue</h3>
+      <p className="mt-1 text-xs text-slate-400">
+        Only for a venue added by mistake. If the club shut down, set Status to Closed instead so its page and history stay.
+        {hasSites && " This club has sites, so delete or move them first."}
+      </p>
+      {!confirming ? (
+        <button type="button" onClick={() => setConfirming(true)} disabled={hasSites}
+          className="mt-3 inline-flex items-center gap-1.5 rounded-lg border border-rose-500/30 px-3 py-1.5 text-xs font-medium text-rose-300 hover:bg-rose-500/10 disabled:cursor-not-allowed disabled:opacity-40">
+          <Trash2 className="h-3.5 w-3.5" /> Delete {name}…
+        </button>
+      ) : (
+        <div className="mt-3 space-y-2">
+          <p className="text-xs text-rose-200">
+            This deletes {name}{parts.length ? ` with its ${parts.join(", ")}` : ""}, its history and former names. It can&apos;t be undone.
+          </p>
+          <div className="flex flex-wrap gap-2">
+            <button type="button" onClick={() => void remove()} disabled={busy}
+              className="rounded-lg bg-rose-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-rose-500 disabled:cursor-not-allowed disabled:opacity-50">
+              {busy ? "Deleting…" : "Delete for good"}
+            </button>
+            <button type="button" onClick={() => { setConfirming(false); setError(null); }} disabled={busy}
+              className="rounded-lg px-3 py-1.5 text-xs text-slate-400 hover:text-white disabled:cursor-not-allowed">
+              Cancel
+            </button>
+          </div>
+        </div>
+      )}
+      {error && <p className="mt-2 text-xs text-rose-400">{error}</p>}
     </div>
   );
 }

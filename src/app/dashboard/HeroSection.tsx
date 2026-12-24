@@ -9,9 +9,6 @@ import { COUNTRY_LIST } from "@/lib/countries";
 import EditProfileModal from "@/components/EditProfileModal";
 import EditScheduleModal from "@/app/dashboard/EditScheduleModal";
 import RecalibrationRequestModal from "@/app/dashboard/RecalibrationRequestModal";
-import PendingPaymentPanel from "@/components/PendingPaymentPanel";
-import { tierIconSrc, StarBadge } from "@/components/LadderTierBadge";
-import { useCurrentLadderStanding } from "@/lib/useCurrentLadderStanding";
 import type { Event, Player } from "@/lib/types";
 import type { DashboardStats } from "@/lib/useDashboardStats";
 
@@ -44,9 +41,6 @@ type Props = {
   onRegister: (eventId: number) => void;
   registering: boolean;
   loading: boolean;
-  payingSignupId: string | null;
-  onPayingSignupIdChange: (id: string | null) => void;
-  onRefreshSignups: () => void;
   showEditProfile?: boolean;
   adminTargetPlayerId?: number;
   onPlayerSaved?: (player: Player) => void;
@@ -74,9 +68,9 @@ const STATUS_STYLES: Record<
     dot: "bg-amber-300",
   },
   pending_payment: {
-    label: "Payment Required",
-    cls: "bg-orange-500/10 border-orange-500/30 text-orange-300",
-    dot: "bg-orange-300",
+    label: "Accepted",
+    cls: "bg-emerald-500/10 border-emerald-500/30 text-emerald-400",
+    dot: "bg-emerald-400",
   },
   accepted: {
     label: "Accepted",
@@ -161,9 +155,6 @@ export default function HeroSection({
   onRegister,
   registering,
   loading,
-  payingSignupId,
-  onPayingSignupIdChange,
-  onRefreshSignups,
   showEditProfile = false,
   adminTargetPlayerId,
   onPlayerSaved,
@@ -175,11 +166,6 @@ export default function HeroSection({
   const [recalModalOpen, setRecalModalOpen] = useState(false);
   const [hasSchedule, setHasSchedule] = useState<boolean | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
-  const paymentPanelRef = useRef<HTMLDivElement>(null);
-  const { standing: ladderStanding } = useCurrentLadderStanding(
-    String(player.player_id),
-  );
-
   useEffect(() => {
     if (!showEditProfile) return;
     void (async () => {
@@ -221,13 +207,9 @@ export default function HeroSection({
   }
 
   const signedUpEventIds = new Set(signups.map((s) => s.event_id));
-  const pendingPaymentSignup =
-    signups.find((s) => s.status === "pending_payment") ?? null;
-  const hasPendingPayment = pendingPaymentSignup !== null;
-  // Hide played chips when any signup is pending payment — pay now takes priority
-  const playedOnlyEventIds = hasPendingPayment
-    ? []
-    : matchEventIds.filter((id) => !signedUpEventIds.has(id));
+  const playedOnlyEventIds = matchEventIds.filter(
+    (id) => !signedUpEventIds.has(id),
+  );
 
   const displayRating =
     currentRating !== null
@@ -250,20 +232,6 @@ export default function HeroSection({
     signups.length > 0 ||
     playedOnlyEventIds.length > 0 ||
     openEvents.length > 0;
-
-  const payingSignup = payingSignupId
-    ? (signups.find((s) => s.id === payingSignupId) ?? null)
-    : null;
-
-  useEffect(() => {
-    if (payingSignup && paymentPanelRef.current) {
-      paymentPanelRef.current.scrollIntoView({ behavior: "smooth", block: "nearest" });
-    }
-  }, [payingSignup]);
-
-  function handleCheckPaymentStatus() {
-    onRefreshSignups();
-  }
 
   return (
     <div className="bg-[#162032] border border-[#687FA3]/10 sm:rounded-3xl overflow-hidden">
@@ -396,25 +364,8 @@ export default function HeroSection({
           )}
         </div>
 
-        {(displayRating || ladderStanding) && (
+        {displayRating && (
           <div className="shrink-0 flex items-center gap-4">
-            {ladderStanding && (
-              <Link
-                href="/ladder"
-                className="flex flex-col items-center gap-1 cursor-pointer group"
-              >
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img
-                  src={tierIconSrc(ladderStanding.tierName)}
-                  alt={ladderStanding.tierName}
-                  className="w-8 h-8 object-contain"
-                />
-                <StarBadge stars={ladderStanding.stars} />
-                <span className="text-[9px] font-black uppercase tracking-[0.2em] text-[#687FA3] group-hover:text-[#00C8DC] transition-colors">
-                  {ladderStanding.tierName}
-                </span>
-              </Link>
-            )}
             {displayRating && (
               <div className="text-right sm:text-center">
                 <p className="text-[#00C8DC] text-3xl font-black tracking-tighter leading-none">
@@ -498,34 +449,16 @@ export default function HeroSection({
                 {/* Signup events */}
                 {signups.map((s) => {
                   const label = eventDisplayName(s.event_id, eventMap, s.event);
-                  const isPendingPayment = s.status === "pending_payment";
-                  const isExpanded = payingSignupId === s.id;
 
                   return (
                     <div
                       key={s.id}
-                      className={`shrink-0 flex items-center gap-2 border rounded-full pl-3 pr-2 py-1.5 transition-colors ${
-                        isExpanded
-                          ? "bg-orange-500/10 border-orange-500/30"
-                          : "bg-[#1a2540] border-[#687FA3]/10"
-                      }`}
+                      className="shrink-0 flex items-center gap-2 border rounded-full pl-3 pr-2 py-1.5 bg-[#1a2540] border-[#687FA3]/10"
                     >
                       <span className="text-xs font-bold text-white/80 whitespace-nowrap">
                         {label}
                       </span>
-                      {isPendingPayment ? (
-                        <button
-                          type="button"
-                          onClick={() =>
-                            onPayingSignupIdChange(isExpanded ? null : s.id)
-                          }
-                          className="flex items-center gap-0.5 bg-orange-500 hover:bg-orange-400 text-white font-black text-[9px] uppercase tracking-widest px-2.5 py-1 rounded-full transition-all shrink-0"
-                        >
-                          {isExpanded ? "Close" : "Pay Now"}
-                        </button>
-                      ) : (
-                        <StatusBadge status={s.status} />
-                      )}
+                      <StatusBadge status={s.status} />
                       {s.event?.signup_mode === "paired" &&
                         s.looking_for_partner &&
                         s.status !== "cancelled" && (
@@ -590,23 +523,6 @@ export default function HeroSection({
                 ))}
               </div>
 
-              {/* Payment panel — shown below chips when pending_payment is expanded */}
-              {payingSignup && (
-                <div ref={paymentPanelRef}>
-                  <PendingPaymentPanel
-                    key={payingSignup.id}
-                    signupId={payingSignup.id}
-                    eventLabel={eventDisplayName(
-                      payingSignup.event_id,
-                      eventMap,
-                      payingSignup.event,
-                    )}
-                    registrationFee={payingSignup.event?.registration_fee}
-                    paymentInstructions={payingSignup.event?.payment_instructions}
-                    onClose={() => onPayingSignupIdChange(null)}
-                  />
-                </div>
-              )}
             </>
           )}
         </div>
@@ -678,21 +594,6 @@ export default function HeroSection({
         <RecalibrationRequestModal
           isOpen={recalModalOpen}
           onClose={() => setRecalModalOpen(false)}
-          pendingPayment={
-            pendingPaymentSignup
-              ? {
-                  signupId: pendingPaymentSignup.id,
-                  eventLabel: eventDisplayName(
-                    pendingPaymentSignup.event_id,
-                    eventMap,
-                    pendingPaymentSignup.event,
-                  ),
-                  registrationFee: pendingPaymentSignup.event?.registration_fee,
-                  paymentInstructions:
-                    pendingPaymentSignup.event?.payment_instructions,
-                }
-              : null
-          }
         />
       )}
 

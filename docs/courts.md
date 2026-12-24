@@ -131,6 +131,12 @@ values ('iloilo-padel', 'Opened', '2026-06-01', 'Month', 'https://…');
   - color_basis: `Published, From court name, From photo, Seen in person`
 - If you add an opening date, keep `venues.opened_on` and the history `Opened` row in step (the import checks this).
 
+## Delete a venue
+
+Only for a venue added by mistake, such as a duplicate or a test. If a real club shut down, use *Record a closure*: its page and history stay.
+
+Open **Admin › Courts › Venues**, pick the venue, then **Delete venue** at the bottom and confirm. It is refused while league matches are linked to it (relink them in *Match venues*, or mark it Closed) or while it has sites. It deletes the venue's courts, former names, history, reviews, photos (rows and files) and suggestions. If the venue is still in the workbook, remove it there too, or the next import adds it back.
+
 ## Add coordinates
 
 A venue appears on the map only when it has **both** `latitude` and `longitude`; until then the list shows

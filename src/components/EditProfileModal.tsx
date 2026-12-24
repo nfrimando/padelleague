@@ -8,7 +8,6 @@ import { countryToFlag } from "@/lib/utils";
 import { COUNTRY_LIST, PHONE_CODES } from "@/lib/countries";
 import type { Player } from "@/lib/types";
 import Toggle from "@/components/Toggle";
-import { LADDER_ROULETTE_ENABLED } from "@/lib/ladder/ladderQueueShared";
 
 type Props = {
   player: Player;
@@ -25,16 +24,12 @@ type FormState = {
   country: string;
   is_public: boolean;
   is_notifications_subscribed: boolean;
-  is_ladder_opt_in: boolean;
   is_duel_roulette_opt_in: boolean;
   notif_match_results: boolean;
   notif_match_scheduled: boolean;
   notif_recruit_invitation: boolean;
   notif_signup_status: boolean;
-  notif_ladder_match_assigned: boolean;
-  notif_ladder_queue_updates: boolean;
   notif_partner_invite: boolean;
-  notif_ladder_duo_updates: boolean;
   preferred_side: "left" | "right" | "both" | "";
   shirt_size: string;
   ig_handle: string;
@@ -57,16 +52,12 @@ export default function EditProfileModal({
     country: player.country ?? "PH",
     is_public: player.is_public ?? false,
     is_notifications_subscribed: player.is_notifications_subscribed ?? false,
-    is_ladder_opt_in: player.is_ladder_opt_in ?? false,
     is_duel_roulette_opt_in: player.is_duel_roulette_opt_in ?? false,
     notif_match_results: true,
     notif_match_scheduled: true,
     notif_recruit_invitation: true,
     notif_signup_status: true,
-    notif_ladder_match_assigned: true,
-    notif_ladder_queue_updates: true,
     notif_partner_invite: true,
-    notif_ladder_duo_updates: true,
     preferred_side: player.preferred_side ?? "",
     shirt_size: player.shirt_size ?? "",
     ig_handle: player.ig_handle ?? "",
@@ -84,7 +75,6 @@ export default function EditProfileModal({
       country: player.country ?? "PH",
       is_public: player.is_public ?? false,
       is_notifications_subscribed: player.is_notifications_subscribed ?? false,
-      is_ladder_opt_in: player.is_ladder_opt_in ?? false,
       is_duel_roulette_opt_in: player.is_duel_roulette_opt_in ?? false,
       preferred_side: player.preferred_side ?? "",
       shirt_size: player.shirt_size ?? "",
@@ -114,10 +104,7 @@ export default function EditProfileModal({
             match_scheduled?: boolean;
             recruit_invitation?: boolean;
             signup_status?: boolean;
-            ladder_match_assigned?: boolean;
-            ladder_queue_updates?: boolean;
             partner_invite?: boolean;
-            ladder_duo_updates?: boolean;
           };
         };
         const prefs = json.notification_preferences ?? {};
@@ -127,10 +114,7 @@ export default function EditProfileModal({
           notif_match_scheduled: prefs.match_scheduled ?? true,
           notif_recruit_invitation: prefs.recruit_invitation ?? true,
           notif_signup_status: prefs.signup_status ?? true,
-          notif_ladder_match_assigned: prefs.ladder_match_assigned ?? true,
-          notif_ladder_queue_updates: prefs.ladder_queue_updates ?? true,
           notif_partner_invite: prefs.partner_invite ?? true,
-          notif_ladder_duo_updates: prefs.ladder_duo_updates ?? true,
         }));
       } catch {
         // silently ignore; defaults stay true
@@ -181,7 +165,6 @@ export default function EditProfileModal({
           country: form.country || null,
           is_public: form.is_public,
           is_notifications_subscribed: form.is_notifications_subscribed,
-          is_ladder_opt_in: form.is_ladder_opt_in,
           is_duel_roulette_opt_in: form.is_duel_roulette_opt_in,
           preferred_side: form.preferred_side || null,
           shirt_size: form.shirt_size || null,
@@ -191,10 +174,7 @@ export default function EditProfileModal({
             match_scheduled: form.notif_match_scheduled,
             recruit_invitation: form.notif_recruit_invitation,
             signup_status: form.notif_signup_status,
-            ladder_match_assigned: form.notif_ladder_match_assigned,
-            ladder_queue_updates: form.notif_ladder_queue_updates,
             partner_invite: form.notif_partner_invite,
-            ladder_duo_updates: form.notif_ladder_duo_updates,
           },
         }),
       });
@@ -389,15 +369,6 @@ export default function EditProfileModal({
             label="Public profile"
             description="Anyone can see your photo and contact details. When off, only league members can."
           />
-          {/* Hidden, but is_ladder_opt_in stays in the form and payload so saving keeps the stored value. */}
-          {LADDER_ROULETTE_ENABLED && (
-            <Toggle
-              checked={form.is_ladder_opt_in}
-              onChange={(v) => setForm((f) => ({ ...f, is_ladder_opt_in: v }))}
-              label="Ladder roulette"
-              description="Enter the roulette draw for auto-generated 2v2 ladder matches. You can play ladder matches either way."
-            />
-          )}
           <Toggle
             checked={form.is_duel_roulette_opt_in}
             onChange={(v) =>
@@ -446,28 +417,10 @@ export default function EditProfileModal({
                   description="When you're shortlisted, accepted, or confirmed for an event you signed up for."
                 />
                 <Toggle
-                  checked={form.notif_ladder_match_assigned}
-                  onChange={(v) => setForm((f) => ({ ...f, notif_ladder_match_assigned: v }))}
-                  label="Ladder Match Assignments"
-                  description="When the ladder queue assigns you a match."
-                />
-                <Toggle
-                  checked={form.notif_ladder_queue_updates}
-                  onChange={(v) => setForm((f) => ({ ...f, notif_ladder_queue_updates: v }))}
-                  label="Ladder Queue Updates"
-                  description="Deadline reminders, and when a queue match is cancelled and you're put back in the queue."
-                />
-                <Toggle
                   checked={form.notif_partner_invite}
                   onChange={(v) => setForm((f) => ({ ...f, notif_partner_invite: v }))}
                   label="Partner Invites"
                   description="When someone invites you to be their partner for a paired event, and when your pair changes."
-                />
-                <Toggle
-                  checked={form.notif_ladder_duo_updates}
-                  onChange={(v) => setForm((f) => ({ ...f, notif_ladder_duo_updates: v }))}
-                  label="Ladder Duo Updates"
-                  description="Duo Ladder invites, when your invite is accepted or declined, and when a duo you're in is dissolved."
                 />
               </div>
             </div>

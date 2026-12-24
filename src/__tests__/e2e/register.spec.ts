@@ -56,69 +56,6 @@ test.describe("Success page — unauthenticated redirect", () => {
   });
 });
 
-// ─── API contract tests (no auth, directly via fetch) ─────────────────────────
-
-test.describe("API: POST /api/payments/create-link", () => {
-  test("TC-5.1 returns 401 with no Authorization header", async ({ request }) => {
-    const res = await request.post("/api/payments/create-link", {
-      data: { season_id: 1 },
-    });
-    expect(res.status()).toBe(401);
-    const json = await res.json();
-    expect(json.error).toMatch(/Authorization/i);
-  });
-
-  test("TC-5.2 returns 401 with invalid token", async ({ request }) => {
-    const res = await request.post("/api/payments/create-link", {
-      headers: { Authorization: "Bearer totally-fake-token" },
-      data: { season_id: 1 },
-    });
-    expect(res.status()).toBe(401);
-  });
-
-  test("TC-5.3 returns 400 when season_id is missing", async ({ request }) => {
-    const res = await request.post("/api/payments/create-link", {
-      headers: { Authorization: "Bearer totally-fake-token" },
-      data: {},
-    });
-    // 400 (missing season_id) or 401 (bad token) — either is acceptable without real auth
-    expect([400, 401]).toContain(res.status());
-  });
-});
-
-test.describe("API: POST /api/payments/confirm", () => {
-  test("TC-6.1 returns 401 with no Authorization header", async ({ request }) => {
-    const res = await request.post("/api/payments/confirm");
-    expect(res.status()).toBe(401);
-  });
-});
-
-test.describe("API: POST /api/payments/webhook", () => {
-  test("TC-7.1 returns 401 with invalid signature", async ({ request }) => {
-    const res = await request.post("/api/payments/webhook", {
-      headers: { "paymongo-signature": "t=999,te=badhash" },
-      data: { data: { id: "evt_1", attributes: { type: "link.payment.paid" } } },
-    });
-    expect(res.status()).toBe(401);
-  });
-
-  test("TC-7.2 returns 200 for non-payment event types", async ({ request }) => {
-    // No webhook secret check for non-payment events since we return early
-    // Use a valid-looking (but unsigned) payload for a non-paid event type
-    // Without a secret set the route skips verification — covered by unit tests
-    const res = await request.post("/api/payments/webhook", {
-      data: {
-        data: {
-          id: "evt_ignored",
-          attributes: { type: "source.chargeable" },
-        },
-      },
-    });
-    // Either 200 (ignored) or 401 (signature required) — both are correct behaviour
-    expect([200, 401]).toContain(res.status());
-  });
-});
-
 // ─── Authenticated flow tests (requires saved session) ───────────────────────
 // These tests use a saved auth session generated via `npm run test:auth-setup`.
 // Until that session exists they are automatically skipped.
@@ -141,18 +78,6 @@ test.describe("Authenticated: register page", () => {
   test("TC-2.5 shows correct season name", async ({ page }) => {
     await page.goto("/register");
     await expect(page.getByText(/Season 11|Season 1/)).toBeVisible({ timeout: 10_000 });
-  });
-
-  test("TC-2.6 clicking Pay redirects to PayMongo checkout", async ({ page }) => {
-    await page.goto("/register");
-    // Only proceed if form is shown (verified player)
-    const payBtn = page.getByRole("button", { name: /pay/i });
-    if (await payBtn.isVisible({ timeout: 5_000 }).catch(() => false)) {
-      await payBtn.click();
-      await expect(page).toHaveURL(/paymongo\.com/, { timeout: 15_000 });
-    } else {
-      test.skip(true, "No Pay button — player may be unverified or already registered");
-    }
   });
 });
 

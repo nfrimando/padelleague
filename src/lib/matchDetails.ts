@@ -21,6 +21,12 @@ const CHUNK_SIZE = 100;
 const detailCache = new Map<number, MatchWithTeams>();
 let cacheDirectory: PlayerDirectory | null = null;
 
+/** Drops cached details for `ids`, or everything. */
+export function forgetMatchDetails(ids?: number[]) {
+  if (!ids) detailCache.clear();
+  else ids.forEach((id) => detailCache.delete(id));
+}
+
 /**
  * Full card data (teams with identity applied, sets) for the given match ids,
  * returned in the same order. Already-loaded ids come from the cache.

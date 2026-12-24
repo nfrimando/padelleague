@@ -1,79 +1,42 @@
 import { NextResponse } from "next/server";
-import { revalidateLadderPage } from "@/lib/ladderData";
 import {
   getAuthorizedAdminClient,
   isRecord,
   normalizeRequiredPositiveInteger,
-  type AdminSupabaseClient,
 } from "@/app/api/admin/_lib/auth";
-import { isMissingTableError } from "@/lib/ladder/ladderSchema";
 import { readLedgerEventsForMatch } from "@/app/api/admin/_lib/ledger";
 import { calculateRatings } from "@/lib/ratingCalculator";
 import { reanchorPlayerChainsAfter } from "@/lib/ratings/reanchorChain";
 import { resolvePreMatchRatings } from "@/lib/resolvePreMatchRatings";
-import {
-  syncLadderStandingsForMatch,
-  type SyncLadderStandingsResult,
-} from "@/lib/ladder/ladderStandingSync";
 import { notifyMatchCompleted } from "@/lib/email/notifications/matchCompleted";
 import { resolveMatchPredictions } from "@/lib/predictions/resolveMatchPredictions";
+import { parseSets } from "../../_lib/matchInput";
+import { loadMatchTeams, teamPlayerIds } from "../../_lib/matchTeams";
+import { checkReviseEligibility } from "../../_lib/reviseEligibility";
 
-type SetScoreInput = {
-  team1Games: number;
-  team2Games: number;
-};
-
-// Mirrors toPriority from resolvePreMatchRatings.ts — keep in sync if formula priorities change
-function toPriority(formulaName: unknown): number {
-  const formula = String(formulaName || "").toLowerCase();
-  return formula === "v3" ? 2 : formula === "v2" ? 1 : 0;
-}
-
-function compareNullableStringDesc(a: string | null, b: string | null): number {
-  if (a === b) return 0;
-  if (a === null) return 1;
-  if (b === null) return -1;
-  return b.localeCompare(a);
-}
-
-type MatchMeta = {
-  priority: number;
-  recordedAt: string | null;
-  dateLocal: string | null;
-  timeLocal: string | null;
-};
-
-type MatchRelationRow = {
-  date_local?: string | null;
-  time_local?: string | null;
-  result_recorded_at?: string | null;
-};
-
-function isFiniteNumber(value: unknown): value is number {
-  return typeof value === "number" && Number.isFinite(value);
-}
-
-function parseSetScore(value: unknown, index: number, errors: string[]) {
-  if (!isRecord(value)) {
-    errors.push(`sets[${index}] must be an object.`);
-    return null;
+/** Can this match's score be revised right now? Used by the admin match sheet. */
+export async function GET(
+  request: Request,
+  { params }: { params: Promise<{ matchId: string }> },
+) {
+  const matchId = normalizeRequiredPositiveInteger((await params).matchId);
+  if (matchId === null) {
+    return NextResponse.json({ error: "matchId must be a positive integer." }, { status: 400 });
   }
-  if (!isFiniteNumber(value.team1Games) || !isFiniteNumber(value.team2Games)) {
-    errors.push(`sets[${index}] must include numeric team1Games and team2Games.`);
-    return null;
-  }
-  if ((value.team1Games as number) < 0 || (value.team2Games as number) < 0) {
-    errors.push(`sets[${index}] game scores cannot be negative.`);
-    return null;
-  }
-  if (value.team1Games === value.team2Games) {
-    errors.push(`sets[${index}] cannot be tied.`);
-    return null;
-  }
-  return {
-    team1Games: value.team1Games as number,
-    team2Games: value.team2Games as number,
-  };
+  const authResult = await getAuthorizedAdminClient(request);
+  if (!authResult.ok) return authResult.response;
+  const { supabase } = authResult;
+
+  const teams = await loadMatchTeams(supabase, matchId);
+  if (!teams.ok) return teams.response;
+  const eligibility = await checkReviseEligibility(
+    supabase,
+    matchId,
+    teamPlayerIds(teams.team1, teams.team2),
+  );
+  return NextResponse.json(
+    eligibility.ok ? { eligible: true } : { eligible: false, reason: eligibility.error },
+  );
 }
 
 export async function PATCH(
@@ -105,20 +68,10 @@ export async function PATCH(
   }
 
   const errors: string[] = [];
-  const sets: SetScoreInput[] = [];
-  (payload.sets as unknown[]).forEach((set, i) => {
-    const parsed = parseSetScore(set, i, errors);
-    if (parsed) sets.push(parsed);
-  });
+  const sets = parseSets(payload.sets, errors) ?? [];
   if (errors.length > 0) {
     return NextResponse.json(
       { error: "Invalid sets payload.", details: errors },
-      { status: 400 },
-    );
-  }
-  if (sets.length === 0) {
-    return NextResponse.json(
-      { error: "At least one set is required." },
       { status: 400 },
     );
   }
@@ -154,164 +107,14 @@ export async function PATCH(
     );
   }
 
-  // Load teams
-  const { data: teams, error: teamsError } = await supabase
-    .from("match_teams")
-    .select("uuid, team_number, player_1_id, player_2_id, sets_won")
-    .eq("match_id", matchId);
+  const teams = await loadMatchTeams(supabase, matchId);
+  if (!teams.ok) return teams.response;
+  const { team1, team2 } = teams;
+  const playerIds = teamPlayerIds(team1, team2);
 
-  if (teamsError) {
-    return NextResponse.json(
-      { error: teamsError.message || "Failed to load match teams." },
-      { status: 500 },
-    );
-  }
-
-  const team1 = (teams ?? []).find((t) => t.team_number === 1);
-  const team2 = (teams ?? []).find((t) => t.team_number === 2);
-
-  if (
-    !team1 ||
-    !team2 ||
-    typeof team1.player_1_id !== "number" ||
-    typeof team1.player_2_id !== "number" ||
-    typeof team2.player_1_id !== "number" ||
-    typeof team2.player_2_id !== "number"
-  ) {
-    return NextResponse.json(
-      { error: "Match must have two teams with four valid player IDs." },
-      { status: 400 },
-    );
-  }
-
-  const playerIds = [
-    team1.player_1_id,
-    team1.player_2_id,
-    team2.player_1_id,
-    team2.player_2_id,
-  ];
-
-  // Server-side eligibility check: this must be the latest completed match for all 4 players.
-  // "Latest" means latest in the ledger, so it orders by matches.result_recorded_at — the same
-  // anchor player_rating_events.occurred_at is stamped from (see 20260904000000) — and only falls
-  // back to play date/time/id for a match that has no anchor yet.
-  const { data: allRatings, error: allRatingsError } = await supabase
-    .from("match_player_ratings")
-    .select(
-      "player_id, match_id, formula_name, matches(date_local, time_local, result_recorded_at)",
-    )
-    .in("player_id", playerIds);
-
-  if (allRatingsError) {
-    return NextResponse.json(
-      { error: allRatingsError.message || "Failed to load player ratings." },
-      { status: 500 },
-    );
-  }
-
-  type PlayerMatchMap = Map<number, MatchMeta>;
-  const preferredByPlayerAndMatch = new Map<number, PlayerMatchMap>();
-
-  for (const row of (allRatings ?? []) as Array<{
-    player_id: number | null;
-    match_id: number | null;
-    formula_name: string | null;
-    matches:
-      | MatchRelationRow
-      | Array<MatchRelationRow>
-      | null;
-  }>) {
-    const pId = typeof row.player_id === "number" ? row.player_id : null;
-    const mId = typeof row.match_id === "number" ? row.match_id : null;
-    if (pId === null || mId === null) continue;
-
-    const matchMeta = Array.isArray(row.matches) ? row.matches[0] : row.matches;
-    const recordedAt = matchMeta?.result_recorded_at ?? null;
-    const dateLocal = matchMeta?.date_local ?? null;
-    const timeLocal = matchMeta?.time_local ?? null;
-    const priority = toPriority(row.formula_name);
-
-    const playerMap = preferredByPlayerAndMatch.get(pId) ?? new Map<number, MatchMeta>();
-    const existing = playerMap.get(mId);
-    if (!existing || priority >= existing.priority) {
-      playerMap.set(mId, { priority, recordedAt, dateLocal, timeLocal });
-    }
-    preferredByPlayerAndMatch.set(pId, playerMap);
-  }
-
-  const findLatestMatchId = (perMatch: PlayerMatchMap): number | null => {
-    const sorted = Array.from(perMatch.entries()).sort(([aId, aVal], [bId, bVal]) => {
-      const byRecordedAt = compareNullableStringDesc(aVal.recordedAt, bVal.recordedAt);
-      if (byRecordedAt !== 0) return byRecordedAt;
-      const byDate = compareNullableStringDesc(aVal.dateLocal, bVal.dateLocal);
-      if (byDate !== 0) return byDate;
-      const byTime = compareNullableStringDesc(aVal.timeLocal, bVal.timeLocal);
-      if (byTime !== 0) return byTime;
-      return bId - aId;
-    });
-    return sorted.length > 0 ? sorted[0][0] : null;
-  };
-
-  for (const playerId of playerIds) {
-    const perMatch = preferredByPlayerAndMatch.get(playerId);
-    if (!perMatch) {
-      return NextResponse.json(
-        {
-          error: `Player ${playerId} has no rating history. Cannot revise this match.`,
-        },
-        { status: 409 },
-      );
-    }
-    const latestMatchId = findLatestMatchId(perMatch);
-    if (latestMatchId !== matchId) {
-      return NextResponse.json(
-        {
-          error: `Player ${playerId} has played in a later match (match #${latestMatchId ?? "?"}). Score revision is only allowed when this is the latest match for all involved players.`,
-        },
-        { status: 409 },
-      );
-    }
-  }
-
-  // Ladder guard: syncLadderStandingsForMatch re-derives this match's ladder rows from each
-  // player's latest standing, which is only correct while this match's row IS their latest ladder
-  // event. An admin star adjustment (or any other non-match event) recorded after it breaks that.
-  const { data: ladderMatchRow } = await supabase
-    .from("ladder_matches")
-    .select("cycle_id")
-    .eq("match_id", matchId)
-    .maybeSingle();
-  if (ladderMatchRow) {
-    const { data: ladderEvents, error: ladderEventsError } = await supabase
-      .from("ladder_standing_events")
-      .select("player_id, source_type, source_id")
-      .eq("cycle_id", ladderMatchRow.cycle_id)
-      .in("player_id", playerIds)
-      .order("occurred_at", { ascending: false, nullsFirst: false })
-      .order("created_at", { ascending: false });
-    if (ladderEventsError) {
-      return NextResponse.json(
-        { error: ladderEventsError.message || "Failed to load ladder standings." },
-        { status: 500 },
-      );
-    }
-    for (const playerId of playerIds) {
-      const latest = (ladderEvents ?? []).find((e) => e.player_id === playerId);
-      const isThisMatch =
-        latest?.source_type === "match" && latest?.source_id === String(matchId);
-      if (latest && !isThisMatch && latest.source_type !== "match") {
-        return NextResponse.json(
-          {
-            error: `Player ${playerId} has a ladder adjustment recorded after this match. Revising it would overwrite that adjustment's effect.`,
-          },
-          { status: 409 },
-        );
-      }
-    }
-  } else {
-    // Same guard for a Duo Ladder match, against each duo's latest ladder_duo_standing_events row.
-    const duoGuard = await checkDuoLadderReviseGuard(supabase, matchId);
-    if (duoGuard) return NextResponse.json({ error: duoGuard.error }, { status: duoGuard.status });
+  const eligibility = await checkReviseEligibility(supabase, matchId, playerIds);
+  if (!eligibility.ok) {
+    return NextResponse.json({ error: eligibility.error }, { status: eligibility.status });
   }
 
   // Validate sets produce a clear winner
@@ -621,37 +424,6 @@ export async function PATCH(
     ];
   }
 
-  // Ladder standing progression. syncLadderStandingsForMatch deletes any existing match-linked
-  // ladder event before recomputing, so this same call correctly re-derives the standing for a
-  // revised score — safe because revise is only reachable when this is each player's
-  // chronologically latest match (the eligibility check above), so the event being replaced is
-  // always each player's latest ladder event too.
-  let ladderWarning: string | null = null;
-  let ladderTiers: Array<{ id: number; name: string }> = [];
-  let ladderEvents: SyncLadderStandingsResult["events"] = [];
-  try {
-    const teamByPlayerId = new Map<number, 1 | 2>([
-      [team1.player_1_id, 1],
-      [team1.player_2_id, 1],
-      [team2.player_1_id, 2],
-      [team2.player_2_id, 2],
-    ]);
-    const ladderResult = await syncLadderStandingsForMatch(supabase, {
-      matchId,
-      playerIds,
-      teamByPlayerId,
-      winnerTeam: calculation.winnerTeam as 1 | 2,
-      // Same timeline as the rating ledger: when the result was recorded, not when it was played.
-      occurredAt: resultRecordedAt ?? (matchRow.date_local as string | null) ?? null,
-    });
-    ladderWarning = ladderResult.warning;
-    ladderTiers = ladderResult.tiers;
-    ladderEvents = ladderResult.events;
-  } catch (err) {
-    console.error("[ladder] Failed to sync ladder standings:", err);
-    ladderWarning = "Match revised, but failed to sync ladder standings.";
-  }
-
   // 12. Re-resolve predictions against the new winner
   await resolveMatchPredictions(supabase, matchId, { force: true })
     .catch((err) => console.error("[predictions] revise re-resolve failed:", err));
@@ -691,11 +463,8 @@ export async function PATCH(
         result: r.result as "win" | "loss",
       })),
       winnerTeam: calculation.winnerTeam as 1 | 2,
-      ladder: ladderEvents.length > 0 ? { tiers: ladderTiers, events: ladderEvents } : undefined,
     }).catch((err) => console.error("[email] notifyMatchCompleted (revise) failed:", err));
   }
-
-  revalidateLadderPage();
 
   return NextResponse.json(
     {
@@ -708,52 +477,8 @@ export async function PATCH(
       ratings: insertedRatings ?? [],
       ledgerEvents,
       message: "Match score revised and ratings recalculated.",
-      ladderWarning,
       warnings: reanchorWarnings.length > 0 ? reanchorWarnings : undefined,
     },
     { status: 200 },
   );
-}
-
-// Returns an error when this is a duo ladder match and either duo has a non-match ladder event (an
-// admin adjustment) recorded after it. Null when it's fine, or not a duo match, or the duo tables
-// don't exist yet.
-async function checkDuoLadderReviseGuard(
-  supabase: AdminSupabaseClient,
-  matchId: number,
-): Promise<{ status: number; error: string } | null> {
-  const { data: duoMatch, error } = await supabase
-    .from("ladder_duo_matches")
-    .select("cycle_id, team1_duo_id, team2_duo_id")
-    .eq("match_id", matchId)
-    .maybeSingle();
-  if (error) {
-    return isMissingTableError(error)
-      ? null
-      : { status: 500, error: error.message || "Failed to load duo ladder match." };
-  }
-  if (!duoMatch) return null;
-
-  const duoIds = [duoMatch.team1_duo_id as number, duoMatch.team2_duo_id as number];
-  const { data: events, error: eventsError } = await supabase
-    .from("ladder_duo_standing_events")
-    .select("duo_id, source_type, source_id")
-    .eq("cycle_id", duoMatch.cycle_id)
-    .in("duo_id", duoIds)
-    .order("occurred_at", { ascending: false, nullsFirst: false })
-    .order("created_at", { ascending: false });
-  if (eventsError) {
-    return { status: 500, error: eventsError.message || "Failed to load duo ladder standings." };
-  }
-
-  for (const duoId of duoIds) {
-    const latest = (events ?? []).find((e) => e.duo_id === duoId);
-    if (latest && latest.source_type !== "match") {
-      return {
-        status: 409,
-        error: `Duo ${duoId} has a ladder adjustment recorded after this match. Revising it would overwrite that adjustment's effect.`,
-      };
-    }
-  }
-  return null;
 }

@@ -6,11 +6,11 @@ export default defineConfig({
     environment: "node",
     globals: true,
     setupFiles: ["./src/__tests__/setup.ts"],
-    exclude: ["**/node_modules/**", "**/e2e/**"],
+    exclude: ["**/node_modules/**", "**/e2e/**", "archive/**"],
     coverage: {
       provider: "v8",
       reporter: ["text", "html"],
-      include: ["src/app/api/payments/**"],
+      include: ["src/app/api/**", "src/lib/**"],
     },
   },
   resolve: {

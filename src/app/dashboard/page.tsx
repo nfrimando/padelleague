@@ -9,7 +9,7 @@ import {
   useState,
 } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Lock, LogOut } from "lucide-react";
+import { LogOut } from "lucide-react";
 import SiteHeader from "@/components/SiteHeader";
 import SignInPrompt from "@/components/SignInPrompt";
 import ProfileLinkingPanel from "@/components/ProfileLinkingPanel";
@@ -31,9 +31,7 @@ import WinProbabilityCalculator, {
 } from "./WinProbabilityCalculator";
 import RivalriesSection from "./RivalriesSection";
 import PartnersSection from "./PartnersSection";
-import DashboardBanner from "./DashboardBanner";
 import PartnerInvitePrompt, { type PartnerInvite } from "./PartnerInvitePrompt";
-import DuoInvitePrompt from "./DuoInvitePrompt";
 import PredictionsTab from "./PredictionsTab";
 import { useUnviewedPredictionResults } from "@/lib/useUnviewedPredictionResults";
 import type { User } from "@supabase/supabase-js";
@@ -59,29 +57,6 @@ type SignupRow = {
 };
 
 
-function LockedSection({ skeletonRows = 3 }: { skeletonRows?: number }) {
-  return (
-    <div className="bg-[#0d1520] border border-[#687FA3]/10 sm:rounded-3xl p-6 space-y-3 relative overflow-hidden">
-      <div className="h-2.5 w-20 bg-[#1a2540] rounded-full animate-pulse" />
-      <div className="h-28 bg-[#1a2540] rounded-xl animate-pulse" />
-      <div
-        className={`grid gap-2`}
-        style={{ gridTemplateColumns: `repeat(${skeletonRows}, 1fr)` }}
-      >
-        {Array.from({ length: skeletonRows }).map((_, i) => (
-          <div key={i} className="h-10 bg-[#1a2540] rounded-xl animate-pulse" />
-        ))}
-      </div>
-      <div className="absolute inset-0 flex flex-col items-center justify-center gap-2">
-        <Lock size={16} className="text-[#687FA3]/60" />
-        <p className="text-[10px] font-black uppercase tracking-widest text-[#687FA3]/60">
-          Pay pending fees to unlock
-        </p>
-      </div>
-    </div>
-  );
-}
-
 function DashboardPageContent() {
   const router = useRouter();
 
@@ -92,8 +67,6 @@ function DashboardPageContent() {
   const [partnerInvites, setPartnerInvites] = useState<PartnerInvite[]>([]);
   const [inviteBusyPairId, setInviteBusyPairId] = useState<string | null>(null);
   const [dataLoading, setDataLoading] = useState(true);
-  const [payingSignupId, setPayingSignupId] = useState<string | null>(null);
-  const [paymentJustCompleted, setPaymentJustCompleted] = useState(false);
   const searchParams = useSearchParams();
   const rawTab = searchParams.get("tab");
   const VALID_TABS = ["overview", "peers", "favorites", "predictions"] as const;
@@ -176,15 +149,6 @@ function DashboardPageContent() {
     loading: payLoading,
     result: signupResult,
   } = useEventSignup();
-
-  // ── Detect return from PayMongo payment ───────────────────────────────────
-  useEffect(() => {
-    const params = new URLSearchParams(window.location.search);
-    if (params.get("payment") === "success") {
-      setPaymentJustCompleted(true);
-      window.history.replaceState(null, "", "/dashboard");
-    }
-  }, []);
 
   // ── Auth + admin check ─────────────────────────────────────────────────────
   useEffect(() => {
@@ -272,11 +236,9 @@ function DashboardPageContent() {
       .order("created_at", { ascending: false });
 
     const typedSups = (supsResult.data ?? []) as unknown as SignupRow[];
-    // Hide signups for unpublished (draft) events — unless payment is still owed,
-    // so a pending obligation (and its pay-now gate) stays visible to the player.
+    // Hide signups for unpublished (draft) events.
     const visibleSups = typedSups.filter(
-      (s) =>
-        s.event?.visibility === "published" || s.status === "pending_payment",
+      (s) => s.event?.visibility === "published",
     );
     setSignups(visibleSups);
 
@@ -382,14 +344,6 @@ function DashboardPageContent() {
   const avatarUrl = user?.user_metadata?.avatar_url as string | undefined;
   const isLoading = dataLoading || matchesLoading;
 
-  const pendingPaymentSignup =
-    signups.find((s: SignupRow) => s.status === "pending_payment") ?? null;
-
-  // Reset to overview when payment is pending
-  useEffect(() => {
-    if (pendingPaymentSignup && activeTab !== "overview") setActiveTab("overview");
-  }, [pendingPaymentSignup, activeTab, setActiveTab]);
-
   // ── Loading / redirect states ─────────────────────────────────────────────
   if (user === undefined) {
     return (
@@ -441,12 +395,6 @@ function DashboardPageContent() {
           />
         ) : displayPlayer ? (
           <>
-            {paymentJustCompleted && !pendingPaymentSignup && (
-              <DashboardBanner
-                type="payment_success"
-                onDismiss={() => setPaymentJustCompleted(false)}
-              />
-            )}
             {/* An unanswered partner invite is the most time-sensitive item here. */}
             {partnerInvites.map((invite) => (
               <PartnerInvitePrompt
@@ -457,48 +405,29 @@ function DashboardPageContent() {
                 onDecline={(i) => void respondToInvite(i, "decline")}
               />
             ))}
-            <DuoInvitePrompt />
-            {pendingPaymentSignup && (
-              <DashboardBanner
-                type="pending_payment"
-                signupId={pendingPaymentSignup.id}
-                eventName={
-                  eventMap[pendingPaymentSignup.event_id] ??
-                  pendingPaymentSignup.event?.name ??
-                  `Event ${pendingPaymentSignup.event_id}`
-                }
-                onPayNow={(id) => setPayingSignupId(id)}
-              />
-            )}
-
             {/* ── Tab bar ── */}
             <div className="sticky top-[60px] z-40 bg-[#0E1523] pt-2">
               <div className="overflow-x-auto bg-[#0d1520] border border-[#687FA3]/10 sm:rounded-2xl p-1">
                 <div className="flex">
                   {(
                     [
-                      { id: "overview", label: "Overview", badge: !!pendingPaymentSignup },
+                      { id: "overview", label: "Overview" },
                       { id: "peers", label: "Peers" },
                       { id: "favorites", label: "Favorites" },
                       { id: "predictions", label: "Predictions", badge: hasUnviewedResults },
                     ] as const
                   ).map(({ id, label, ...rest }) => {
                     const hasBadge = "badge" in rest && rest.badge === true;
-                    const isDisabled =
-                      !!pendingPaymentSignup && id !== "overview";
                     return (
                       <button
                         key={id}
                         type="button"
-                        disabled={isDisabled}
                         onClick={() => setActiveTab(id)}
                         className={[
                           "flex-1 min-w-fit py-2 px-3 text-[11px] font-black uppercase tracking-widest rounded-xl transition-colors inline-flex items-center justify-center gap-1 whitespace-nowrap relative",
                           activeTab === id
                             ? "bg-[#1a2540] text-white"
-                            : isDisabled
-                              ? "text-[#687FA3]/30 cursor-not-allowed"
-                              : "text-[#687FA3] hover:text-white",
+                            : "text-[#687FA3] hover:text-white",
                         ].join(" ")}
                       >
                         {label}
@@ -532,15 +461,9 @@ function DashboardPageContent() {
                   onRegister={(eventId) => void handleSignup(eventId)}
                   registering={payLoading}
                   loading={isLoading}
-                  payingSignupId={payingSignupId}
-                  onPayingSignupIdChange={setPayingSignupId}
-                  onRefreshSignups={() => void load()}
                   showEditProfile
                   onPlayerSaved={(updated) => setPlayer(updated)}
                 />
-                {pendingPaymentSignup ? (
-                  <LockedSection skeletonRows={4} />
-                ) : (
                   <ProgressionSection
                     chartData={stats.chartData}
                     currentRating={latestRating}
@@ -550,7 +473,6 @@ function DashboardPageContent() {
                     playerId={String(displayPlayer.player_id)}
                     loading={isLoading}
                   />
-                )}
               </>
             )}
 

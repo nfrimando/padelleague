@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { getAuthorizedAdminClient } from "@/app/api/admin/_lib/auth";
 import { validateVenueForm } from "@/lib/courts/inputs";
+import { VENUE_PHOTOS_BUCKET } from "@/lib/courts/photos";
 import { bad, dbError, readJson, revalidateCourts } from "../../_lib";
 
 type Ctx = { params: Promise<{ venueId: string }> };
@@ -60,4 +61,56 @@ export async function PATCH(request: Request, { params }: Ctx) {
 
   revalidateCourts(venueId);
   return NextResponse.json({ ok: true, changed: Object.keys(v.value).length });
+}
+
+// Delete a venue added by mistake (a duplicate, a test). A real club that shut down is marked
+// Closed instead, so its page and history stay. Refused while league matches or sites point at
+// it. Removes its submissions (the target check would fail on SET NULL) and courts (RESTRICT);
+// names, history, reviews and photo rows cascade; photo files are removed from storage last.
+export async function DELETE(request: Request, { params }: Ctx) {
+  const auth = await getAuthorizedAdminClient(request);
+  if (!auth.ok) return auth.response;
+  const { venueId } = await params;
+  const db = auth.supabase;
+
+  const { data: venue, error: readError } = await db.from("venues").select("name").eq("venue_id", venueId).maybeSingle();
+  if (readError) return dbError("read venue", readError);
+  if (!venue) return bad("Venue not found.", undefined, 404);
+
+  const [matches, sites, photos] = await Promise.all([
+    db.from("matches").select("match_id", { count: "exact", head: true }).eq("venue_id", venueId),
+    db.from("venues").select("venue_id", { count: "exact", head: true }).eq("parent_venue_id", venueId),
+    db.from("venue_photos").select("storage_path").eq("venue_id", venueId),
+  ]);
+  if (matches.error) return dbError("count matches", matches.error);
+  if (sites.error) return dbError("count sites", sites.error);
+  if (photos.error) return dbError("read photos", photos.error);
+
+  const matchCount = matches.count ?? 0;
+  if (matchCount > 0) {
+    return bad(
+      `${matchCount} league match${matchCount === 1 ? " is" : "es are"} linked to ${venue.name}. Mark it Closed instead, or relink those matches first.`,
+      undefined,
+      409,
+    );
+  }
+  if ((sites.count ?? 0) > 0) {
+    return bad(`${venue.name} has sites. Delete them or move them to another club first.`, undefined, 409);
+  }
+
+  const { error: subError } = await db.from("venue_submissions").delete().eq("venue_id", venueId);
+  if (subError) return dbError("delete submissions", subError);
+  const { error: courtsError } = await db.from("courts").delete().eq("venue_id", venueId);
+  if (courtsError) return dbError("delete courts", courtsError);
+  const { error } = await db.from("venues").delete().eq("venue_id", venueId);
+  if (error) return dbError("delete venue", error);
+
+  const paths = (photos.data ?? []).map((p) => p.storage_path as string).filter(Boolean);
+  if (paths.length) {
+    const { error: rmError } = await db.storage.from(VENUE_PHOTOS_BUCKET).remove(paths);
+    if (rmError) console.error("[admin/courts] remove venue photo files:", rmError);
+  }
+
+  revalidateCourts(venueId);
+  return NextResponse.json({ ok: true, deleted: venueId });
 }

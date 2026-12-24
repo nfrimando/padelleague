@@ -8,7 +8,7 @@ import { supabase } from "@/lib/supabase";
 import { useAuthUser } from "@/lib/useAuthUser";
 import EmailAuthForm from "@/components/EmailAuthForm";
 
-// Primary navigation. Other pages (ladder, predict, tools) remain reachable by
+// Primary navigation. Other pages (predict, tools) remain reachable by
 // URL / dashboard but are intentionally not in the nav — see docs/REVAMP.md.
 const NAV_LINKS = [
   ["/players", "Players"],

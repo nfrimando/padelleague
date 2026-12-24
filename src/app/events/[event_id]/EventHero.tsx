@@ -58,7 +58,7 @@ export default function EventHero({
         </Link>
         {isAdmin && (
           <Link
-            href="/admin?tab=EVENTS"
+            href={`/admin?tab=events&event=${event.event_id}`}
             className="inline-flex items-center gap-1.5 rounded-full border border-[#687FA3]/20 px-3 py-1.5 text-xs font-bold text-[#9fb0cc] transition-colors hover:border-[#00C8DC]/40 hover:text-white"
           >
             <Settings2 size={13} />

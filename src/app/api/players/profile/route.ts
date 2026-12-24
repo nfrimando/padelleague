@@ -6,9 +6,8 @@ import {
 import { isUserAdmin } from "@/app/api/_lib/admin-check";
 import type { NotifType, PlayerNotificationPreferences } from "@/lib/types";
 import { fetchPlayerPrefs, setPlayerPref } from "@/lib/notificationPreferences";
-import { placePlayerInActiveCycle } from "@/lib/ladder/ladderPlacement";
 
-const VALID_NOTIF_TYPES: NotifType[] = ["match_results", "match_scheduled", "signup_status", "ladder_match_assigned", "ladder_queue_updates", "partner_invite", "ladder_duo_updates"];
+const VALID_NOTIF_TYPES: NotifType[] = ["match_results", "match_scheduled", "signup_status", "partner_invite"];
 
 type ProfileUpdateBody = {
   nickname?: string;
@@ -18,7 +17,6 @@ type ProfileUpdateBody = {
   is_public?: boolean;
   is_notifications_subscribed?: boolean;
   is_duel_roulette_opt_in?: boolean;
-  is_ladder_opt_in?: boolean;
   preferred_side?: "left" | "right" | "both" | null;
   shirt_size?: string | null;
   ig_handle?: string | null;
@@ -128,16 +126,6 @@ export async function PATCH(request: NextRequest) {
     updates.is_duel_roulette_opt_in = body.is_duel_roulette_opt_in;
   }
 
-  if (body.is_ladder_opt_in !== undefined) {
-    if (typeof body.is_ladder_opt_in !== "boolean") {
-      return NextResponse.json(
-        { error: "is_ladder_opt_in must be a boolean" },
-        { status: 400 },
-      );
-    }
-    updates.is_ladder_opt_in = body.is_ladder_opt_in;
-  }
-
   if (body.preferred_side !== undefined) {
     if (
       body.preferred_side !== null &&
@@ -245,13 +233,6 @@ export async function PATCH(request: NextRequest) {
       .eq("player_id", playerId)
       .single();
     updated = data;
-  }
-
-  if (updates.is_ladder_opt_in === true) {
-    const { warnings } = await placePlayerInActiveCycle(serviceClient, playerId);
-    if (warnings.length > 0) {
-      console.warn("[profile] ladder placement on opt-in:", warnings.join(" "));
-    }
   }
 
   if (notifPrefsToSave) {
