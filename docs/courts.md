@@ -9,11 +9,28 @@ After the first import, **Supabase is the master copy**. The workbook is only fo
 | `courts` | One row per physical court. | Yes, except `notes` |
 | `venue_names` | Past names, with `used_from` / `used_until`. | Yes |
 | `venue_status_history` | Opened, expanded, closed, renamed and other events. | Yes, except `detail` |
-| `venue_submissions` | "Suggest an edit" / "Add a missing club" requests; `proposed` holds structured field changes from signed-in users. | **No** — server-only |
+| `venue_submissions` | Old "Suggest an edit" / "Add a missing club" requests (before the wiki). The site no longer creates them; the API stays for old clients. | **No** — server-only |
+| `venue_revisions` | Every live edit (community and admin): `kind` (`create`, `edit`, `courts`), `before`/`after` values, `user_id`, `reverted_at`. Powers *Recent edits* and Undo. | **No** — server-only |
 | `venue_reviews` | **Unused** since 2026-12-24 (reviews removed from the site; 0 rows). Drop in a contract migration. | Yes, except `user_id`, `hidden`; hidden rows are invisible |
 | `venue_photos` | Uploaded photos; file in storage bucket `venue-photos`. | Approved only, without `user_id`, `status` |
 
 Court counts ("recorded", "open") are always calculated from `courts`; they are never stored.
+
+## The wiki: who can change what
+
+The map is community-edited, like a wiki (since 2026-12-24, migration `20261227000001`).
+
+- **Anyone signed in** (any account, member or not) can **add a club** and **edit an unverified club** (details and its court list). Edits go live at once. Adding needs only a **name and a map location** (a Google Maps link or "lat, lng"); everything else is optional and folded away. The add form warns about clubs with a similar name or a pin within 300 m.
+- **Signed-out visitors** see a sign-in prompt, plus an "email us" link.
+- **Community fields:** name, status, city, province, region, opened, closed, type, access, operator, location, and the court list (name, colour, cover, status). Never ids, sites, aliases, sources, booking links or internal notes. Internal court notes are kept as they were when the community saves a court list.
+- **Verified clubs** (`venues.verified_at`, set by an admin) show a badge on the tile, map card and page, and are **locked**: the community routes refuse edits (403), and the page offers *Email a change* (a mailto to the contact address with the club filled in). A site of a verified club is locked too. Photos are still welcome (they wait for approval as before). Admins can still edit verified clubs.
+- Every live edit is logged in `venue_revisions` and emailed to `ADMIN_NOTIFICATION_EMAIL` (subject `Court map <edit|new club|courts edit>: <club> (#rev)`).
+- **Limits** (`COMMUNITY_LIMITS` in `src/lib/courts/wiki.ts`): 30 edits per user per hour, 5 new clubs per user per day, 200 community edits per hour in total, a hidden honeypot field and a minimum fill time.
+- Existing clubs started **unverified** (user decision); verify them one by one.
+
+**Admin › Courts:**
+- **Verify / Verified** button at the top of each venue (sets/clears `verified_at` and `verified_by`). The venue list shows a badge on verified clubs.
+- **Recent edits** tab: every live edit, newest first, with a field diff and the editor's email. *Undo* restores the previous values (logged as a new admin edit); undoing *Added the club* deletes it (refused while league matches or sites point at it). *Verify* locks the club. Admin edits are logged too (switch to "Everyone").
 
 **Sites (one club, several locations):** a venue with `parent_venue_id` set is a *site* of that club: a second
 location with its own coordinates, courts and matches (e.g. Play Padel Pavilion is a site of Play Padel Greenfield).
@@ -76,7 +93,7 @@ Photos sent by signed-in users still wait for approval (Review queue, or the ven
 
 ## Review a submission or photo
 
-You get an email for each suggestion and photo; the subject is `Court map <change type>: <venue> (#id)`.
+You get an email for each photo (and for any old-style suggestion); the subject is `Court map <change type>: <venue> (#id)`. Live wiki edits are under **Recent edits** instead (see above).
 
 1. Open **Admin › Courts › Review queue**.
 2. **Suggestions:** read the details and source. A signed-in suggestion shows current → proposed per field; tick the fields to apply and press Approve (it writes them and records the approval). Free-text ones: make the change in Venues, then Approve. Reject keeps the row as a record; Reopen undoes either.
@@ -199,6 +216,7 @@ npm run courts:verify
 Uses only the public key. It proves an anonymous visitor:
 - can read public venue data, league stats and the review summary,
 - can't read notes, confidence, history detail, any submission, review `user_id`/`hidden`, hidden reviews or pending photos,
+- can read `venues.verified_at` but not `verified_by`, `created_by` or `venue_revisions`,
 - can't change anything, and can't upload to the `venue-photos` bucket.
 
 It's safe to run any time. Write attempts target rows that don't exist.
@@ -222,9 +240,11 @@ Photos need sign-in: at most 12 photo uploads per user per day and 20 pending ph
 - UI: `src/components/courts/`. `phMapData.ts` is generated.
 - Data and logic: `src/lib/courts/`
 - Admin: `src/components/admin/courts/` (tab UI) and `src/app/api/admin/courts/*` (all writes call `revalidateCourts`)
-- Public API: `src/app/api/courts/submissions/route.ts`, `src/app/api/courts/[venueId]/photos/route.ts`
+- Public API: `src/app/api/courts/venues/route.ts` (add a club), `src/app/api/courts/venues/[venueId]/route.ts` (edit), `…/[venueId]/courts/route.ts` (court list), guards in `src/app/api/courts/_lib/wiki.ts`; `src/app/api/courts/[venueId]/photos/route.ts`; legacy `src/app/api/courts/submissions/route.ts`
+- Wiki logic: `src/lib/courts/wiki.ts` (fields, limits, duplicate hints, revision text; client-safe) and `src/lib/courts/write.ts` (server: `updateVenue`, `saveCourtList`, `deleteVenue`, `logRevision`, shared by admin and community routes). Forms: `AddClubForm`, `EditClubForm`, `wikiForm.tsx`. Admin: `RecentEdits.tsx`, revert route `src/app/api/admin/courts/revisions/[id]/route.ts`
+- Stats strip: `src/components/courts/CourtsStats.tsx` (venues, courts, types, verified, from `computeTotals`)
 - Scripts: `scripts/courts/`
-- Schema: `supabase/migrations/20261223000000_add_venues_courts.sql`, league link `20261225000000_courts_league_link.sql`, community `20261225000001_courts_community.sql` + `20261225000002_review_summary_definer.sql`, sites + Terracotta `20261225000003_courts_sites_terracotta.sql`
+- Schema: `supabase/migrations/20261223000000_add_venues_courts.sql`, league link `20261225000000_courts_league_link.sql`, community `20261225000001_courts_community.sql` + `20261225000002_review_summary_definer.sql`, sites + Terracotta `20261225000003_courts_sites_terracotta.sql`, wiki `20261227000001_courts_wiki.sql`
 
 **Map:** a MapLibre street map on the free OpenFreeMap dark style (OpenStreetMap data, no key, no usage limit; attribution is shown on the map). Every club is the same colour; nearby pins cluster when zoomed out. Clicking a pin or a club tile flies to it and opens a card with the league numbers and the club page link. The open club is in the URL (`?club=&site=`).
 

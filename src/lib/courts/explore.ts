@@ -2,9 +2,9 @@
 import { isHomeVenueType } from "./inputs";
 import type { Venue, VenueStatus } from "./types";
 
-export type CourtsFilter = { region: string; status: string; type: string; cover: string; color: string; q: string };
+export type CourtsFilter = { region: string; status: string; type: string; cover: string; color: string; verified: string; q: string };
 
-export const EMPTY_COURTS_FILTER: CourtsFilter = { region: "", status: "", type: "", cover: "", color: "", q: "" };
+export const EMPTY_COURTS_FILTER: CourtsFilter = { region: "", status: "", type: "", cover: "", color: "", verified: "", q: "" };
 
 type ParamsLike = { get(name: string): string | null };
 
@@ -15,19 +15,22 @@ export function parseCourtsFilter(params: ParamsLike): CourtsFilter {
     type: params.get("type") ?? "",
     cover: params.get("cover") ?? "",
     color: params.get("color") ?? "",
+    verified: params.get("verified") === "1" || params.get("verified") === "0" ? (params.get("verified") as string) : "",
     q: params.get("q") ?? "",
   };
 }
 
 /** Filters set in the panel (search is shown separately, so it's not counted). */
 export function activeCourtsFilterCount(f: CourtsFilter): number {
-  return [f.region, f.status, f.type, f.cover, f.color].filter(Boolean).length;
+  return [f.region, f.status, f.type, f.cover, f.color, f.verified].filter(Boolean).length;
 }
 
 export function venueMatches(v: Venue, f: CourtsFilter): boolean {
   if (f.region && v.region !== f.region) return false;
   if (f.status && v.status !== f.status) return false;
   if (f.type && venueTypeKey(v.venue_type) !== f.type) return false;
+  if (f.verified === "1" && !v.verified_at) return false;
+  if (f.verified === "0" && v.verified_at) return false;
   if (f.cover && !v.courts.some((c) => (c.cover ?? "Unknown") === f.cover)) return false;
   if (f.color === "Unknown" && !v.colors.some((c) => c.color === null)) return false;
   if (f.color && f.color !== "Unknown" && !v.colors.some((c) => c.color === f.color)) return false;

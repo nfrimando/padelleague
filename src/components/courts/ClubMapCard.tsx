@@ -7,7 +7,7 @@ import { formatExactDate } from "@/lib/courts/dates";
 import { accessBadge, courtsCountText, hasApproximateLocation, venueTypeTag } from "@/lib/courts/explore";
 import { photoUrl } from "@/lib/courts/photos";
 import type { Venue } from "@/lib/courts/types";
-import { ColorSwatches, StatusPill } from "./bits";
+import { ColorSwatches, StatusPill, VerifiedBadge } from "./bits";
 
 /**
  * The card a map pin opens: the club, how the league has used it, and one obvious way on
@@ -56,6 +56,7 @@ export default function ClubMapCard({
         </button>
         <div className="absolute bottom-2 left-3 flex items-center gap-2">
           <StatusPill status={site?.status ?? v.status} />
+          {v.verified_at && <VerifiedBadge />}
           {access && (
             <span className="inline-flex items-center gap-1 rounded-full bg-[#0E1523]/70 px-2 py-0.5 text-[10px] font-bold uppercase tracking-[0.12em] text-[#C8D3E6]">
               <Lock className="h-2.5 w-2.5" aria-hidden="true" /> {access}
@@ -98,7 +99,7 @@ export default function ClubMapCard({
             <p className="text-[#C8D3E6]">
               <span className="font-bold text-white">Not on the map yet.</span> We haven&apos;t recorded where this club is.{" "}
               <Link href={`/courts/${v.venue_id}#suggest`} className="font-bold text-[#00C8DC] hover:text-white">
-                Suggest its location
+                Add its location
               </Link>
             </p>
           </div>

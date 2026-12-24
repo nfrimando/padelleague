@@ -57,6 +57,23 @@ export type AdminVenue = {
   updated_at: string;
   parent_venue_id: string | null;
   site_label: string | null;
+  /** Absent until migration 20261227000001 is applied. */
+  verified_at?: string | null;
+};
+
+/** A live edit (community or admin), newest first. */
+export type AdminRevision = {
+  id: number;
+  venue_id: string;
+  user_id: string | null;
+  /** The editor's sign-in email. */
+  editor: string | null;
+  is_admin: boolean;
+  kind: "create" | "edit" | "courts";
+  before: unknown;
+  after: unknown;
+  created_at: string;
+  reverted_at: string | null;
 };
 
 export type AdminCourt = {
@@ -122,6 +139,7 @@ export type CourtsAdminData = {
   history: AdminHistory[];
   submissions: AdminSubmission[];
   photos: AdminPhoto[];
+  revisions: AdminRevision[];
   unlinkedLabels: { label: string; matches: number }[];
 };
 

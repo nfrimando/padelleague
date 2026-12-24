@@ -41,6 +41,8 @@ export type VenueRow = {
   parent_venue_id: string | null;
   /** Short name of the location within its club, e.g. "Pavilion". */
   site_label: string | null;
+  /** Set when an admin checked the club: it shows a badge and is locked for community edits. */
+  verified_at?: string | null;
 };
 
 export type CourtRow = {
@@ -142,8 +144,16 @@ export type Venue = VenueRow & {
 };
 
 export type CourtsTotals = {
+  /** Clubs on the list (a club with several sites counts once). */
   venues: number;
+  /** Map pins: clubs plus their extra sites. */
+  locations: number;
   venuesByStatus: Record<VenueStatus, number>;
+  /** By what the place is (`venueTypeKey`); "" = type not set. */
+  venuesByType: Record<string, number>;
+  verified: number;
+  /** Venues with no courts recorded yet (their count is unknown, not zero). */
+  venuesWithoutCourts: number;
   courtsRecorded: number;
   courtsOpen: number;
   regions: number;

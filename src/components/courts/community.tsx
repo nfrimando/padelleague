@@ -12,7 +12,7 @@ export async function courtsAuthHeaders(): Promise<Record<string, string>> {
 /** POST/PATCH/DELETE JSON to a court-map API route as the signed-in user. */
 export async function courtsApi<T = Record<string, unknown>>(
   path: string,
-  method: "GET" | "POST" | "PATCH" | "DELETE",
+  method: "GET" | "POST" | "PATCH" | "PUT" | "DELETE",
   body?: unknown,
 ): Promise<{ ok: true; data: T } | { ok: false; error: string; errors: Record<string, string> }> {
   try {

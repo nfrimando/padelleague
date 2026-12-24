@@ -51,6 +51,13 @@ const checks = [
   ["read venue_photos.status", "GET", "/venue_photos?select=status&limit=1", null, false],
   ["insert a photo row", "POST", "/venue_photos", { venue_id: "acc", storage_path: "acc/00000000-0000-0000-0000-000000000000.webp" }, false],
   ["upload to venue-photos", "POST", "storage:/object/venue-photos/acc/00000000-0000-0000-0000-000000000000.webp", "x", false],
+  // Wiki (migration 20261227000001)
+  ["read venues.verified_at", "GET", "/venues?select=venue_id,verified_at&limit=1", null, true],
+  ["read venues.verified_by", "GET", "/venues?select=verified_by&limit=1", null, false],
+  ["read venues.created_by", "GET", "/venues?select=created_by&limit=1", null, false],
+  ["read venue_revisions", "GET", "/venue_revisions?select=id&limit=1", null, false],
+  ["insert a revision", "POST", "/venue_revisions", { venue_id: "acc", kind: "edit" }, false],
+  ["verify a venue", "PATCH", "/venues?venue_id=eq.verify-anon-none", { verified_at: "2026-01-01T00:00:00Z" }, false],
 ];
 
 let failed = 0;

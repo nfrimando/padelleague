@@ -2,6 +2,7 @@ import type {
   ColorShare, CourtRow, CourtsTotals, Cover, HistoryRow, Venue, VenueLeague, VenueNameRow, VenueRow, VenueSite, VenueStatus,
 } from "./types";
 import { VENUE_STATUSES } from "./types";
+import { venueTypeKey } from "./explore";
 
 const STATUS_ORDER: Record<VenueStatus, number> = {
   Open: 0, "Temporarily closed": 1, Planned: 2, Unconfirmed: 3, Closed: 4,
@@ -154,10 +155,19 @@ export function clubVenueIds(v: Pick<Venue, "venue_id" | "sites">): string[] {
 
 export function computeTotals(venues: Venue[]): CourtsTotals {
   const venuesByStatus = Object.fromEntries(VENUE_STATUSES.map((s) => [s, 0])) as Record<VenueStatus, number>;
-  for (const v of venues) venuesByStatus[v.status] += 1;
+  const venuesByType: Record<string, number> = {};
+  for (const v of venues) {
+    venuesByStatus[v.status] += 1;
+    const t = venueTypeKey(v.venue_type) ?? "";
+    venuesByType[t] = (venuesByType[t] ?? 0) + 1;
+  }
   return {
     venues: venues.length,
+    locations: venues.reduce((n, v) => n + Math.max(1, v.sites.length), 0),
     venuesByStatus,
+    venuesByType,
+    verified: venues.filter((v) => !!v.verified_at).length,
+    venuesWithoutCourts: venues.filter((v) => v.courtsRecorded === 0).length,
     courtsRecorded: venues.reduce((n, v) => n + v.courtsRecorded, 0),
     courtsOpen: venues.reduce((n, v) => n + v.courtsOpen, 0),
     regions: new Set(venues.map((v) => v.region).filter(Boolean)).size,

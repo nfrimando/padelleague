@@ -1,6 +1,8 @@
 "use client";
 
+import { BadgeCheck } from "lucide-react";
 import { colorHex } from "@/lib/courts/colors";
+import { VERIFIED_TOOLTIP } from "@/lib/courts/wiki";
 import { hostOf } from "@/lib/courts/explore";
 import type { ColorShare, VenueStatus } from "@/lib/courts/types";
 
@@ -53,5 +55,18 @@ export function SourceLink({ source }: { source: string }) {
     <a href={source} target="_blank" rel="noopener noreferrer nofollow" className="text-[#00C8DC] underline-offset-2 hover:underline">
       {host}
     </a>
+  );
+}
+
+/** Small "Verified" pill: an admin checked the club. The tooltip explains the lock. */
+export function VerifiedBadge({ compact = false }: { compact?: boolean }) {
+  return (
+    <span
+      title={VERIFIED_TOOLTIP}
+      className="inline-flex items-center gap-1 rounded-full bg-[#0E1523]/70 px-2 py-0.5 text-[10px] font-bold uppercase tracking-[0.12em] text-[#7FE7F2]"
+    >
+      <BadgeCheck className="h-3 w-3" aria-hidden="true" />
+      {compact ? <span className="sr-only">Verified</span> : "Verified"}
+    </span>
   );
 }

@@ -22,7 +22,7 @@ import { replaceParams } from "@/lib/urlParams";
 import CourtsMap, { type MapSelection } from "./CourtsMap";
 import CourtsPassport from "./CourtsPassport";
 import { clubIdIndex } from "@/lib/courts/assemble";
-import SuggestEditForm from "./SuggestEditForm";
+import AddClubForm from "./AddClubForm";
 import VenueTile from "./VenueTile";
 
 const selectCls =
@@ -136,7 +136,7 @@ function CourtsExplorerView({
   const panelCount = activeCourtsFilterCount(filter) + (sort !== DEFAULT_COURTS_SORT ? 1 : 0);
   const setFilter = (patch: Partial<CourtsFilter>) =>
     setParams(Object.fromEntries(Object.entries(patch).map(([k, v]) => [k, v || null])));
-  const clearAll = () => setParams({ region: null, status: null, type: null, cover: null, color: null, q: null, sort: null });
+  const clearAll = () => setParams({ region: null, status: null, type: null, cover: null, color: null, verified: null, q: null, sort: null });
 
   if (data.error) {
     return (
@@ -154,6 +154,7 @@ function CourtsExplorerView({
   if (filter.status) chips.push({ key: "status", label: filter.status });
   if (filter.type) chips.push({ key: "type", label: venueTypeLabel(filter.type) ?? filter.type });
   if (filter.cover) chips.push({ key: "cover", label: filter.cover });
+  if (filter.verified) chips.push({ key: "verified", label: filter.verified === "1" ? "Verified" : "Not verified yet" });
   if (filter.color) chips.push({ key: "color", label: filter.color === "Unknown" ? "Colour not recorded" : `${filter.color} courts` });
   if (sort !== DEFAULT_COURTS_SORT) {
     chips.push({ key: "sort", label: `Sort: ${COURTS_SORT_OPTIONS.find((o) => o.key === sort)?.label ?? sort}` });
@@ -216,7 +217,7 @@ function CourtsExplorerView({
           <button
             type="button"
             onClick={() => setParams({ suggest: "new" })}
-            aria-label="Add a missing club"
+            aria-label="Add a club"
             className={`${pillBtn} border-[#687FA3]/20 text-[#687FA3] hover:border-[#00C8DC]/40 hover:text-[#00C8DC]`}
           >
             <Plus size={14} />
@@ -231,7 +232,7 @@ function CourtsExplorerView({
         hidden={!filtersOpen}
         className="mt-3 rounded-2xl border border-[#687FA3]/15 bg-[#121b2c] p-4 motion-safe:animate-card-in"
       >
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-7">
           <div>
             <label htmlFor="courts-sort" className={filterLabel}>Sort</label>
             <select id="courts-sort" value={sort} onChange={(e) => setParams({ sort: e.target.value === DEFAULT_COURTS_SORT ? null : e.target.value })} className={selectCls}>
@@ -271,6 +272,14 @@ function CourtsExplorerView({
             <select id="courts-color" value={filter.color} onChange={(e) => setFilter({ color: e.target.value })} className={selectCls}>
               <option value="">Any colour</option>
               {presentColors.map((c) => <option key={c} value={c}>{c === "Unknown" ? "Not recorded" : c}</option>)}
+            </select>
+          </div>
+          <div>
+            <label htmlFor="courts-verified" className={filterLabel}>Verified</label>
+            <select id="courts-verified" value={filter.verified} onChange={(e) => setFilter({ verified: e.target.value })} className={selectCls}>
+              <option value="">Any</option>
+              <option value="1">Verified</option>
+              <option value="0">Not verified yet</option>
             </select>
           </div>
         </div>
@@ -329,8 +338,8 @@ function CourtsExplorerView({
         </section>
       </div>
 
-      <Modal isOpen={addingClub} onClose={() => setParams({ suggest: null })} title="Add a missing club" maxWidth="lg">
-        <SuggestEditForm key={addingClub ? "new" : "closed"} venueId={null} venueName={null} onDone={() => setParams({ suggest: null })} />
+      <Modal isOpen={addingClub} onClose={() => setParams({ suggest: null })} title="Add a club" maxWidth="lg">
+        {addingClub && <AddClubForm venues={venues} onDone={() => setParams({ suggest: null })} />}
       </Modal>
     </>
   );

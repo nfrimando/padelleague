@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState, type ReactNode } from "react";
-import { Check, ExternalLink } from "lucide-react";
+import { BadgeCheck, Check, ExternalLink } from "lucide-react";
 import {
   ACCESS_OPTIONS, VENUE_TYPE_OPTIONS, isHomeVenueType, parseCoordinates, parsePartialDate, slugify, venueToForm, type VenueForm,
 } from "@/lib/courts/inputs";
@@ -194,9 +194,12 @@ function VenueSteps({ venueId, data, onSaved, onDeleted }: { venueId: string; da
             {venue.parent_venue_id && <Chip>site</Chip>}
           </p>
         </div>
-        <a href={`/courts/${venue.venue_id}`} target="_blank" className="inline-flex items-center gap-1 text-xs text-slate-400 hover:text-[#00C8DC]">
-          Public page <ExternalLink className="h-3 w-3" />
-        </a>
+        <div className="flex flex-wrap items-center gap-3">
+          <VerifyToggle venueId={venue.venue_id} verifiedAt={venue.verified_at ?? null} onChanged={() => onSaved(venue.venue_id)} />
+          <a href={`/courts/${venue.venue_id}`} target="_blank" className="inline-flex items-center gap-1 text-xs text-slate-400 hover:text-[#00C8DC]">
+            Public page <ExternalLink className="h-3 w-3" />
+          </a>
+        </div>
       </div>
 
       <StepNav steps={steps} active={active} onSelect={go} />
@@ -338,5 +341,41 @@ function VenueSteps({ venueId, data, onSaved, onDeleted }: { venueId: string; da
         </p>
       )}
     </div>
+  );
+}
+
+/**
+ * Verified = an admin checked the club. It gets a badge and is locked for community edits
+ * (people email instead). Admins can still edit it here.
+ */
+function VerifyToggle({ venueId, verifiedAt, onChanged }: { venueId: string; verifiedAt: string | null; onChanged: () => Promise<void> }) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const toggle = async () => {
+    setBusy(true);
+    setError(null);
+    try {
+      await courtsAdmin(`/venues/${venueId}`, "PATCH", { verified: !verifiedAt });
+      await onChanged();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Failed.");
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <span className="inline-flex items-center gap-2">
+      <Button
+        variant={verifiedAt ? "secondary" : "ghost"}
+        busy={busy}
+        onClick={() => void toggle()}
+        aria-pressed={!!verifiedAt}
+        title={verifiedAt ? "Verified: locked for community edits. Click to unlock." : "Mark as checked: adds the badge and locks community edits."}
+        className={verifiedAt ? "!text-[#7FE7F2]" : ""}
+      >
+        <BadgeCheck className="h-3.5 w-3.5" /> {verifiedAt ? "Verified" : "Verify"}
+      </Button>
+      {error && <span className="text-xs text-rose-400">{error}</span>}
+    </span>
   );
 }

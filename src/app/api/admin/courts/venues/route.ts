@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { getAuthorizedAdminClient } from "@/app/api/admin/_lib/auth";
 import { VENUE_ID_RE, slugify, validateVenueForm } from "@/lib/courts/inputs";
+import { logRevision } from "@/lib/courts/write";
 import { bad, dbError, readJson, revalidateCourts } from "../_lib";
 
 // Create a venue. Body: { venue_id?, form: VenueForm, courts?: number }.
@@ -22,7 +23,7 @@ export async function POST(request: Request) {
   const { data: existing } = await db.from("venues").select("venue_id").eq("venue_id", venueId).maybeSingle();
   if (existing) return bad(`The id "${venueId}" is taken.`, { errors: { venue_id: "Already used." } }, 409);
 
-  const { error } = await db.from("venues").insert({ venue_id: venueId, ...v.value });
+  const { error } = await db.from("venues").insert({ venue_id: venueId, ...v.value, created_by: auth.userId });
   if (error) return dbError("create venue", error);
 
   const n = Math.max(0, Math.min(40, Math.floor(Number(body.courts) || 0)));
@@ -36,6 +37,7 @@ export async function POST(request: Request) {
     const { error: courtsError } = await db.from("courts").insert(rows);
     if (courtsError) return dbError("create courts", courtsError);
   }
+  await logRevision(db, { venueId, userId: auth.userId, isAdmin: true, kind: "create", before: null, after: { ...v.value, courts: n } });
 
   revalidateCourts(venueId);
   return NextResponse.json({ ok: true, venue_id: venueId });

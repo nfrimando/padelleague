@@ -2,15 +2,19 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "next/navigation";
-import { Check, ChevronLeft, Plus, RefreshCw, Search } from "lucide-react";
+import { BadgeCheck, Check, ChevronLeft, Plus, RefreshCw, Search } from "lucide-react";
 import { courtsAdmin, inputCls, type CourtsAdminData } from "./api";
 import VenueEditor from "./VenueEditor";
 import CourtsQueue from "./CourtsQueue";
 import MatchVenuesPanel from "./MatchVenuesPanel";
+import RecentEdits from "./RecentEdits";
 import { venueTodos, type VenueStepKey } from "./venueChecklist";
 
-type Section = "venues" | "queue" | "matches";
+type Section = "venues" | "edits" | "queue" | "matches";
 type Needs = "all" | VenueStepKey;
+
+/** Within the last 24 hours (outside the component so the purity lint knows it isn't render). */
+const isLastDay = (iso: string) => Date.parse(iso) > Date.now() - 24 * 3600 * 1000;
 
 const NEEDS: { value: Needs; label: string }[] = [
   { value: "all", label: "All" },
@@ -66,6 +70,11 @@ export function CourtsTab({ enabled }: { enabled: boolean }) {
   }, [venues, query, needs, todos]);
   const missingLocation = venues.filter((v) => v.latitude == null).length;
   const complete = venues.filter((v) => (todos.get(v.venue_id) ?? []).length === 0).length;
+  const verifiedCount = venues.filter((v) => v.verified_at).length;
+  // Community edits from the last 24 hours that are still live.
+  const recentCommunity = (data?.revisions ?? []).filter(
+    (r) => !r.is_admin && !r.reverted_at && isLastDay(r.created_at),
+  ).length;
   const queueCount =
     (data?.submissions.filter((s) => s.review_status === "New").length ?? 0) +
     (data?.photos.filter((p) => p.status === "pending").length ?? 0);
@@ -88,6 +97,7 @@ export function CourtsTab({ enabled }: { enabled: boolean }) {
 
   const tabs: { key: Section; label: string; badge?: number }[] = [
     { key: "venues", label: "Venues" },
+    { key: "edits", label: "Recent edits", badge: recentCommunity },
     { key: "queue", label: "Review queue", badge: queueCount },
     { key: "matches", label: "Match venues", badge: data.unlinkedLabels.length },
   ];
@@ -98,7 +108,7 @@ export function CourtsTab({ enabled }: { enabled: boolean }) {
         <div>
           <h2 className="text-lg font-bold text-white">Courts &amp; clubs</h2>
           <p className="text-xs text-slate-400">
-            {venues.length} venues · {complete} complete · {missingLocation} without a location · changes show on{" "}
+            {venues.length} venues · {verifiedCount} verified · {complete} complete · {missingLocation} without a location · changes show on{" "}
             <a href="/courts" target="_blank" className="text-[#00C8DC] hover:underline">/courts</a> at once
           </p>
         </div>
@@ -169,6 +179,9 @@ export function CourtsTab({ enabled }: { enabled: boolean }) {
                             : `${v.city ?? "—"} · ${v.status}`}
                         </span>
                       </span>
+                      {v.verified_at && (
+                        <BadgeCheck className="ml-auto h-3.5 w-3.5 shrink-0 text-[#7FE7F2]" aria-label="Verified" />
+                      )}
                       {missing.length === 0 ? (
                         <span className="flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-emerald-400/90" title="Complete">
                           <Check className="h-3 w-3 text-slate-950" strokeWidth={3} />
@@ -219,6 +232,7 @@ export function CourtsTab({ enabled }: { enabled: boolean }) {
         </div>
       )}
 
+      {section === "edits" && <RecentEdits data={data} onChanged={reload} />}
       {section === "queue" && <CourtsQueue data={data} onChanged={reload} />}
       {section === "matches" && <MatchVenuesPanel data={data} onChanged={reload} />}
     </div>

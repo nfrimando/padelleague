@@ -59,11 +59,17 @@ function anonClient() {
   return createClient(url, key, { auth: { persistSession: false } });
 }
 
+/** Venues with the verified badge; without it until migration 20261227000001 is applied. */
+async function selectVenueRows(sb: ReturnType<typeof anonClient>) {
+  const withWiki = await sb.from("venues").select(`${VENUE_COLS},verified_at`).range(0, 4999);
+  return withWiki.error ? sb.from("venues").select(VENUE_COLS).range(0, 4999) : withWiki;
+}
+
 async function fetchRaw() {
   const sb = anonClient();
 
   const [v, c, n, h, l, p] = await Promise.all([
-    sb.from("venues").select(VENUE_COLS).range(0, 4999),
+    selectVenueRows(sb),
     sb.from("courts").select(COURT_COLS).range(0, 9999),
     sb.from("venue_names").select(NAME_COLS).range(0, 4999),
     sb.from("venue_status_history").select(HISTORY_COLS).range(0, 9999),
@@ -103,7 +109,7 @@ function leagueMap(rows: LeagueStatsRow[]): Map<string, VenueLeague> {
   );
 }
 
-const getRawCached = unstable_cache(fetchRaw, ["courts-data-v6"], {
+const getRawCached = unstable_cache(fetchRaw, ["courts-data-v7"], {
   revalidate: 300,
   tags: [COURTS_CACHE_TAG],
 });

@@ -6,7 +6,7 @@ import { VENUE_BACKDROP } from "@/lib/courts/colors";
 import { photoUrl } from "@/lib/courts/photos";
 import { accessBadge, courtsCountText, venueTypeTag } from "@/lib/courts/explore";
 import type { Venue } from "@/lib/courts/types";
-import { ColorSwatches, StatusPill } from "./bits";
+import { ColorSwatches, StatusPill, VerifiedBadge } from "./bits";
 
 /**
  * One club in the /courts grid. With `onSelect` the whole card focuses the club on the map
@@ -48,7 +48,10 @@ export default function VenueTile({
           <div className="absolute inset-0 bg-[repeating-linear-gradient(90deg,transparent_0_31px,rgba(255,255,255,0.05)_31px_32px)]" />
         )}
         <div className="absolute bottom-2 left-3 right-3 flex items-center justify-between gap-2">
-          <StatusPill status={v.status} />
+          <span className="flex min-w-0 items-center gap-1.5">
+            <StatusPill status={v.status} />
+            {v.verified_at && <VerifiedBadge compact />}
+          </span>
           {access && (
             <span className="inline-flex items-center gap-1 rounded-full bg-[#0E1523]/70 px-2 py-0.5 text-[10px] font-bold uppercase tracking-[0.12em] text-[#C8D3E6]">
               <Lock className="h-2.5 w-2.5" /> {access}

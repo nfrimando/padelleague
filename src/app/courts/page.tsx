@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 import SiteHeader from "@/components/SiteHeader";
 import CourtsExplorer, { CourtsExplorerStatic } from "@/components/courts/CourtsExplorer";
+import CourtsStats from "@/components/courts/CourtsStats";
 import { getCourtsData } from "@/lib/courts/data";
 import { formatExactDate } from "@/lib/courts/dates";
 import { SITE_URL } from "@/lib/siteConfig";
@@ -11,7 +12,7 @@ export const revalidate = 300;
 
 const TITLE = "Padel courts in the Philippines";
 const DESCRIPTION =
-  "Every padel court in the Philippines, open and closed, on one map. Court counts, colours, cover and opening dates — and you can suggest corrections.";
+  "Every padel court in the Philippines, open and closed, on one map. Court counts, colours, cover and opening dates. Anyone signed in can add or edit a club.";
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
@@ -33,19 +34,21 @@ export default async function CourtsPage() {
         <header className="mb-5">
           <h1 className="text-2xl font-black italic uppercase tracking-tighter text-white sm:text-3xl">Padel courts</h1>
           <p className="mt-1 max-w-2xl text-sm text-[#8A9BBA]">
-            Every padel club in the Philippines, and where the league plays. Tap a club to find it on the map and see how the league has played there.
+            Every padel club in the Philippines, and where the league plays. Tap a club to find it on the map. Missing one? Add it: it takes a name and a map link.
           </p>
           {!data.error && (
-            <p className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-sm text-[#8A9BBA]">
-              <span><b className="font-black tabular-nums text-white">{totals.venuesByStatus.Open}</b> open clubs</span>
-              <span><b className="font-black tabular-nums text-white">{totals.courtsOpen}</b> open courts</span>
-              <span><b className="font-black tabular-nums text-white">{totals.regions}</b> regions</span>
-              {totals.leagueVenues > 0 && (
-                <span>
-                  league played at <b className="font-black tabular-nums text-[#00C8DC]">{totals.leagueVenues}</b>
-                </span>
-              )}
-            </p>
+            <>
+              <CourtsStats totals={totals} />
+              <p className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-[#687FA3]">
+                <span><b className="font-black tabular-nums text-[#C8D3E6]">{totals.regions}</b> regions</span>
+                {totals.leagueVenues > 0 && (
+                  <span>
+                    the league has played at <b className="font-black tabular-nums text-[#00C8DC]">{totals.leagueVenues}</b>
+                  </span>
+                )}
+                <span>A club with several locations counts as one venue.</span>
+              </p>
+            </>
           )}
         </header>
 
@@ -57,8 +60,8 @@ export default async function CourtsPage() {
 
         <footer className="mt-10 space-y-1 border-t border-[#162032] pt-4 text-xs text-[#687FA3]">
           <p>
-            {totals.venues} venues recorded, open and closed{asOf ? `, as of ${asOf}` : ""}. Spotted something wrong or
-            missing? Open a club and suggest an edit.
+            {totals.venues} venues recorded, open and closed{asOf ? `, as of ${asOf}` : ""}. Anyone signed in can add a club or
+            edit one; verified clubs are checked by the league and changed by email.
           </p>
           <p>
             Built by{" "}

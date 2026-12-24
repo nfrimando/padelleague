@@ -1,5 +1,5 @@
 import { CalendarDays, Lock, MapPin } from "lucide-react";
-import { ColorSwatches, StatusPill } from "@/components/courts/bits";
+import { ColorSwatches, StatusPill, VerifiedBadge } from "@/components/courts/bits";
 import { VENUE_BACKDROP } from "@/lib/courts/colors";
 import { formatPartialDate } from "@/lib/courts/dates";
 import { accessBadge, courtsCountText, venueTypeTag } from "@/lib/courts/explore";
@@ -34,6 +34,7 @@ export default function VenueHero({ venue: v }: { venue: Venue }) {
       <div className="relative flex flex-col gap-4 p-5 pt-16 sm:p-7 sm:pt-24">
         <div className="flex flex-wrap items-center gap-2">
           <StatusPill status={v.status} />
+          {v.verified_at && <VerifiedBadge />}
           {typeTag && (
             <span className="rounded-full bg-[#0E1523]/70 px-2 py-0.5 text-[10px] font-bold uppercase tracking-[0.12em] text-[#C8D3E6]">
               {typeTag}

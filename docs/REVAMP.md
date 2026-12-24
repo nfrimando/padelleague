@@ -50,6 +50,7 @@ Until a page or domain has been revamped, the existing rules in `CLAUDE.md` stil
 - [ ] **Vercel:** remove the `PAYMONGO_*` env vars (user step).
 - [ ] **Privacy contract migration** `20261224000002` once the privacy code is deployed (see 0).
 - [ ] **Courts:** migration `20261226000001` (venue type vs access) **applied to prod 2026-12-24**; deploy the code. Then in Admin › Courts set the type of The Nordic House (still "Private club") and check "Mark's Farm Padel Court" (added 2026-12-24 as Resort · Private: if it's a home or rental, its pin should be approximate). Exact pre-rounding coordinates are backed up outside the repo.
+- [ ] **Courts wiki:** migration `20261227000001` applied to prod and `npm run courts:verify` passed (2026-12-24). Still to do after deploy: try add / edit / undo / verify as a non-admin and an admin.
 - [ ] Exercise the admin write flows (Matches, Players, Events roster, Courts) against prod as an admin.
 - [ ] Setup: snapshot the prod schema baseline.
 
@@ -77,6 +78,7 @@ Until a page or domain has been revamped, the existing rules in `CLAUDE.md` stil
 - 2026-12-24: **Page 7 (`/dashboard`) done.** One scrolling page with a sticky jump nav (You · To do · People · Courts · Matches · Rating) instead of 4 tabs. New shareable stats card (server PNG, nickname only) for stories, posts and the `/players/[id]` link preview. Peers and Predictions tabs, the "Public profile" toggle and the hero schedule button removed.
 - 2026-12-24: **Navbar no longer shifts between tabs** (`SiteHeader`). Links are `<Link>` (client navigation keeps the cached auth state, so the account slot doesn't flash a placeholder). On desktop the bar is a 3-column grid with the links centred, and every tab has a transparent underline so the active one doesn't move. The account slot has a fixed height.
 - 2026-12-24: **Legal pages for Google OAuth verification.** New static `/about`, `/privacy` and `/terms` (shared shell `src/components/LegalPage.tsx`; contact email and date in `siteConfig.ts`). Linked from the homepage footer, with a "By continuing you agree…" note under the sign-in buttons on `SignInPrompt` and `/join`. Account deletion is an email request, handled by hand within 30 days.
+- 2026-12-24: **Courts became a wiki** (user request). Anyone signed in adds a club with just a name and a map location (the rest is optional and folded, with a duplicate warning) and edits unverified clubs live: details and the court list. Admins can **verify** a club: it gets a badge and is locked for the community, and people email a change instead (mailto with the club filled in). Every live edit is logged in `venue_revisions`, emailed to the admin and can be undone in Admin › Courts › **Recent edits**. Existing clubs start unverified. The `/courts` header now has a stats strip: venues (open/closed/extra sites), courts (open, recorded, venues not counted yet), what they are (clubs, resorts…), verified n of N. New `?verified=` filter. Old suggest forms removed (`SuggestEditForm`, `SuggestChangesForm`); the submissions API stays for old clients. Migration `20261227000001` (expand only) applied to prod 2026-12-24.
 
 ---
 

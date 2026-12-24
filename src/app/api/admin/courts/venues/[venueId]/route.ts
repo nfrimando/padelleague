@@ -1,33 +1,37 @@
 import { NextResponse } from "next/server";
 import { getAuthorizedAdminClient } from "@/app/api/admin/_lib/auth";
 import { validateVenueForm } from "@/lib/courts/inputs";
-import { VENUE_PHOTOS_BUCKET } from "@/lib/courts/photos";
+import { deleteVenue, updateVenue } from "@/lib/courts/write";
 import { bad, dbError, readJson, revalidateCourts } from "../../_lib";
 
 type Ctx = { params: Promise<{ venueId: string }> };
 
-function thisMonth(): string {
-  const now = new Date(Date.now() + 8 * 3600 * 1000); // Asia/Manila
-  return `${now.toISOString().slice(0, 7)}-01`;
-}
-
-// Update a venue. Body: { form: VenueForm (only changed keys), recordRename?: boolean }.
+// Update a venue. Body: { form?: VenueForm (only changed keys), recordRename?: boolean, verified?: boolean }.
 // A name change keeps the old name in venue_names and logs a Renamed event unless recordRename is false.
+// `verified` sets or clears the verified badge (verified clubs are locked for community edits).
 export async function PATCH(request: Request, { params }: Ctx) {
   const auth = await getAuthorizedAdminClient(request);
   if (!auth.ok) return auth.response;
   const { venueId } = await params;
   const body = await readJson(request);
   if (!body) return bad("Invalid request.");
+  const db = auth.supabase;
+
+  if (typeof body.verified === "boolean") {
+    const { data, error } = await db
+      .from("venues")
+      .update(body.verified ? { verified_at: new Date().toISOString(), verified_by: auth.userId } : { verified_at: null, verified_by: null })
+      .eq("venue_id", venueId)
+      .select("venue_id,verified_at");
+    if (error) return dbError("verify venue", error);
+    if (!data?.length) return bad("Venue not found.", undefined, 404);
+    revalidateCourts(venueId);
+    if (!body.form) return NextResponse.json({ ok: true, verified_at: data[0].verified_at ?? null });
+  }
 
   const v = validateVenueForm((body.form ?? {}) as Record<string, unknown>);
   if (!v.ok) return bad("Please check the highlighted fields.", { errors: v.errors });
   if (Object.keys(v.value).length === 0) return NextResponse.json({ ok: true, changed: 0 });
-
-  const db = auth.supabase;
-  const { data: current, error: readError } = await db.from("venues").select("name").eq("venue_id", venueId).maybeSingle();
-  if (readError) return dbError("read venue", readError);
-  if (!current) return bad("Venue not found.", undefined, 404);
 
   // Sites are one level deep (the DB enforces it too; this gives a readable message).
   if (v.value.parent_venue_id) {
@@ -42,75 +46,26 @@ export async function PATCH(request: Request, { params }: Ctx) {
     if ((kids ?? 0) > 0) return bad("This venue has sites of its own, so it can't become a site.", { errors: { parent_venue_id: "Remove its sites first." } });
   }
 
-  const { error } = await db.from("venues").update(v.value).eq("venue_id", venueId);
-  if (error) return dbError("update venue", error);
-
-  const renamed = v.value.name && v.value.name !== current.name;
-  if (renamed && body.recordRename !== false) {
-    const month = thisMonth();
-    const { error: nameError } = await db.from("venue_names").insert({
-      venue_id: venueId, name: current.name, used_until: month, used_until_precision: "Month",
-    });
-    if (nameError) console.error("[admin/courts] record old name:", nameError);
-    const { error: histError } = await db.from("venue_status_history").insert({
-      venue_id: venueId, event: "Renamed", event_date: month, date_precision: "Month",
-      detail: `${current.name} → ${v.value.name} (Admin › Courts)`,
-    });
-    if (histError) console.error("[admin/courts] rename history:", histError);
-  }
+  const res = await updateVenue(db, venueId, v.value, {
+    userId: auth.userId,
+    isAdmin: true,
+    recordRename: body.recordRename !== false,
+    via: "Admin › Courts",
+  });
+  if (!res.ok) return bad(res.error, undefined, res.status);
 
   revalidateCourts(venueId);
-  return NextResponse.json({ ok: true, changed: Object.keys(v.value).length });
+  return NextResponse.json({ ok: true, changed: res.changed });
 }
 
 // Delete a venue added by mistake (a duplicate, a test). A real club that shut down is marked
-// Closed instead, so its page and history stay. Refused while league matches or sites point at
-// it. Removes its submissions (the target check would fail on SET NULL) and courts (RESTRICT);
-// names, history, reviews and photo rows cascade; photo files are removed from storage last.
+// Closed instead, so its page and history stay. Refused while league matches or sites point at it.
 export async function DELETE(request: Request, { params }: Ctx) {
   const auth = await getAuthorizedAdminClient(request);
   if (!auth.ok) return auth.response;
   const { venueId } = await params;
-  const db = auth.supabase;
-
-  const { data: venue, error: readError } = await db.from("venues").select("name").eq("venue_id", venueId).maybeSingle();
-  if (readError) return dbError("read venue", readError);
-  if (!venue) return bad("Venue not found.", undefined, 404);
-
-  const [matches, sites, photos] = await Promise.all([
-    db.from("matches").select("match_id", { count: "exact", head: true }).eq("venue_id", venueId),
-    db.from("venues").select("venue_id", { count: "exact", head: true }).eq("parent_venue_id", venueId),
-    db.from("venue_photos").select("storage_path").eq("venue_id", venueId),
-  ]);
-  if (matches.error) return dbError("count matches", matches.error);
-  if (sites.error) return dbError("count sites", sites.error);
-  if (photos.error) return dbError("read photos", photos.error);
-
-  const matchCount = matches.count ?? 0;
-  if (matchCount > 0) {
-    return bad(
-      `${matchCount} league match${matchCount === 1 ? " is" : "es are"} linked to ${venue.name}. Mark it Closed instead, or relink those matches first.`,
-      undefined,
-      409,
-    );
-  }
-  if ((sites.count ?? 0) > 0) {
-    return bad(`${venue.name} has sites. Delete them or move them to another club first.`, undefined, 409);
-  }
-
-  const { error: subError } = await db.from("venue_submissions").delete().eq("venue_id", venueId);
-  if (subError) return dbError("delete submissions", subError);
-  const { error: courtsError } = await db.from("courts").delete().eq("venue_id", venueId);
-  if (courtsError) return dbError("delete courts", courtsError);
-  const { error } = await db.from("venues").delete().eq("venue_id", venueId);
-  if (error) return dbError("delete venue", error);
-
-  const paths = (photos.data ?? []).map((p) => p.storage_path as string).filter(Boolean);
-  if (paths.length) {
-    const { error: rmError } = await db.storage.from(VENUE_PHOTOS_BUCKET).remove(paths);
-    if (rmError) console.error("[admin/courts] remove venue photo files:", rmError);
-  }
-
+  const res = await deleteVenue(auth.supabase, venueId);
+  if (!res.ok) return bad(res.error, undefined, res.status);
   revalidateCourts(venueId);
   return NextResponse.json({ ok: true, deleted: venueId });
 }
