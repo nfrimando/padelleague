@@ -74,6 +74,7 @@ This rewards dominant wins (6-0 6-0) over squeaky wins (7-6 7-6).
 - `/dashboard` — the signed-in member's page: one scroll with a sticky jump nav (You · Rating · Courts · Matches · To do · People). Hero with **Share my card**, the rating chart, courts passport, upcoming + latest matches, to-dos (invites, rating requests, my signups, open events), partners + rivals, and a "More" footer (Predict, Tools)
 - `/players/[id]/card?format=story|post|og` — the player's shareable stats card as a PNG (nickname and public stats only; also the profile's `opengraph-image`)
 - `/join` — new member application or profile claim
+- `/assess/[id]` — a member rates a peer assessment (a new applicant or a recalibration) by comparisons. `/recruit*` and `/recalibrate*` redirect here or to the dashboard / Admin › Requests
 - `/admin` — admin panel (gated by `admin_users` table): Matches · Players · Events · Courts, plus Requests when something is pending (`?tab=…&match=|event=`). Built from `src/components/admin/ui.tsx` (`Sheet`, `Field`, `MoreOptions`, `Segmented`, `ConfirmButton`, `adminFetch`): ask only what's required, prefill defaults, fold optional fields. Match result logic lives in `src/app/api/admin/matches/_lib/`
 
 ## Reuse First
@@ -129,6 +130,7 @@ Admin:
 - `src/components/admin/FocusPicker.tsx` — tap/drag a photo's focal point with crop previews (object-position %); `src/lib/shrinkPhoto.ts` resizes (optionally square-crops) uploads in the browser
 - `src/components/admin/useAdminLookups.ts` — `useAdminEvents` (+ `invalidateAdminEvents`), `useEventOptions`, `useVenueNames`, `usePlayerOptions`
 - `src/components/admin/matches/matchForm.ts` — pure score parsing, rating preview and new-match defaults
+- Peer assessments: `src/lib/assessment/` (`resolve.ts` approval rules, `survey.ts` comparisons, `suggest.ts` suggested raters), `src/components/assessment/` (`SurveyModal`, `SurveyTrail`), admin UI `src/components/admin/requests/AssessmentSheet.tsx`; server helpers in `src/app/api/assessments/_lib/`
 - After admin writes call `invalidateMatchCaches` (`useMatchIndex.ts`) / `invalidatePlayerCards` so lists refresh
 
 ## Coding Principles

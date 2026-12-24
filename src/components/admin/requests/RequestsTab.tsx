@@ -89,7 +89,7 @@ export function RequestsTab({
       <section className="space-y-2">
         <SectionTitle count={pendingRecals.length}>Recalibration requests</SectionTitle>
         <p className="text-xs text-slate-500">
-          A member asked for their rating to be re-assessed. Add raters who know their level, then keep or update it.
+          A member asked for their rating to be re-assessed. Add raters from the suggestions (their frequent partners and opponents), then keep or update it.
         </p>
         {pendingRecals.length === 0 ? (
           <Empty>No recalibrations waiting.</Empty>

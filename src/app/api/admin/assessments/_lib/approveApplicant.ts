@@ -1,7 +1,13 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 export type ApproveApplicantResult =
-  | { ok: true; playerId: number; linkedExisting: boolean }
+  | {
+      ok: true;
+      playerId: number;
+      linkedExisting: boolean;
+      /** The applicant as applied, for the welcome email. */
+      applicant: { name: string; nickname: string; email: string | null };
+    }
   | { ok: false; status: number; error: string };
 
 /**
@@ -78,5 +84,5 @@ export async function approveApplicant(
     .eq("id", applicationId);
   if (updateError) return { ok: false, status: 500, error: updateError.message };
 
-  return { ok: true, playerId, linkedExisting };
+  return { ok: true, playerId, linkedExisting, applicant: { name, nickname, email } };
 }

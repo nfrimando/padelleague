@@ -81,6 +81,7 @@ Until a page or domain has been revamped, the existing rules in `CLAUDE.md` stil
 - 2026-12-24: **Courts became a wiki** (user request). Anyone signed in adds a club with just a name and a map location (the rest is optional and folded, with a duplicate warning) and edits unverified clubs live: details and the court list. Admins can **verify** a club: it gets a badge and is locked for the community, and people email a change instead (mailto with the club filled in). Every live edit is logged in `venue_revisions`, emailed to the admin and can be undone in Admin › Courts › **Recent edits**. Existing clubs start unverified. The `/courts` header now has a stats strip: venues (open/closed/extra sites), courts (open, recorded, venues not counted yet), what they are (clubs, resorts…), verified n of N. New `?verified=` filter. Old suggest forms removed (`SuggestEditForm`, `SuggestChangesForm`); the submissions API stays for old clients. Migration `20261227000001` (expand only) applied to prod 2026-12-24.
 
 ---
+- 2026-12-24: **Peer assessments (part of 6).** `/recruit` and `/recalibrate` merged into `assessments` + `/assess/[id]` + Admin › Requests. Added suggested raters (frequent partners and opponents) to the admin sheet and a welcome email for approved applicants. `/join` review still open.
 
 ## Setup (before the first page)
 - [ ] Snapshot the prod schema plus row counts as a baseline (`supabase db query --linked`, run from a scratch dir). Save it under `docs/`.
@@ -239,14 +240,14 @@ The order is public pages, then member flows, then admin. The tables listed are 
   - `events.status` is stale-prone; display derives from dates. Consider dropping the column or setting it automatically in the Admin › Events review (13).
   - Payments split (`payments` / `payments_paymongo`) and `signups_events` / `event_signup_pairs` are unchanged. They go to Admin › Events (13), with expand/contract.
 
-### 6. [ ] Membership and assessment flows: `/join`, `/register`, `/recruit`, `/recruit/[signupId]`, `/recalibrate`, `/recalibrate/[id]`
-- **Files:** `join/page.tsx` (784), `register/page.tsx` (836), `recruit/page.tsx` (268), **`recruit/[signupId]/page.tsx` (1535)** + `RecruitSurveyModal` (308), `recalibrate/page.tsx` (245), `recalibrate/[id]/page.tsx` (862) + `RecalibrationSurveyModal` (308)
-- **Tables:** players, player_claims, signups_players (= membership applications), signups_players_referrers, recalibration_requests, recalibration_respondents, signups_events, event_signup_pairs, admin_users
-- **Known issues:**
-  - Six pages cover overlapping concepts: applying, claiming a profile, registering for an event, and peers vouching for or rating a player.
-  - The recruit and recalibrate pages are near-mirrors: a request, respondents and a survey modal of nearly the same size.
-  - Look at one "peer assessment" concept, and at clearer names than `signups_*`.
-- **Decisions:** —
+### 6. [ ] Membership and assessment flows: `/join`, `/assess/[id]` *(was `/register`, `/recruit`, `/recalibrate`)*
+- **Now:** `/recruit`, `/recalibrate` and `/register` redirect (`next.config.ts`: to `/dashboard`, `/admin?tab=requests`, `/events`). `/recruit/[signupId]` and `/recalibrate/[id]` are server redirects to `/assess/[id]` for old emails (`application_id` / `legacy_recalibration_id`). Event registration lives on each event's page.
+- **One peer assessment:** `assessments` (kind `applicant` | `recalibration`) + `assessment_raters` (migration `20261226000000`). Raters compare the player on `/assess/[id]` (`SurveyModal`); the dashboard lists "You've been asked to rate…"; admins decide in Admin › Requests (`AssessmentSheet`): approve an applicant at the raters' average (3+) or an override, keep or update a recalibration (a `recalibration` ledger event), or cancel. Rules in `src/lib/assessment/resolve.ts`.
+- **Who rates:** an applicant's named members on `/join` are invited by email at once. A recalibration starts with no raters: the admin adds them from **suggestions** (members who played most with or against the player in the last 180 days, `src/lib/assessment/suggest.ts`, `GET /api/admin/assessments/[id]/suggestions`), or anyone via "Someone else". Adding emails the rater.
+- **Emails:** rater invites (`recruitInvitation`, `recalibrationCalibratorAdded`), admins on a recalibration request, the player on a resolved recalibration, and a **welcome** with the starting rating when an applicant is approved as a new player (`memberApproved`).
+- **Tables:** players, player_claims, signups_players (= membership applications), assessments, assessment_raters. Legacy, read-only until a contract drop: signups_players_referrers, recalibration_requests, recalibration_respondents.
+- **Decisions (2026-12-24, user):** keep 1+ named members on `/join` and 3 ratings to approve (admin tops up or overrides). Recalibration raters are suggested to the admin, never auto-emailed. Welcome approved applicants. Keep the dashboard rating prompt.
+- **Still open:** review `/join` itself (application + profile claim), the `player_claims` admin policy (see Privacy notes), clearer names than `signups_*`, and the contract drop of the legacy tables.
 
 ### 7. [x] `/dashboard` Signed-in player home
 - **Files:** `src/app/dashboard/` (`page.tsx` ~240, `DashboardHero`, `DashboardTodo` + `useDashboardTodos`, `MyMatches`, `SectionNav`, `ShareCardSheet`, `PartnerInvitePrompt`, `RatingRequestsPrompt`, `RecalibrationRequestModal`). Share card: `src/lib/share/` (`playerCard.ts` pure, `playerCardData.ts` server loader, `playerCardImage.tsx` layout), `src/app/players/[id]/card/route.ts`, `src/app/players/[id]/opengraph-image.tsx`. Tests: `src/__tests__/lib/playerShareCard.test.ts`.

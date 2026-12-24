@@ -179,13 +179,13 @@ function RatersSection({ detail, onChanged }: { detail: Detail; onChanged: () =>
   const rated = raters.filter((r) => r.rating != null).length;
   const exclude = [...raters.map((r) => String(r.rater_player_id)), ...(a.player_id ? [String(a.player_id)] : [])];
 
-  const add = async () => {
-    if (!adding) return;
+  const add = async (playerId: string | null) => {
+    if (!playerId) return;
     setBusy(true);
     setError(null);
     try {
-      await adminFetch(`/api/admin/assessments/${a.id}/raters`, "POST", { player_id: Number(adding) });
-      setAdding(null);
+      await adminFetch(`/api/admin/assessments/${a.id}/raters`, "POST", { player_id: Number(playerId) });
+      if (playerId === adding) setAdding(null);
       await onChanged();
     } catch (err) {
       setError(errorMessage(err));
@@ -209,17 +209,118 @@ function RatersSection({ detail, onChanged }: { detail: Detail; onChanged: () =>
         </ul>
       )}
       {pending && (
-        <div className="flex flex-col gap-2 sm:flex-row sm:items-end">
-          <div className="flex-1">
-            <PlayerPicker label="Add a rater" value={adding} options={options} exclude={exclude} onChange={setAdding} />
+        <SuggestedRaters
+          assessmentId={a.id}
+          raterKey={raters.map((r) => r.rater_player_id).join(",")}
+          onAdd={(playerId) => add(String(playerId))}
+        />
+      )}
+      {pending && (
+        <MoreOptions label="Someone else" defaultOpen={a.kind === "applicant"}>
+          <div className="flex flex-col gap-2 sm:flex-row sm:items-end">
+            <div className="flex-1">
+              <PlayerPicker label="Add a rater" value={adding} options={options} exclude={exclude} onChange={setAdding} />
+            </div>
+            <Button variant="secondary" busy={busy} disabled={!adding} onClick={() => void add(adding)}>
+              Add and email
+            </Button>
           </div>
-          <Button variant="secondary" busy={busy} disabled={!adding} onClick={() => void add()}>
-            Add and email
-          </Button>
-        </div>
+        </MoreOptions>
       )}
       {error && <Notice tone="error">{error}</Notice>}
     </section>
+  );
+}
+
+type Suggestion = {
+  player_id: number;
+  name: string | null;
+  nickname: string | null;
+  with: number;
+  against: number;
+  last_played: string | null;
+};
+
+function shortDate(date: string): string {
+  return new Date(`${date}T00:00:00`).toLocaleDateString("en-PH", { month: "short", day: "numeric" });
+}
+
+/**
+ * Who knows this player's level: the members who played most with or against them lately
+ * (`/suggestions`). One tap adds a rater and emails them. Reloads when the raters change.
+ */
+function SuggestedRaters({
+  assessmentId,
+  raterKey,
+  onAdd,
+}: {
+  assessmentId: number;
+  raterKey: string;
+  onAdd: (playerId: number) => Promise<void>;
+}) {
+  const [list, setList] = useState<Suggestion[] | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [adding, setAdding] = useState<number | null>(null);
+
+  useEffect(() => {
+    let live = true;
+    void (async () => {
+      try {
+        const res = await adminFetch<{ suggestions: Suggestion[] }>(`/api/admin/assessments/${assessmentId}/suggestions`);
+        if (live) {
+          setList(res.suggestions);
+          setError(null);
+        }
+      } catch (err) {
+        if (live) setError(errorMessage(err));
+      }
+    })();
+    return () => {
+      live = false;
+    };
+  }, [assessmentId, raterKey]);
+
+  if (error) return <Notice tone="error">{error}</Notice>;
+  if (!list || list.length === 0) return null;
+
+  return (
+    <div className="space-y-2">
+      <p className="text-xs text-slate-400">Suggested: they played most with or against them lately.</p>
+      <ul className="space-y-1.5">
+        {list.map((s) => {
+          const who = s.nickname ?? s.name ?? `Player #${s.player_id}`;
+          const detail = [
+            s.with > 0 && `${s.with} together`,
+            s.against > 0 && `${s.against} against`,
+            s.last_played && `last ${shortDate(s.last_played)}`,
+          ]
+            .filter(Boolean)
+            .join(" · ");
+          return (
+            <li
+              key={s.player_id}
+              className="flex items-center justify-between gap-3 rounded-lg border border-slate-800 px-3 py-2"
+            >
+              <span className="min-w-0 text-sm">
+                <span className="block truncate text-white">{who}</span>
+                <span className="block truncate text-[11px] text-slate-500">{detail}</span>
+              </span>
+              <Button
+                variant="secondary"
+                busy={adding === s.player_id}
+                disabled={adding !== null}
+                onClick={() => {
+                  setAdding(s.player_id);
+                  void onAdd(s.player_id).finally(() => setAdding(null));
+                }}
+              >
+                Add and email
+              </Button>
+            </li>
+          );
+        })}
+      </ul>
+    </div>
   );
 }
 

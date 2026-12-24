@@ -5,6 +5,7 @@ import { approveApplicant } from "@/app/api/admin/assessments/_lib/approveApplic
 import { parseRating, planResolution } from "@/lib/assessment/resolve";
 import { fetchLatestRatingsByPlayerIds } from "@/lib/ratingLedger";
 import { notifyRecalibrationResolved } from "@/lib/email/notifications/recalibrationResolved";
+import { notifyMemberApproved } from "@/lib/email/notifications/memberApproved";
 
 /**
  * POST /api/admin/assessments/[id]/resolve
@@ -56,6 +57,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   const now = new Date().toISOString();
   let playerId = assessment.player_id;
   let linkedExisting = false;
+  let welcome: { name: string; nickname: string; email: string } | null = null;
   let oldRating = assessment.rating_at_request == null ? null : Number(assessment.rating_at_request);
 
   if (assessment.kind === "applicant") {
@@ -63,6 +65,8 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     if (!result.ok) return NextResponse.json({ error: result.error }, { status: result.status });
     playerId = result.playerId;
     linkedExisting = result.linkedExisting;
+    // A brand-new player gets a welcome; someone linked to their existing player already has an account.
+    if (!linkedExisting && result.applicant.email) welcome = { ...result.applicant, email: result.applicant.email };
   } else if (plan.outcome === "updated") {
     // Measure the change from the player's rating now, not at request time: matches may have
     // moved it since.
@@ -104,6 +108,16 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     })
     .eq("id", id);
   if (updateError) return NextResponse.json({ error: updateError.message }, { status: 500 });
+
+  if (welcome && playerId !== null) {
+    await notifyMemberApproved({
+      playerId,
+      name: welcome.name,
+      nickname: welcome.nickname,
+      email: welcome.email,
+      rating: plan.rating!,
+    }).catch((err) => console.error("[email] notifyMemberApproved failed:", err));
+  }
 
   if (assessment.kind === "recalibration") {
     const subject = (await loadSubjects(supabase, [assessment])).get(id);
