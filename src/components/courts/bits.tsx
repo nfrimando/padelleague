@@ -1,6 +1,7 @@
 "use client";
 
 import { colorHex } from "@/lib/courts/colors";
+import { hostOf } from "@/lib/courts/explore";
 import type { ColorShare, VenueStatus } from "@/lib/courts/types";
 import { MarkerShape } from "./VenueMarker";
 
@@ -42,14 +43,6 @@ export function ColorSwatches({ colors, showUnknown = true }: { colors: ColorSha
       </span>
     </span>
   );
-}
-
-export function hostOf(url: string): string | null {
-  try {
-    return new URL(url).hostname.replace(/^www\./, "");
-  } catch {
-    return null;
-  }
 }
 
 /** A source may be a URL or plain text (e.g. "Seen in person"). */

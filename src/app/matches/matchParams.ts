@@ -3,7 +3,7 @@ import type { MatchFilter } from "@/lib/matchIndex";
 
 /**
  * URL state for /matches: `view` (calendar by default, `?view=feed`), `event`, `type`, `players` (comma-separated,
- * up to 2), `month` (YYYY-MM) and `day` (YYYY-MM-DD). Defaults write no param.
+ * up to 2), `venue` (a court-map venue id), `month` (YYYY-MM) and `day` (YYYY-MM-DD). Defaults write no param.
  */
 export type MatchesView = "feed" | "calendar";
 
@@ -41,7 +41,12 @@ export function parseFilter(params: ParamsLike): MatchFilter {
     event: Number.isInteger(eventRaw) && eventRaw > 0 ? eventRaw : null,
     type: typeRaw && (MATCH_TYPES as readonly string[]).includes(typeRaw) ? typeRaw : null,
     playerIds,
+    venue: parseVenueId(params.get("venue")),
   };
+}
+
+function parseVenueId(value: string | null): string | null {
+  return value && /^[a-z0-9]+(-[a-z0-9]+)*$/.test(value) ? value : null;
 }
 
 export function parseMonth(params: ParamsLike): string | null {
@@ -60,11 +65,14 @@ export function filterParams(filter: MatchFilter): Record<string, string | null>
     event: filter.event !== null ? String(filter.event) : null,
     type: filter.type,
     players: filter.playerIds.length > 0 ? filter.playerIds.join(",") : null,
+    venue: filter.venue,
   };
 }
 
 export function activeFilterCount(filter: MatchFilter): number {
   return (
-    (filter.event !== null ? 1 : 0) + (filter.type !== null ? 1 : 0) + filter.playerIds.length
+    (filter.event !== null ? 1 : 0) + (filter.type !== null ? 1 : 0) +
+    (filter.venue !== null ? 1 : 0) +
+    filter.playerIds.length
   );
 }

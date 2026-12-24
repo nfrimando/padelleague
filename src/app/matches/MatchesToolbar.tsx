@@ -156,11 +156,13 @@ export function ActiveFilterChips({
   filter,
   eventLabel,
   playerLabel,
+  venueLabel,
   onChange,
 }: {
   filter: MatchFilter;
   eventLabel: (id: number) => string;
   playerLabel: (id: string) => string;
+  venueLabel: (id: string) => string;
   onChange: (filter: MatchFilter) => void;
 }) {
   const chips: Array<{ key: string; label: string; remove: () => void }> = [
@@ -175,6 +177,9 @@ export function ActiveFilterChips({
       : []),
     ...(filter.event !== null
       ? [{ key: "event", label: eventLabel(filter.event), remove: () => onChange({ ...filter, event: null }) }]
+      : []),
+    ...(filter.venue !== null
+      ? [{ key: "venue", label: venueLabel(filter.venue), remove: () => onChange({ ...filter, venue: null }) }]
       : []),
   ];
   if (chips.length === 0) return null;

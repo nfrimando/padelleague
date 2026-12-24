@@ -1,9 +1,6 @@
-"use client";
-
-import { ExternalLink, MapPin, Pencil } from "lucide-react";
 import { formatExactDate, formatPartialDate } from "@/lib/courts/dates";
 import type { Venue } from "@/lib/courts/types";
-import { ColorSwatches, SourceLink, StatusPill, hostOf } from "./bits";
+import { ColorSwatches, SourceLink } from "./bits";
 
 function Row({ label, children }: { label: string; children: React.ReactNode }) {
   return (
@@ -20,7 +17,8 @@ function countBy(values: (string | null)[]): string {
   return [...m.entries()].map(([k, n]) => `${n} ${k.toLowerCase()}`).join(", ");
 }
 
-export default function VenueCard({ venue: v, onSuggest }: { venue: Venue; onSuggest: () => void }) {
+/** Everything we know about a venue: names, courts, dates, history and sources. */
+export default function VenueFacts({ venue: v }: { venue: Venue }) {
   const where = [v.city, v.province, v.region].filter(Boolean).join(", ");
   const opened = formatPartialDate(v.opened_on, v.opened_precision);
   const closed = formatPartialDate(v.closed_on, v.closed_precision);
@@ -30,16 +28,6 @@ export default function VenueCard({ venue: v, onSuggest }: { venue: Venue; onSug
 
   return (
     <div className="space-y-5">
-      <div className="flex flex-wrap items-center gap-2">
-        <StatusPill status={v.status} colors={v.colors} />
-        {!v.hasLocation && (
-          <span className="inline-flex items-center gap-1 text-xs text-[#687FA3]">
-            <MapPin className="h-3 w-3" aria-hidden="true" /> Location pending
-          </span>
-        )}
-        {v.fakeLocation && <span className="text-xs font-bold text-amber-400">DEV: fake location</span>}
-      </div>
-
       <dl className="space-y-3">
         {(v.aliases.length > 0 || v.pastNames.length > 0) && (
           <Row label="Other names">
@@ -85,18 +73,6 @@ export default function VenueCard({ venue: v, onSuggest }: { venue: Venue; onSug
         )}
         {v.operator && <Row label="Operator">{v.operator}</Row>}
       </dl>
-
-      {v.booking_url && (
-        <a
-          href={v.booking_url}
-          target="_blank"
-          rel="noopener noreferrer nofollow"
-          className="inline-flex items-center gap-2 rounded-full border border-[#00C8DC]/40 bg-[#00C8DC]/10 px-4 py-2 text-xs font-bold uppercase tracking-[0.15em] text-[#00C8DC] transition-colors hover:bg-[#00C8DC]/20 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#00C8DC]"
-        >
-          Book · {hostOf(v.booking_url) ?? "website"}
-          <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
-        </a>
-      )}
 
       {v.courtsRecorded > 0 && (
         <details className="group rounded-lg border border-[#22304a]">
@@ -152,14 +128,6 @@ export default function VenueCard({ venue: v, onSuggest }: { venue: Venue; onSug
         <p>Last checked: {lastChecked ?? "unknown"}</p>
       </div>
 
-      <button
-        type="button"
-        onClick={onSuggest}
-        className="inline-flex items-center gap-2 rounded-full border border-[#22304a] px-4 py-2 text-xs font-bold uppercase tracking-[0.15em] text-white transition-colors hover:border-[#00C8DC]/50 hover:text-[#00C8DC] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#00C8DC]"
-      >
-        <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
-        Suggest an edit
-      </button>
     </div>
   );
 }

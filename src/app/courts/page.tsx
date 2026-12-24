@@ -1,8 +1,9 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
-import BackToHome from "@/components/BackToHome";
+import SiteHeader from "@/components/SiteHeader";
 import CourtsExplorer, { CourtsExplorerStatic } from "@/components/courts/CourtsExplorer";
 import { getCourtsData } from "@/lib/courts/data";
+import { formatExactDate } from "@/lib/courts/dates";
 import { SITE_URL } from "@/lib/siteConfig";
 
 // Re-render at most every 5 minutes, so dashboard edits show up without a deploy.
@@ -23,15 +24,29 @@ export const metadata: Metadata = {
 
 export default async function CourtsPage() {
   const data = await getCourtsData();
+  const { totals } = data;
+  const asOf = formatExactDate(data.asOf);
   return (
     <>
-      <BackToHome />
+      <SiteHeader />
       <main className="mx-auto w-full max-w-7xl px-4 pb-[calc(2.5rem+env(safe-area-inset-bottom))] pt-6 sm:px-6">
         <header className="mb-5">
-          <h1 className="text-2xl font-black tracking-tight text-white sm:text-3xl">{TITLE}</h1>
+          <h1 className="text-2xl font-black italic uppercase tracking-tighter text-white sm:text-3xl">Padel courts</h1>
           <p className="mt-1 max-w-2xl text-sm text-[#8A9BBA]">
-            Every venue we know of, open and closed. Spotted something wrong or missing? Open a venue and suggest an edit.
+            Every padel club in the Philippines, and where the league plays. Tap a club for its courts, league stats and how to book.
           </p>
+          {!data.error && (
+            <p className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-sm text-[#8A9BBA]">
+              <span><b className="font-black tabular-nums text-white">{totals.venuesByStatus.Open}</b> open clubs</span>
+              <span><b className="font-black tabular-nums text-white">{totals.courtsOpen}</b> open courts</span>
+              <span><b className="font-black tabular-nums text-white">{totals.regions}</b> regions</span>
+              {totals.leagueVenues > 0 && (
+                <span>
+                  league played at <b className="font-black tabular-nums text-[#00C8DC]">{totals.leagueVenues}</b>
+                </span>
+              )}
+            </p>
+          )}
         </header>
 
         {/* The URL-aware explorer reads useSearchParams, which can't be prerendered. The static
@@ -41,6 +56,10 @@ export default async function CourtsPage() {
         </Suspense>
 
         <footer className="mt-10 space-y-1 border-t border-[#162032] pt-4 text-xs text-[#687FA3]">
+          <p>
+            {totals.venues} venues recorded, open and closed{asOf ? `, as of ${asOf}` : ""}. Spotted something wrong or
+            missing? Open a club and suggest an edit.
+          </p>
           <p>
             Built by{" "}
             <a href="https://nigelrimando.com" target="_blank" rel="noopener noreferrer" className="text-[#8A9BBA] underline-offset-2 hover:text-[#00C8DC] hover:underline">

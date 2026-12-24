@@ -24,6 +24,7 @@ function m(id: number, over: Partial<IndexedMatch> = {}): IndexedMatch {
     status: "completed",
     winner_team: 1,
     venue: "Court A",
+    venue_id: "court-a",
     ...over,
   };
 }
@@ -54,14 +55,19 @@ describe("filterIndex", () => {
   const rows = [m(10), m(11, { type: "duel", event_id: 2 }), m(12)];
 
   it("filters by event and type", () => {
-    expect(filterIndex(rows, { event: 2, type: null, playerIds: [] }, null).map((r) => r.match_id)).toEqual([11]);
-    expect(filterIndex(rows, { event: null, type: "group", playerIds: [] }, null).map((r) => r.match_id)).toEqual([12, 10]);
+    expect(filterIndex(rows, { event: 2, type: null, playerIds: [], venue: null }, null).map((r) => r.match_id)).toEqual([11]);
+    expect(filterIndex(rows, { event: null, type: "group", playerIds: [], venue: null }, null).map((r) => r.match_id)).toEqual([12, 10]);
+  });
+
+  it("filters by venue id", () => {
+    const withVenue = [...rows, m(13, { venue: "Court B", venue_id: "court-b" }), m(14, { venue: null, venue_id: null })];
+    expect(filterIndex(withVenue, { event: null, type: null, playerIds: [], venue: "court-b" }, null).map((r) => r.match_id)).toEqual([13]);
   });
 
   it("requires every selected player", () => {
-    expect(filterIndex(rows, { event: null, type: null, playerIds: ["1"] }, teams).map((r) => r.match_id)).toEqual([11, 10]);
-    expect(filterIndex(rows, { event: null, type: null, playerIds: ["1", "4"] }, teams).map((r) => r.match_id)).toEqual([11, 10]);
-    expect(filterIndex(rows, { event: null, type: null, playerIds: ["99"] }, teams)).toEqual([]);
+    expect(filterIndex(rows, { event: null, type: null, playerIds: ["1"], venue: null }, teams).map((r) => r.match_id)).toEqual([11, 10]);
+    expect(filterIndex(rows, { event: null, type: null, playerIds: ["1", "4"], venue: null }, teams).map((r) => r.match_id)).toEqual([11, 10]);
+    expect(filterIndex(rows, { event: null, type: null, playerIds: ["99"], venue: null }, teams)).toEqual([]);
   });
 });
 
@@ -140,15 +146,17 @@ describe("matchParams", () => {
     expect(parseView(p(""))).toBe("calendar");
     expect(parseView(p("view=feed"))).toBe("feed");
     expect(parseView(p("view=nope"))).toBe("calendar");
-    expect(parseFilter(p("event=3&type=duel&players=5,7,9"))).toEqual({
+    expect(parseFilter(p("event=3&type=duel&players=5,7,9&venue=play-mckinley"))).toEqual({
       event: 3,
       type: "duel",
       playerIds: ["5", "7"],
+      venue: "play-mckinley",
     });
-    expect(parseFilter(p("event=abc&type=bogus&players=x,5,5"))).toEqual({
+    expect(parseFilter(p("event=abc&type=bogus&players=x,5,5&venue=Bad Id"))).toEqual({
       event: null,
       type: null,
       playerIds: ["5"],
+      venue: null,
     });
     expect(parseMonth(p("month=2026-11"))).toBe("2026-11");
     expect(parseMonth(p("month=2026-13"))).toBeNull();

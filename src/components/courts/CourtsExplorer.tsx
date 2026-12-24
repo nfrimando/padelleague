@@ -1,234 +1,367 @@
 "use client";
 
-import { useCallback, useMemo } from "react";
-import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { Plus, Search } from "lucide-react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
+import { ChevronDown, List, Map as MapIcon, Plus, Search, SlidersHorizontal, X } from "lucide-react";
 import { Modal } from "@/components/Modal";
 import { colorHex } from "@/lib/courts/colors";
-import { formatExactDate } from "@/lib/courts/dates";
-import { COVERS, SURFACE_COLORS, VENUE_STATUSES, type CourtsData, type Venue, type VenueStatus } from "@/lib/courts/types";
+import {
+  COURTS_SORT_OPTIONS,
+  DEFAULT_COURTS_SORT,
+  activeCourtsFilterCount,
+  parseCourtsFilter,
+  parseCourtsSort,
+  sortVenues,
+  venueMatches,
+  type CourtsFilter,
+} from "@/lib/courts/explore";
+import { COVERS, SURFACE_COLORS, VENUE_STATUSES, type CourtsData, type VenueStatus } from "@/lib/courts/types";
+import { replaceParams } from "@/lib/urlParams";
 import CourtsMap, { LEGEND_SIZES } from "./CourtsMap";
-import VenueList from "./VenueList";
-import VenueCard from "./VenueCard";
+import CourtsPassport from "./CourtsPassport";
 import SuggestEditForm from "./SuggestEditForm";
+import VenueTile from "./VenueTile";
 import { MarkerShape } from "./VenueMarker";
 
 const selectCls =
   "w-full cursor-pointer rounded-lg border border-[#22304a] bg-[#0B111C] px-2.5 py-2 text-xs text-white focus:border-[#00C8DC]/60 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#00C8DC]/40";
 const filterLabel = "mb-1 block text-[10px] font-bold uppercase tracking-[0.15em] text-[#687FA3]";
+const pillBtn =
+  "flex h-10 shrink-0 items-center gap-2 rounded-full border bg-[#162032] px-3.5 text-xs font-bold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[#00C8DC]/60";
 
-function matches(v: Venue, f: { region: string; status: string; cover: string; color: string; q: string }): boolean {
-  if (f.region && v.region !== f.region) return false;
-  if (f.status && v.status !== f.status) return false;
-  if (f.cover && !v.courts.some((c) => (c.cover ?? "Unknown") === f.cover)) return false;
-  if (f.color === "Unknown" && !v.colors.some((c) => c.color === null)) return false;
-  if (f.color && f.color !== "Unknown" && !v.colors.some((c) => c.color === f.color)) return false;
-  if (f.q) {
-    const hay = [v.name, ...v.aliases, ...v.pastNames.map((n) => n.name), v.city, v.province, v.region, v.operator]
-      .filter(Boolean).join(" ").toLowerCase();
-    if (!f.q.toLowerCase().split(/\s+/).every((w) => hay.includes(w))) return false;
-  }
-  return true;
-}
+type Params = Pick<URLSearchParams, "get" | "toString">;
+type SetParams = (patch: Record<string, string | null>) => void;
 
-function Stat({ value, label, sub }: { value: number | string; label: string; sub?: string }) {
-  return (
-    <div className="rounded-xl border border-[#22304a] bg-[#0B111C] px-4 py-3">
-      <div className="text-2xl font-black tabular-nums text-white">{value}</div>
-      <div className="text-[10px] font-bold uppercase tracking-[0.15em] text-[#687FA3]">{label}</div>
-      {sub && <div className="mt-0.5 text-xs text-[#8A9BBA]">{sub}</div>}
-    </div>
-  );
-}
-
-/** URL-aware version: filters, selected venue and view live in the query string. */
+/** URL-aware version: filters, sort, view and the add-club modal live in the query string. */
 export default function CourtsExplorer({ data }: { data: CourtsData }) {
   const router = useRouter();
-  const pathname = usePathname();
   const searchParams = useSearchParams();
-  const setParams = useCallback(
-    (patch: Record<string, string | null>) => {
-      const p = new URLSearchParams(searchParams.toString());
-      for (const [k, val] of Object.entries(patch)) {
-        if (val) p.set(k, val);
-        else p.delete(k);
-      }
-      const qs = p.toString();
-      router.replace(qs ? `${pathname}?${qs}` : pathname, { scroll: false });
-    },
-    [router, pathname, searchParams],
-  );
-  return <CourtsExplorerView data={data} searchParams={searchParams} setParams={setParams} />;
+
+  // Old shared links (/courts?venue=x) open the venue's own page.
+  const legacyVenue = searchParams.get("venue");
+  useEffect(() => {
+    if (legacyVenue && data.venues.some((v) => v.venue_id === legacyVenue)) {
+      router.replace(`/courts/${legacyVenue}`);
+    }
+  }, [legacyVenue, data.venues, router]);
+
+  const setParams: SetParams = (patch) => replaceParams(searchParams, patch);
+  return <CourtsExplorerView data={data} params={searchParams} setParams={setParams} interactive />;
 }
 
 const EMPTY_PARAMS = new URLSearchParams();
 const noop = () => {};
 /**
- * Server-rendered fallback with no filters applied. Identical markup to the interactive
- * version for a plain /courts URL, so the totals and list are in the HTML (fast on slow
- * connections, readable without JS) and nothing jumps when the URL-aware version takes over.
+ * Server-rendered fallback with no filters applied: same markup as the interactive
+ * version for a plain /courts URL, so the list is in the HTML and nothing jumps.
  */
 export function CourtsExplorerStatic({ data }: { data: CourtsData }) {
-  return <CourtsExplorerView data={data} searchParams={EMPTY_PARAMS} setParams={noop} />;
+  return <CourtsExplorerView data={data} params={EMPTY_PARAMS} setParams={noop} interactive={false} />;
 }
 
 function CourtsExplorerView({
   data,
-  searchParams,
+  params,
   setParams,
+  interactive,
 }: {
   data: CourtsData;
-  searchParams: Pick<URLSearchParams, "get">;
-  setParams: (patch: Record<string, string | null>) => void;
+  params: Params;
+  setParams: SetParams;
+  interactive: boolean;
 }) {
+  const router = useRouter();
+  const { venues, totals } = data;
+  const filter = parseCourtsFilter(params);
+  const sort = parseCourtsSort(params);
+  const addingClub = params.get("suggest") === "new";
+  const hasMap = totals.withLocation > 0;
+  const view = hasMap && params.get("view") !== "list" ? "map" : "list";
+  const [filtersOpen, setFiltersOpen] = useState(false);
 
-  const f = {
-    region: searchParams.get("region") ?? "",
-    status: searchParams.get("status") ?? "",
-    cover: searchParams.get("cover") ?? "",
-    color: searchParams.get("color") ?? "",
-    q: searchParams.get("q") ?? "",
-  };
-  const selectedId = searchParams.get("venue");
-  const suggest = searchParams.get("suggest"); // venue_id, or "new"
-  const { venues, totals, asOf } = data;
-  const view = searchParams.get("view") ?? (totals.withLocation === 0 ? "list" : "map");
-
-  const filtered = useMemo(() => venues.filter((v) => matches(v, f)), // eslint-disable-next-line react-hooks/exhaustive-deps
-    [venues, f.region, f.status, f.cover, f.color, f.q]);
-  const regions = useMemo(() => [...new Set(venues.map((v) => v.region).filter((r): r is string => !!r))].sort(), [venues]);
+  const filterKey = JSON.stringify(filter);
+  const shown = useMemo(
+    () => sortVenues(venues.filter((v) => venueMatches(v, filter)), sort),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [venues, filterKey, sort],
+  );
+  const regions = useMemo(
+    () => [...new Set(venues.map((v) => v.region).filter((r): r is string => !!r))].sort(),
+    [venues],
+  );
   const presentColors = useMemo(() => {
     const s = new Set(venues.flatMap((v) => v.colors.map((c) => c.color)));
     return [...SURFACE_COLORS.filter((c) => s.has(c)), ...(s.has(null) ? (["Unknown"] as const) : [])];
   }, [venues]);
-  const filtering = Object.values(f).some(Boolean);
-  const selected = venues.find((v) => v.venue_id === selectedId) ?? null;
-  const suggestVenue = suggest && suggest !== "new" ? venues.find((v) => v.venue_id === suggest) ?? null : null;
-  const select = (id: string) => setParams({ venue: id, suggest: null });
+
+  const panelCount = activeCourtsFilterCount(filter) + (sort !== DEFAULT_COURTS_SORT ? 1 : 0);
+  const setFilter = (patch: Partial<CourtsFilter>) =>
+    setParams(Object.fromEntries(Object.entries(patch).map(([k, v]) => [k, v || null])));
+  const clearAll = () => setParams({ region: null, status: null, cover: null, color: null, q: null, sort: null });
 
   if (data.error) {
     return (
       <div role="alert" className="rounded-xl border border-[#22304a] p-8 text-center">
         <p className="text-sm font-semibold text-white">We couldn&apos;t load the court data right now.</p>
         <p className="mt-1 text-xs text-[#8A9BBA]">Please try again in a minute.</p>
-        <a href="/courts" className="mt-4 inline-block rounded-full border border-[#22304a] px-4 py-2 text-xs font-bold uppercase tracking-[0.15em] text-white hover:border-[#00C8DC]/50">Retry</a>
+        <button type="button" onClick={() => window.location.reload()} className="mt-4 inline-block rounded-full border border-[#22304a] px-4 py-2 text-xs font-bold uppercase tracking-[0.15em] text-white hover:border-[#00C8DC]/50">Retry</button>
       </div>
     );
   }
 
-  const unconfirmed = totals.venuesByStatus.Unconfirmed + totals.venuesByStatus.Planned;
+  type Chip = { key: string; label: string };
+  const chips: Chip[] = [];
+  if (filter.region) chips.push({ key: "region", label: filter.region });
+  if (filter.status) chips.push({ key: "status", label: filter.status });
+  if (filter.cover) chips.push({ key: "cover", label: filter.cover });
+  if (filter.color) chips.push({ key: "color", label: filter.color === "Unknown" ? "Colour not recorded" : `${filter.color} courts` });
+  if (sort !== DEFAULT_COURTS_SORT) {
+    chips.push({ key: "sort", label: `Sort: ${COURTS_SORT_OPTIONS.find((o) => o.key === sort)?.label ?? sort}` });
+  }
+
   return (
     <>
-      {/* Headline totals, calculated from the data */}
-      <section aria-label="Totals" className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-        <Stat value={totals.venuesByStatus.Open} label="Open venues" sub={`${totals.venues} recorded in all`} />
-        <Stat value={totals.courtsOpen} label="Open courts" sub={`${totals.courtsRecorded} recorded in all`} />
-        <Stat value={unconfirmed} label="Unconfirmed" sub="venues we can't verify yet" />
-        <Stat value={totals.venuesByStatus.Closed} label="Closed" sub="venues" />
-      </section>
-      <p className="mt-2 text-xs text-[#687FA3]">
-        As of {formatExactDate(asOf) ?? "—"} · {totals.regions} regions · {totals.withLocation} of {totals.venues} venues mapped so far
-      </p>
+      <CourtsPassport venues={venues} />
 
-      {/* Filters */}
-      <section aria-label="Filters" className="mt-6 rounded-xl border border-[#22304a] bg-[#0B111C]/60 p-3">
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
-          <div className="col-span-2 sm:col-span-3 lg:col-span-1">
-            <label htmlFor="courts-q" className={filterLabel}>Search</label>
-            <div className="relative">
-              <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#687FA3]" aria-hidden="true" />
-              <input
-                id="courts-q" type="search" defaultValue={f.q} placeholder="Club, city…"
-                onChange={(e) => setParams({ q: e.target.value.trim() || null })}
-                className={`${selectCls} cursor-text pl-8`}
-              />
+      {/* Toolbar: search, filters (collapsed by default), view, add a club */}
+      <div className="flex items-center gap-2">
+        <SearchPill value={filter.q} onChange={(q) => setFilter({ q })} disabled={!interactive} />
+        <button
+          type="button"
+          onClick={() => setFiltersOpen((o) => !o)}
+          aria-expanded={filtersOpen}
+          aria-controls="courts-filters"
+          aria-label={panelCount > 0 ? `Filters (${panelCount} active)` : "Filters"}
+          className={`${pillBtn} ${
+            panelCount > 0
+              ? "border-[#00C8DC]/40 text-[#00C8DC]"
+              : "border-[#687FA3]/20 text-[#687FA3] hover:border-[#00C8DC]/40 hover:text-white"
+          }`}
+        >
+          <SlidersHorizontal size={14} />
+          <span className="hidden sm:inline">Filter</span>
+          {panelCount > 0 && (
+            <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-[#00C8DC] px-1.5 text-[10px] font-black text-[#0E1523]">
+              {panelCount}
+            </span>
+          )}
+          <ChevronDown size={14} className={`transition-transform ${filtersOpen ? "rotate-180" : ""}`} />
+        </button>
+
+        <div className="ml-auto flex items-center gap-2">
+          {hasMap && (
+            <div className="flex h-10 rounded-full border border-[#687FA3]/20 bg-[#162032] p-1" role="group" aria-label="View">
+              {(["map", "list"] as const).map((k) => {
+                const Icon = k === "map" ? MapIcon : List;
+                return (
+                  <button
+                    key={k}
+                    type="button"
+                    aria-pressed={view === k}
+                    aria-label={k === "map" ? "Map view" : "List view"}
+                    onClick={() => setParams({ view: k === "map" ? null : "list" })}
+                    className={`flex items-center gap-1.5 rounded-full px-3 text-xs font-bold transition-colors ${
+                      view === k ? "bg-[#00C8DC] text-[#0E1523]" : "text-[#687FA3] hover:text-white"
+                    }`}
+                  >
+                    <Icon size={14} />
+                    <span className="hidden sm:inline">{k === "map" ? "Map" : "List"}</span>
+                  </button>
+                );
+              })}
             </div>
+          )}
+          <button
+            type="button"
+            onClick={() => setParams({ suggest: "new" })}
+            aria-label="Add a missing club"
+            className={`${pillBtn} border-[#687FA3]/20 text-[#687FA3] hover:border-[#00C8DC]/40 hover:text-[#00C8DC]`}
+          >
+            <Plus size={14} />
+            <span className="hidden sm:inline">Add a club</span>
+          </button>
+        </div>
+      </div>
+
+      {/* Collapsible filter panel */}
+      <div
+        id="courts-filters"
+        hidden={!filtersOpen}
+        className="mt-3 rounded-2xl border border-[#687FA3]/15 bg-[#121b2c] p-4 motion-safe:animate-card-in"
+      >
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
+          <div>
+            <label htmlFor="courts-sort" className={filterLabel}>Sort</label>
+            <select id="courts-sort" value={sort} onChange={(e) => setParams({ sort: e.target.value === DEFAULT_COURTS_SORT ? null : e.target.value })} className={selectCls}>
+              {COURTS_SORT_OPTIONS.map((o) => <option key={o.key} value={o.key}>{o.label}</option>)}
+            </select>
           </div>
           <div>
             <label htmlFor="courts-region" className={filterLabel}>Region</label>
-            <select id="courts-region" value={f.region} onChange={(e) => setParams({ region: e.target.value || null })} className={selectCls}>
+            <select id="courts-region" value={filter.region} onChange={(e) => setFilter({ region: e.target.value })} className={selectCls}>
               <option value="">All regions</option>
               {regions.map((r) => <option key={r} value={r}>{r}</option>)}
             </select>
           </div>
           <div>
             <label htmlFor="courts-status" className={filterLabel}>Status</label>
-            <select id="courts-status" value={f.status} onChange={(e) => setParams({ status: e.target.value || null })} className={selectCls}>
+            <select id="courts-status" value={filter.status} onChange={(e) => setFilter({ status: e.target.value })} className={selectCls}>
               <option value="">Any status</option>
               {VENUE_STATUSES.filter((s) => totals.venuesByStatus[s] > 0).map((s) => <option key={s} value={s}>{s}</option>)}
             </select>
           </div>
           <div>
             <label htmlFor="courts-cover" className={filterLabel}>Cover</label>
-            <select id="courts-cover" value={f.cover} onChange={(e) => setParams({ cover: e.target.value || null })} className={selectCls}>
+            <select id="courts-cover" value={filter.cover} onChange={(e) => setFilter({ cover: e.target.value })} className={selectCls}>
               <option value="">Any cover</option>
               {COVERS.map((c) => <option key={c} value={c}>{c}</option>)}
             </select>
           </div>
           <div>
             <label htmlFor="courts-color" className={filterLabel}>Court colour</label>
-            <select id="courts-color" value={f.color} onChange={(e) => setParams({ color: e.target.value || null })} className={selectCls}>
+            <select id="courts-color" value={filter.color} onChange={(e) => setFilter({ color: e.target.value })} className={selectCls}>
               <option value="">Any colour</option>
               {presentColors.map((c) => <option key={c} value={c}>{c === "Unknown" ? "Not recorded" : c}</option>)}
             </select>
           </div>
         </div>
-        <div className="mt-2 flex items-center justify-between gap-3 text-xs text-[#8A9BBA]" aria-live="polite">
-          <span>Showing {filtered.length} of {venues.length} venues</span>
-          {filtering && (
-            <button type="button" onClick={() => setParams({ region: null, status: null, cover: null, color: null, q: null })}
-              className="font-bold uppercase tracking-[0.15em] text-[#00C8DC] hover:text-white">
-              Clear filters
-            </button>
-          )}
-        </div>
-      </section>
-
-      {/* Mobile view switch */}
-      <div className="mt-4 flex rounded-full border border-[#22304a] p-1 text-xs font-bold uppercase tracking-[0.15em] lg:hidden" role="tablist" aria-label="View">
-        {(["map", "list"] as const).map((k) => (
-          <button key={k} type="button" role="tab" aria-selected={view === k}
-            onClick={() => setParams({ view: k })}
-            className={`flex-1 rounded-full py-2 transition-colors ${view === k ? "bg-[#00C8DC] text-[#0E1523]" : "text-[#8A9BBA] hover:text-white"}`}>
-            {k === "map" ? "Map" : `List (${filtered.length})`}
+        <div className="mt-3 flex items-center justify-between">
+          <button type="button" onClick={clearAll} disabled={panelCount === 0 && !filter.q}
+            className="text-xs font-bold text-[#687FA3] transition-colors hover:text-white disabled:cursor-not-allowed disabled:opacity-40">
+            Clear all
           </button>
-        ))}
+          <button type="button" onClick={() => setFiltersOpen(false)}
+            className="rounded-full bg-[#00C8DC] px-4 py-1.5 text-xs font-black uppercase tracking-widest text-[#0E1523] transition-colors hover:bg-white">
+            Done
+          </button>
+        </div>
       </div>
 
-      <div className="mt-4 flex flex-col gap-6 lg:grid lg:grid-cols-[minmax(0,1.05fr)_minmax(0,1fr)] lg:items-start">
-        <section aria-label="Map" className={`${view === "map" ? "block" : "hidden"} lg:sticky lg:top-20 lg:block`}>
-          <CourtsMap venues={filtered} totalVenues={venues.length} selectedId={selectedId} onSelect={select} />
-          <Legend colors={presentColors} />
-        </section>
-        <section aria-label="Venue list" className={`${view === "list" ? "block" : "hidden"} lg:block`}>
-          <div className="mb-3 flex items-center justify-between gap-3">
-            <h2 className="text-xs font-bold uppercase tracking-[0.15em] text-[#8A9BBA]">Venues</h2>
-            <button type="button" onClick={() => setParams({ suggest: "new", venue: null })}
-              className="inline-flex items-center gap-1.5 rounded-full border border-[#22304a] px-3 py-1.5 text-[11px] font-bold uppercase tracking-[0.15em] text-white transition-colors hover:border-[#00C8DC]/50 hover:text-[#00C8DC]">
-              <Plus className="h-3.5 w-3.5" aria-hidden="true" /> Add a missing club
+      {chips.length > 0 && (
+        <div className="mt-3 flex flex-wrap gap-2">
+          {chips.map((c) => (
+            <button key={c.key} type="button" onClick={() => setParams({ [c.key]: null })} aria-label={`Remove filter ${c.label}`}
+              className="flex items-center gap-1.5 rounded-full border border-[#00C8DC]/30 bg-[#00C8DC]/10 py-1 pl-3 pr-2 text-xs font-bold text-[#00C8DC] transition-colors hover:bg-[#00C8DC]/20">
+              {c.label}
+              <X size={12} />
             </button>
-          </div>
-          <VenueList venues={filtered} selectedId={selectedId} onSelect={select} />
+          ))}
+        </div>
+      )}
+
+      <p className="mt-3 text-xs text-[#687FA3]" aria-live="polite">
+        {shown.length === venues.length ? `${venues.length} venues` : `${shown.length} of ${venues.length} venues`}
+      </p>
+
+      <div className={`mt-3 ${view === "map" ? "flex flex-col gap-6 lg:grid lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)] lg:items-start" : ""}`}>
+        {view === "map" && (
+          <section aria-label="Map" className="lg:sticky lg:top-20">
+            <CourtsMap venues={shown} totalVenues={venues.length} selectedId={null} onSelect={(id) => router.push(`/courts/${id}`)} />
+            <Legend colors={presentColors} />
+          </section>
+        )}
+        <section aria-label="Venues">
+          {shown.length === 0 ? (
+            <p className="rounded-2xl border border-[#22304a] p-6 text-center text-sm text-[#8A9BBA]">No venues match these filters.</p>
+          ) : (
+            <ul className={`grid gap-3 ${view === "map" ? "grid-cols-1 sm:grid-cols-2" : "grid-cols-1 sm:grid-cols-2 lg:grid-cols-3"}`}>
+              {shown.map((v, i) => (
+                <li key={v.venue_id} className="flex">
+                  <VenueTile venue={v} index={i} />
+                </li>
+              ))}
+            </ul>
+          )}
         </section>
       </div>
 
-      <Modal isOpen={!!selected && !suggest} onClose={() => setParams({ venue: null })} title={selected?.name ?? ""} maxWidth="lg">
-        {selected && <VenueCard venue={selected} onSuggest={() => setParams({ suggest: selected.venue_id })} />}
-      </Modal>
-      <Modal
-        isOpen={suggest === "new" || !!suggestVenue}
-        onClose={() => setParams({ suggest: null })}
-        title={suggest === "new" ? "Add a missing club" : "Suggest an edit"}
-        maxWidth="lg"
-      >
-        <SuggestEditForm
-          key={suggest ?? ""}
-          venueId={suggestVenue?.venue_id ?? null}
-          venueName={suggestVenue?.name ?? null}
-          onDone={() => setParams({ suggest: null })}
-        />
+      <Modal isOpen={addingClub} onClose={() => setParams({ suggest: null })} title="Add a missing club" maxWidth="lg">
+        <SuggestEditForm key={addingClub ? "new" : "closed"} venueId={null} venueName={null} onDone={() => setParams({ suggest: null })} />
       </Modal>
     </>
+  );
+}
+
+/** Round search icon that grows into an input; "/" focuses it. */
+function SearchPill({ value, onChange, disabled }: { value: string; onChange: (v: string) => void; disabled: boolean }) {
+  const [open, setOpen] = useState(() => value.length > 0);
+  const [draft, setDraft] = useState(value);
+  const inputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "/" || e.metaKey || e.ctrlKey || e.altKey) return;
+      const t = e.target as HTMLElement | null;
+      if (t && (t.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(t.tagName))) return;
+      e.preventDefault();
+      setOpen(true);
+      requestAnimationFrame(() => inputRef.current?.focus());
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
+
+  const update = (v: string) => {
+    setDraft(v);
+    onChange(v.trim());
+  };
+  const close = () => {
+    update("");
+    setOpen(false);
+  };
+
+  return (
+    <div
+      className={`flex h-10 items-center overflow-hidden rounded-full border bg-[#162032] transition-[width,border-color] duration-300 ease-out ${
+        open ? "w-full border-[#00C8DC]/50 sm:w-72" : "w-10 border-[#687FA3]/20 hover:border-[#00C8DC]/40"
+      }`}
+    >
+      <button
+        type="button"
+        disabled={disabled}
+        onClick={() => {
+          setOpen(true);
+          requestAnimationFrame(() => inputRef.current?.focus());
+        }}
+        aria-label="Search courts"
+        aria-expanded={open}
+        tabIndex={open ? -1 : 0}
+        className="relative flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-[#687FA3] transition-colors hover:text-[#00C8DC] disabled:cursor-not-allowed focus:outline-none focus-visible:ring-2 focus-visible:ring-[#00C8DC]/60"
+      >
+        <Search size={16} className={open ? "text-[#00C8DC]" : undefined} />
+      </button>
+      <input
+        ref={inputRef}
+        type="search"
+        value={draft}
+        onChange={(e) => update(e.target.value)}
+        onKeyDown={(e) => {
+          if (e.key === "Escape") {
+            e.preventDefault();
+            close();
+          }
+        }}
+        onBlur={() => {
+          if (!draft.trim()) setOpen(false);
+        }}
+        tabIndex={open ? 0 : -1}
+        aria-hidden={!open}
+        placeholder="Club, city, region…"
+        aria-label="Search courts by club, city or region"
+        className="min-w-0 flex-1 bg-transparent pr-1 text-sm text-white placeholder:text-[#687FA3]/70 focus:outline-none [&::-webkit-search-cancel-button]:hidden"
+      />
+      {open && (
+        <button
+          type="button"
+          aria-label="Clear and close search"
+          onMouseDown={(e) => e.preventDefault()}
+          onClick={close}
+          className="mr-1.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-[#687FA3] transition-colors hover:bg-[#0E1523] hover:text-white"
+        >
+          <X size={14} />
+        </button>
+      )}
+    </div>
   );
 }
 

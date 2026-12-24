@@ -13,6 +13,8 @@ export type IndexedMatch = {
   status: MatchWithTeams["status"];
   winner_team: number | null;
   venue: string | null;
+  /** Court-map venue (`venues.venue_id`), resolved from `venue` by a DB trigger. */
+  venue_id: string | null;
 };
 
 /** One `match_teams` row reduced to ids. */
@@ -27,15 +29,17 @@ export type TeamEntry = {
 export type PlayerMatchIndex = Map<string, Map<number, number | null>>;
 
 export const INDEX_MATCH_COLUMNS =
-  "match_id, date_local, time_local, event_id, type, status, winner_team, venue";
+  "match_id, date_local, time_local, event_id, type, status, winner_team, venue, venue_id";
 
 export type MatchFilter = {
   event: number | null;
   type: string | null;
   playerIds: string[];
+  /** `venues.venue_id` (set from /courts links). */
+  venue: string | null;
 };
 
-export const EMPTY_FILTER: MatchFilter = { event: null, type: null, playerIds: [] };
+export const EMPTY_FILTER: MatchFilter = { event: null, type: null, playerIds: [], venue: null };
 
 // ─── Ordering ────────────────────────────────────────────────────────────────
 
@@ -78,7 +82,7 @@ export function buildPlayerMatchIndex(rows: TeamEntry[]): PlayerMatchIndex {
 // ─── Filtering ───────────────────────────────────────────────────────────────
 
 /**
- * Applies event, type and players (every selected player must have played).
+ * Applies event, type, venue and players (every selected player must have played).
  * Player filtering needs `playerIndex`; without it the player filter is
  * ignored (the caller shows a loading state meanwhile). Output is ordered
  * newest first.
@@ -97,6 +101,7 @@ export function filterIndex(
     .filter((m) => {
       if (filter.event !== null && m.event_id !== filter.event) return false;
       if (filter.type !== null && m.type !== filter.type) return false;
+      if (filter.venue !== null && m.venue_id !== filter.venue) return false;
       if (playerSets && !playerSets.every((s) => s.has(m.match_id))) return false;
       return true;
     })

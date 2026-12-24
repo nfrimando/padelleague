@@ -76,6 +76,27 @@ export type HistoryRow = {
 
 export type ColorShare = { color: SurfaceColor | null; count: number };
 
+/** League matches played at a venue (from `get_venue_league_stats`, completed matches only). */
+export type VenueLeague = {
+  matches: number;
+  upcoming: number;
+  firstMatch: string | null;
+  lastMatch: string | null;
+  players: number;
+  sets: number;
+  games: number;
+  bagels: number;
+};
+
+/** One player's record at a venue (from `get_venue_league_players`). Ids only: identity is applied client-side. */
+export type VenueLeaguePlayer = {
+  playerId: string;
+  matches: number;
+  wins: number;
+  losses: number;
+  lastMatch: string | null;
+};
+
 export type Venue = VenueRow & {
   aliases: string[];
   courts: CourtRow[];
@@ -87,6 +108,8 @@ export type Venue = VenueRow & {
   colors: ColorShare[];
   covers: Cover[];
   hasLocation: boolean;
+  /** Null when the league has never played here. */
+  league: VenueLeague | null;
   /** Dev only: coordinates are fake fixtures, never real data. */
   fakeLocation?: boolean;
 };
@@ -98,6 +121,9 @@ export type CourtsTotals = {
   courtsOpen: number;
   regions: number;
   withLocation: number;
+  /** Venues the league has played at, and the matches played there. */
+  leagueVenues: number;
+  leagueMatches: number;
 };
 
 export type CourtsData = {

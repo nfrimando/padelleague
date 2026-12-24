@@ -1,0 +1,29 @@
+"use client";
+
+import { useState } from "react";
+import { Pencil } from "lucide-react";
+import { Modal } from "@/components/Modal";
+import SuggestEditForm from "@/components/courts/SuggestEditForm";
+
+/** Community corrections: opens the suggest-an-edit form for this venue. */
+export default function VenueImprove({ venueId, venueName }: { venueId: string; venueName: string }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <section className="rounded-2xl border border-dashed border-[#687FA3]/25 p-4 sm:p-5">
+      <h2 className="text-[11px] font-black uppercase tracking-[0.2em] text-[#687FA3]">Know this club?</h2>
+      <p className="mt-1.5 text-sm text-[#8A9BBA]">
+        Help keep this page right: court count, colours, opening date, a closure or a better booking link.
+      </p>
+      <button
+        type="button"
+        onClick={() => setOpen(true)}
+        className="mt-3 inline-flex items-center gap-2 rounded-full border border-[#22304a] px-4 py-2 text-xs font-bold uppercase tracking-[0.15em] text-white transition-colors hover:border-[#00C8DC]/50 hover:text-[#00C8DC]"
+      >
+        <Pencil className="h-3.5 w-3.5" aria-hidden="true" /> Suggest an edit
+      </button>
+      <Modal isOpen={open} onClose={() => setOpen(false)} title="Suggest an edit" maxWidth="lg">
+        {open && <SuggestEditForm venueId={venueId} venueName={venueName} onDone={() => setOpen(false)} />}
+      </Modal>
+    </section>
+  );
+}

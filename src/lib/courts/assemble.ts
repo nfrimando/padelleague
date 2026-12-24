@@ -1,5 +1,5 @@
 import type {
-  ColorShare, CourtRow, CourtsTotals, Cover, HistoryRow, Venue, VenueNameRow, VenueRow, VenueStatus,
+  ColorShare, CourtRow, CourtsTotals, Cover, HistoryRow, Venue, VenueLeague, VenueNameRow, VenueRow, VenueStatus,
 } from "./types";
 import { VENUE_STATUSES } from "./types";
 
@@ -13,6 +13,7 @@ export function assembleVenues(
   courts: CourtRow[],
   names: VenueNameRow[],
   history: HistoryRow[],
+  league: Map<string, VenueLeague> = new Map(),
 ): Venue[] {
   const by = <T extends { venue_id: string }>(rows: T[]) => {
     const m = new Map<string, T[]>();
@@ -59,6 +60,7 @@ export function assembleVenues(
         colors,
         covers,
         hasLocation,
+        league: league.get(v.venue_id) ?? null,
       };
     })
     .sort((a, b) => STATUS_ORDER[a.status] - STATUS_ORDER[b.status] || a.name.localeCompare(b.name));
@@ -74,6 +76,8 @@ export function computeTotals(venues: Venue[]): CourtsTotals {
     courtsOpen: venues.reduce((n, v) => n + v.courtsOpen, 0),
     regions: new Set(venues.map((v) => v.region).filter(Boolean)).size,
     withLocation: venues.filter((v) => v.hasLocation).length,
+    leagueVenues: venues.filter((v) => (v.league?.matches ?? 0) > 0).length,
+    leagueMatches: venues.reduce((n, v) => n + (v.league?.matches ?? 0), 0),
   };
 }
 

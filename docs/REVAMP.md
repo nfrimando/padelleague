@@ -57,6 +57,7 @@ Until a page or domain has been revamped, the existing rules in `CLAUDE.md` stil
 - 2026-12-24: **Page 3 (`/leaderboard`) removed.** Ranking moved into `/players` as a sort menu, and the search box became an expanding search icon. `/leaderboard` redirects to `/players?sort=rating`.
 - 2026-12-24: **Page 4 (`/matches`) done.** A day-grouped feed and a month heat calendar, with event, type and player filters (head to head for 2 players).
 - 2026-12-24: **Page 5 (`/events`) done.** Events back in the nav. "Propose an event" removed. The list and detail pages use the new look, with match stats and per-event standings. The 1,691-line detail page is split into components, and its admin tools are left to Admin › Events.
+- 2026-12-24: **Page 11 (`/courts`) phase 1 of 4 done.** Simpler list with collapsed filters, a page per venue (`/courts/[venue_id]`), league stats per club (`matches.venue_id`, migration `20261225000000`, applied), a courts passport for members and `/matches?venue=`. Phases 2–4 (Admin › Courts, reviews, photos + structured suggestions) are next.
 - 2026-12-24: **Navbar no longer shifts between tabs** (`SiteHeader`). Links are `<Link>` (client navigation keeps the cached auth state, so the account slot doesn't flash a placeholder). On desktop the bar is a 3-column grid with the links centred, and every tab has a transparent underline so the active one doesn't move. The account slot has a fixed height.
 
 ---
@@ -277,11 +278,18 @@ The order is public pages, then member flows, then admin. The tables listed are 
 - **Known issues:** check that people actually use these. Duel overlaps with ladder roulette.
 - **Decisions:** —
 
-### 11. [ ] `/courts` Courts map
-- **Files:** `courts/page.tsx` (62), `src/lib/courts/*`. See `docs/courts.md`.
-- **Tables:** venues, courts, venue_names, venue_submissions, venue_status_history
-- **Notes:** new and already clean. Quick check only.
-- **Decisions:** —
+### 11. [ ] `/courts` Courts map *(in progress: phase 1 of 4 done)*
+- **Files:** `src/app/courts/` (`page.tsx`, `[venue_id]/` with `VenueHero`, `VenueLeague`, `VenueImprove`, `VenueAdminLink`, OG images), `src/components/courts/` (`CourtsExplorer`, `VenueTile`, `CourtsPassport`, `VenueFacts`, map), `src/lib/courts/*` (`explore.ts` filter/sort, `passport.ts`, `usePlayerVenueRecords`). Tests: `src/__tests__/lib/courtsExplore.test.ts`. See `docs/courts.md`.
+- **Tables:** venues, courts, venue_names, venue_submissions, venue_status_history, plus matches (`venue_id`), match_teams, match_sets for league stats. RPCs `get_venue_league_stats`, `get_venue_league_players`.
+- **Plan (user decisions, 2026-12-24):** keep it simple for visitors; every venue gets its own page; any signed-in user can review and contribute; photos and structured edits need admin approval, reviews go live and admins can hide them. Four phases with a checkpoint after each: (1) simpler page + venue pages + league stats, (2) Admin › Courts editor, queue and match-venue linking, (3) reviews, (4) photos + structured edit suggestions.
+- **Decisions (phase 1, 2026-12-24):**
+  - **List:** title, one line and an inline stat line (open clubs, open courts, regions, "league played at N") replace the 4 stat tiles. A search icon expands into an input (`/` focuses it). Filters and sort live in a **collapsible panel, collapsed by default**, with removable chips. Venues are a grid of tiles (court-colour header, status, Private / Members only badge, courts + swatches, "N matches" league chip) that link to the venue page. Default sort is **League favourites** (most league matches, closed last); also Most courts and A–Z. The Map | List switch only shows once a venue has coordinates (0 of 34 today). `?venue=x` links redirect to `/courts/x`.
+  - **Venue page:** a hero (status, access badge, place, courts, opened, Book button, admin Edit link), **League at this club** (matches, players, games, bagels, date range, "Your record here" for members), **Kings of this court** (most wins, 3+ matches and a win), the latest 3 `MatchCard`s with a link to `/matches?venue=<id>&view=feed`, the club facts (`VenueFacts`, formerly `VenueCard`) and "Suggest an edit". It has its own OG image. It is prerendered per venue with `revalidate = 300`.
+  - **Courts passport** (members): the clubs you've played league matches at, with W–L, from the cached match indexes.
+  - **Data:** `matches.venue_id` (FK, nullable), resolved from the free-text `matches.venue` by a trigger (`resolve_venue_id`: name or alias, case/space-insensitive), so the admin match tabs are unchanged. Backfill: 892 of 903 linked (11 have no venue). User decisions: "Play Padel" was Greenfield's legacy label (matches relabelled; alias kept), "Play Padel Pavilion" is its own venue (separate site a block away, coordinates to add), "Unilab" is a private court (new venue, `access = 'Private'`), the one "Prosmash" match is Prosmash Makati. Informal labels (MPC BGC, ACC, Warehouse 71, MPC Arcovia, Palm Beach) became aliases. The backfill didn't bump `matches.updated_at`.
+  - **Private vs public flag:** the existing `venues.access` column (`Public` / `Members` / `Private` / `Unknown`); the UI shows Private and Members only.
+  - **Removed:** `VenueList` (replaced by tiles), `BackToHome` (no users left), the venue modal.
+  - **Also:** `SiteHeader` keeps a tab active on its detail pages (`/courts/x`, `/players/x`, `/events/x`).
 
 ### 12. [ ] `/reset-password`
 - **Files:** `reset-password/page.tsx` (166). No tables.

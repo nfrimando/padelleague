@@ -3,7 +3,9 @@ import { unstable_cache } from "next/cache";
 import { createClient } from "@supabase/supabase-js";
 import { assembleVenues, computeAsOf, computeTotals } from "./assemble";
 import { withFakeCoords } from "./fixtures";
-import type { CourtRow, CourtsData, HistoryRow, VenueNameRow, VenueRow } from "./types";
+import type {
+  CourtRow, CourtsData, HistoryRow, Venue, VenueLeague, VenueLeaguePlayer, VenueNameRow, VenueRow,
+} from "./types";
 
 // Explicit column lists: anon has column-level SELECT grants only, so `select=*` is refused.
 const VENUE_COLS =
@@ -16,17 +18,34 @@ const HISTORY_COLS = "id,venue_id,event,event_date,date_precision,source";
 
 export const COURTS_CACHE_TAG = "courts";
 
-async function fetchRaw() {
+type LeagueStatsRow = {
+  venue_id: string;
+  matches_completed: number;
+  matches_upcoming: number;
+  first_match_date: string | null;
+  last_match_date: string | null;
+  players: number;
+  sets: number;
+  games: number;
+  bagels: number;
+};
+
+function anonClient() {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const key = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
   if (!url || !key) throw new Error("Supabase env vars are not set");
-  const sb = createClient(url, key, { auth: { persistSession: false } });
+  return createClient(url, key, { auth: { persistSession: false } });
+}
 
-  const [v, c, n, h] = await Promise.all([
+async function fetchRaw() {
+  const sb = anonClient();
+
+  const [v, c, n, h, l] = await Promise.all([
     sb.from("venues").select(VENUE_COLS).range(0, 4999),
     sb.from("courts").select(COURT_COLS).range(0, 9999),
     sb.from("venue_names").select(NAME_COLS).range(0, 4999),
     sb.from("venue_status_history").select(HISTORY_COLS).range(0, 9999),
+    sb.rpc("get_venue_league_stats"),
   ]);
   const err = v.error ?? c.error ?? n.error ?? h.error;
   // Throwing keeps a failed read out of the cache.
@@ -36,10 +55,30 @@ async function fetchRaw() {
     courts: (c.data ?? []) as unknown as CourtRow[],
     names: (n.data ?? []) as unknown as VenueNameRow[],
     history: (h.data ?? []) as unknown as HistoryRow[],
+    // League stats are a bonus: if the RPC fails the map still loads, without them.
+    league: l.error ? [] : ((l.data ?? []) as LeagueStatsRow[]),
   };
 }
 
-const getRawCached = unstable_cache(fetchRaw, ["courts-data-v1"], {
+function leagueMap(rows: LeagueStatsRow[]): Map<string, VenueLeague> {
+  return new Map(
+    rows.map((r) => [
+      r.venue_id,
+      {
+        matches: Number(r.matches_completed ?? 0),
+        upcoming: Number(r.matches_upcoming ?? 0),
+        firstMatch: r.first_match_date ?? null,
+        lastMatch: r.last_match_date ?? null,
+        players: Number(r.players ?? 0),
+        sets: Number(r.sets ?? 0),
+        games: Number(r.games ?? 0),
+        bagels: Number(r.bagels ?? 0),
+      },
+    ]),
+  );
+}
+
+const getRawCached = unstable_cache(fetchRaw, ["courts-data-v2"], {
   revalidate: 300,
   tags: [COURTS_CACHE_TAG],
 });
@@ -47,10 +86,45 @@ const getRawCached = unstable_cache(fetchRaw, ["courts-data-v1"], {
 export async function getCourtsData(): Promise<CourtsData> {
   try {
     const raw = await getRawCached();
-    const venues = withFakeCoords(assembleVenues(raw.venues, raw.courts, raw.names, raw.history));
+    const venues = withFakeCoords(assembleVenues(raw.venues, raw.courts, raw.names, raw.history, leagueMap(raw.league)));
     return { venues, totals: computeTotals(venues), asOf: computeAsOf(venues), error: null };
   } catch (e) {
     console.error("[courts] failed to load data:", e);
     return { venues: [], totals: computeTotals([]), asOf: null, error: "load_failed" };
+  }
+}
+
+/** One venue from the cached data set, or null if the id is unknown. */
+export async function getVenue(venueId: string): Promise<Venue | null> {
+  const data = await getCourtsData();
+  return data.venues.find((v) => v.venue_id === venueId) ?? null;
+}
+
+async function fetchVenuePlayers(venueId: string): Promise<VenueLeaguePlayer[]> {
+  const { data, error } = await anonClient().rpc("get_venue_league_players", { p_venue_id: venueId });
+  if (error) throw new Error(error.message);
+  return ((data ?? []) as Array<{ player_id: number; matches: number; wins: number; losses: number; last_match_date: string | null }>).map(
+    (r) => ({
+      playerId: String(r.player_id),
+      matches: Number(r.matches ?? 0),
+      wins: Number(r.wins ?? 0),
+      losses: Number(r.losses ?? 0),
+      lastMatch: r.last_match_date ?? null,
+    }),
+  );
+}
+
+const getVenuePlayersCached = unstable_cache(fetchVenuePlayers, ["courts-venue-players-v1"], {
+  revalidate: 300,
+  tags: [COURTS_CACHE_TAG],
+});
+
+/** Every player's record at a venue, best first. Empty on error. */
+export async function getVenueLeaguePlayers(venueId: string): Promise<VenueLeaguePlayer[]> {
+  try {
+    return await getVenuePlayersCached(venueId);
+  } catch (e) {
+    console.error("[courts] failed to load venue players:", e);
+    return [];
   }
 }

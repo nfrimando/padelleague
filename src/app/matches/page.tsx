@@ -94,6 +94,12 @@ function MatchesBrowser() {
     return ids.map((id) => ({ id, label: eventMap[id] ?? `Event ${id}` }));
   }, [index, eventMap]);
 
+  // The chip shows the match label (e.g. "Padel 300"); the id is from /courts links.
+  const venueLabel = useCallback(
+    (venueId: string) => index.find((m) => m.venue_id === venueId)?.venue ?? venueId,
+    [index],
+  );
+
   const seasonLabel = useCallback(
     (eventId: number | null) => (eventId !== null ? eventMap[eventId] : undefined),
     [eventMap],
@@ -139,6 +145,7 @@ function MatchesBrowser() {
           filter={filter}
           eventLabel={(id) => eventMap[id] ?? `Event ${id}`}
           playerLabel={playerName}
+          venueLabel={venueLabel}
           onChange={setFilter}
         />
         <p className="mt-2 text-xs text-slate-500">

@@ -12,6 +12,18 @@ After the first import, **Supabase is the master copy**. The workbook is only fo
 | `venue_submissions` | Public "Suggest an edit" / "Add a missing club" requests. | **No** — server-only |
 
 Court counts ("recorded", "open") are always calculated from `courts`; they are never stored.
+
+**League link:** `matches.venue_id` points at `venues`. A trigger fills it from the free-text `matches.venue`
+(matching `venues.name` or any `venues.aliases`, ignoring case and extra spaces). If a new match label shows up
+unlinked, add it as an alias and backfill:
+
+```sql
+update venues set aliases = array_append(aliases, 'New label') where venue_id = '…';
+update matches set venue_id = resolve_venue_id(venue) where venue = 'New label';
+```
+
+League stats per venue come from `get_venue_league_stats()` and `get_venue_league_players(venue_id)`.
+`venues.access` is the public/private flag: `Public`, `Members`, `Private` or `Unknown`.
 The page refreshes its data at most every **5 minutes**, so a dashboard edit appears within 5 minutes and needs no deploy.
 
 ## Dates
@@ -97,7 +109,7 @@ insert into venue_status_history (venue_id, event, event_date, date_precision, s
 values ('iloilo-padel', 'Opened', '2026-06-01', 'Month', 'https://…');
 ```
 
-- `venue_id`: lowercase letters, digits and single hyphens. Choose it once; it's in shared links (`/courts?venue=iloilo-padel`).
+- `venue_id`: lowercase letters, digits and single hyphens. Choose it once; it's the page URL (`/courts/iloilo-padel`).
 - Fixed lists (the database enforces these):
   - status: `Open, Unconfirmed, Planned, Temporarily closed, Closed`
   - cover: `Indoor, Roofed, Outdoor, Unknown`
@@ -168,12 +180,12 @@ To change the limits, edit `SUBMISSION_LIMITS` in `src/lib/courts/submission.ts`
 
 ## Code map
 
-- Page: `src/app/courts/` (`page.tsx`, `loading.tsx`, `opengraph-image.tsx`)
+- Pages: `src/app/courts/` (`page.tsx`, `loading.tsx`, `opengraph-image.tsx`) and `src/app/courts/[venue_id]/` (venue page + OG image)
 - UI: `src/components/courts/`. `phMapData.ts` is generated.
 - Data and logic: `src/lib/courts/`
 - API: `src/app/api/courts/submissions/route.ts`
 - Scripts: `scripts/courts/`
-- Schema: `supabase/migrations/20261223000000_add_venues_courts.sql`
+- Schema: `supabase/migrations/20261223000000_add_venues_courts.sql`, league link `20261225000000_courts_league_link.sql`
 
 **Boundary data** comes from geoBoundaries gbOpen PHL ADM1 + ADM3 (NAMRIA / PSA / OCHA Philippines, CC BY 3.0 IGO).
 It is credited in the page footer. To regenerate, download the two `simplifiedGeometryGeoJSON` files and run

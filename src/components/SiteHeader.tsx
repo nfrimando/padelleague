@@ -94,11 +94,14 @@ export default function SiteHeader({ activePath, rightSlot }: SiteHeaderProps) {
   const { user, isLoading: loading } = useAuthUser();
   const avatarUrl = user?.user_metadata?.avatar_url as string | undefined;
 
+  // A section's detail pages (/courts/x) keep its tab active.
+  const isActive = (href: string) => currentPath === href || currentPath.startsWith(`${href}/`);
+
   // Every link carries the same 2px underline (transparent unless active) so
   // switching tabs never moves the row.
   const desktopLinkClass = (href: string) =>
     `border-b-2 pb-1 transition-colors ${
-      currentPath === href
+      isActive(href)
         ? "text-white border-[#00C8DC]"
         : "text-[#687FA3] border-transparent hover:text-[#00C8DC]"
     }`;
@@ -147,7 +150,7 @@ export default function SiteHeader({ activePath, rightSlot }: SiteHeaderProps) {
                 key={href}
                 href={href}
                 className={
-                  currentPath === href
+                  isActive(href)
                     ? "text-[#00C8DC]"
                     : "text-white/75 hover:text-[#00C8DC] transition-colors"
                 }
