@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 import { LogOut } from "lucide-react";
 import SiteHeader from "@/components/SiteHeader";
 import SignInPrompt from "@/components/SignInPrompt";
-import ProfileLinkingPanel from "@/components/ProfileLinkingPanel";
+import UnlinkedAccount from "@/components/join/UnlinkedAccount";
 import EditProfileModal from "@/components/EditProfileModal";
 import ProgressionSection from "@/components/player/ProgressionSection";
 import RivalriesSection from "@/components/player/RivalriesSection";
@@ -228,7 +228,7 @@ export default function DashboardPage() {
         {isLoading && !player ? (
           <Spinner />
         ) : !player && user ? (
-          <ProfileLinkingPanel user={user} onProfileLinked={setOverride} />
+          <UnlinkedAccount user={user} />
         ) : player ? (
           <MemberDashboard player={player} onPlayerSaved={setOverride} />
         ) : null}

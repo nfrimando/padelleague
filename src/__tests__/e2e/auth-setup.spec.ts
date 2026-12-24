@@ -27,7 +27,7 @@ setup("Save authenticated session", async ({ page }) => {
     return;
   }
 
-  await page.goto("/join");
+  await page.goto("/join?path=claim");
 
   console.log("\n─────────────────────────────────────────────────────────");
   console.log("🔑  Please sign in with Google in the browser window.");
