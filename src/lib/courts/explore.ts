@@ -1,6 +1,7 @@
 // Pure helpers for the /courts list: URL filters, search and sorting.
+import { formatExactDate } from "./dates";
 import { isHomeVenueType } from "./inputs";
-import type { Venue, VenueStatus } from "./types";
+import type { LastEdit, Venue, VenueStatus } from "./types";
 
 export type CourtsFilter = { region: string; status: string; type: string; cover: string; color: string; verified: string; q: string };
 
@@ -138,3 +139,22 @@ export function hostOf(url: string): string | null {
   }
 }
 
+
+/** The Manila calendar day of a timestamp, e.g. "Dec 20, 2026". Same on server and client. */
+function manilaDay(iso: string): string | null {
+  const t = Date.parse(iso);
+  if (Number.isNaN(t)) return null;
+  return formatExactDate(new Date(t + 8 * 3600 * 1000).toISOString().slice(0, 10));
+}
+
+/** "Edited Dec 20, 2026" for a club's last edit; null when nobody edited it. */
+export function lastEditShort(e: LastEdit | null | undefined): string | null {
+  const day = e ? manilaDay(e.at) : null;
+  return day ? `Edited ${day}` : null;
+}
+
+/** The tooltip: "Last edited by Migs on Dec 20, 2026". */
+export function lastEditTooltip(e: LastEdit | null | undefined): string | null {
+  const day = e ? manilaDay(e.at) : null;
+  return e && day ? `Last edited by ${e.by} on ${day}` : null;
+}

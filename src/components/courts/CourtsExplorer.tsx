@@ -218,9 +218,11 @@ function CourtsExplorerView({
             type="button"
             onClick={() => setParams({ suggest: "new" })}
             aria-label="Add a club"
-            className={`${pillBtn} border-[#687FA3]/20 text-[#687FA3] hover:border-[#00C8DC]/40 hover:text-[#00C8DC]`}
+            title="Anyone signed in can add a club"
+            className={`${pillBtn} border-[#00C8DC]/40 bg-[#00C8DC]/10 text-[#00C8DC] hover:border-white hover:text-white`}
           >
             <Plus size={14} />
+            <span className="sm:hidden">Add</span>
             <span className="hidden sm:inline">Add a club</span>
           </button>
         </div>

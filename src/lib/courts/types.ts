@@ -117,7 +117,12 @@ export type VenueSite = {
   leagueMatches: number;
 };
 
+/** The latest live edit of a club (or one of its sites). `by` is a public label: a nickname, "the league" or "a community member". */
+export type LastEdit = { by: string; at: string };
+
 export type Venue = VenueRow & {
+  /** Latest unreverted edit (from `venue_revisions`); missing when nobody has edited it. */
+  lastEdit?: LastEdit | null;
   aliases: string[];
   courts: CourtRow[];
   pastNames: VenueNameRow[];

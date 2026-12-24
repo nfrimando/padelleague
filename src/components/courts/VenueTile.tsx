@@ -1,10 +1,10 @@
 "use client";
 
 import Link from "next/link";
-import { Lock, MapPin, Trophy } from "lucide-react";
+import { Lock, MapPin, Pencil, Trophy } from "lucide-react";
 import { VENUE_BACKDROP } from "@/lib/courts/colors";
 import { photoUrl } from "@/lib/courts/photos";
-import { accessBadge, courtsCountText, venueTypeTag } from "@/lib/courts/explore";
+import { accessBadge, courtsCountText, lastEditShort, lastEditTooltip, venueTypeTag } from "@/lib/courts/explore";
 import type { Venue } from "@/lib/courts/types";
 import { ColorSwatches, StatusPill, VerifiedBadge } from "./bits";
 
@@ -27,6 +27,8 @@ export default function VenueTile({
   const where = [venueTypeTag(v.venue_type), place].filter(Boolean).join(" · ");
   const access = accessBadge(v.access);
   const league = v.league && v.league.matches > 0 ? v.league : null;
+  const edited = lastEditShort(v.lastEdit);
+  const editedTip = lastEditTooltip(v.lastEdit);
 
   const className = `group flex w-full flex-col overflow-hidden rounded-2xl border bg-[#121b2c] text-left ${
     selected ? "border-[#00C8DC]/70 ring-1 ring-[#00C8DC]/40" : "border-[#687FA3]/15"
@@ -84,6 +86,18 @@ export default function VenueTile({
             </span>
           )}
         </div>
+        {(edited || !v.verified_at) && (
+          <p
+            className="flex items-center gap-1 truncate border-t border-[#687FA3]/10 pt-2 text-[11px] text-[#687FA3]"
+            title={editedTip ?? "Nobody has edited this club yet. Open its page to add what you know."}
+          >
+            <Pencil className="h-3 w-3 shrink-0" aria-hidden="true" />
+            <span className="truncate">
+              {edited ? `${edited} by ${v.lastEdit!.by}` : "Unverified"}
+              {!v.verified_at && <span className="text-[#8A9BBA]"> · you can edit it</span>}
+            </span>
+          </p>
+        )}
       </div>
     </>
   );

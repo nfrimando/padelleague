@@ -1,10 +1,10 @@
 "use client";
 
 import Link from "next/link";
-import { ArrowRight, CalendarDays, Lock, MapPin, MapPinOff, Trophy, Users, X } from "lucide-react";
+import { ArrowRight, CalendarDays, Lock, MapPin, MapPinOff, Pencil, Trophy, Users, X } from "lucide-react";
 import { VENUE_BACKDROP } from "@/lib/courts/colors";
 import { formatExactDate } from "@/lib/courts/dates";
-import { accessBadge, courtsCountText, hasApproximateLocation, venueTypeTag } from "@/lib/courts/explore";
+import { accessBadge, courtsCountText, hasApproximateLocation, lastEditShort, lastEditTooltip, venueTypeTag } from "@/lib/courts/explore";
 import { photoUrl } from "@/lib/courts/photos";
 import type { Venue } from "@/lib/courts/types";
 import { ColorSwatches, StatusPill, VerifiedBadge } from "./bits";
@@ -105,12 +105,28 @@ export default function ClubMapCard({
           </div>
         )}
 
-        <Link
-          href={`/courts/${v.venue_id}`}
-          className="flex w-full items-center justify-center gap-2 rounded-full bg-[#00C8DC] px-4 py-2.5 text-xs font-black uppercase tracking-[0.15em] text-[#0E1523] transition-colors hover:bg-white focus:outline-none focus-visible:ring-2 focus-visible:ring-white"
-        >
-          {league ? "Club page & stats" : "Go to club page"} <ArrowRight size={15} />
-        </Link>
+        <div className="flex gap-2">
+          <Link
+            href={`/courts/${v.venue_id}`}
+            className="flex flex-1 items-center justify-center gap-2 rounded-full bg-[#00C8DC] px-4 py-2.5 text-xs font-black uppercase tracking-[0.15em] text-[#0E1523] transition-colors hover:bg-white focus:outline-none focus-visible:ring-2 focus-visible:ring-white"
+          >
+            {league ? "Club page & stats" : "Go to club page"} <ArrowRight size={15} />
+          </Link>
+          {!v.verified_at && (
+            <Link
+              href={`/courts/${v.venue_id}#suggest`}
+              title="Fix or add details: anyone signed in can edit an unverified club"
+              className="flex items-center justify-center gap-1.5 rounded-full border border-[#00C8DC]/40 px-3.5 py-2.5 text-xs font-black uppercase tracking-[0.15em] text-[#00C8DC] transition-colors hover:border-white hover:text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-white"
+            >
+              <Pencil size={13} aria-hidden="true" /> Edit
+            </Link>
+          )}
+        </div>
+        {lastEditShort(v.lastEdit) && (
+          <p className="text-center text-[11px] text-[#687FA3]" title={lastEditTooltip(v.lastEdit) ?? undefined}>
+            {lastEditShort(v.lastEdit)} by {v.lastEdit!.by}
+          </p>
+        )}
 
       </div>
     </div>

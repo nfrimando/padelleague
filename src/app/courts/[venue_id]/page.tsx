@@ -72,12 +72,14 @@ export default async function VenuePage({ params }: Params) {
             <VenueLeague venueId={venue.venue_id} siteIds={clubVenueIds(venue)} league={venue.league} players={players} />
           </div>
           <aside className="min-w-0 space-y-6">
+            {/* Unverified clubs ask for edits first; a verified club's "Email a change" stays at the end. */}
+            {!venue.verified_at && <VenueImprove venue={venue} />}
             <VenueLocations venue={venue} />
             <section className="rounded-2xl border border-[#687FA3]/15 bg-[#121b2c] p-4 sm:p-5">
               <h2 className="mb-4 text-[11px] font-black uppercase tracking-[0.2em] text-[#687FA3]">The club</h2>
               <VenueFacts venue={venue} />
             </section>
-            <VenueImprove venue={venue} />
+            {venue.verified_at && <VenueImprove venue={venue} />}
           </aside>
         </div>
       </main>

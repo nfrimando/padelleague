@@ -1,8 +1,8 @@
-import { CalendarDays, Lock, MapPin } from "lucide-react";
+import { CalendarDays, Lock, MapPin, Pencil } from "lucide-react";
 import { ColorSwatches, StatusPill, VerifiedBadge } from "@/components/courts/bits";
 import { VENUE_BACKDROP } from "@/lib/courts/colors";
 import { formatPartialDate } from "@/lib/courts/dates";
-import { accessBadge, courtsCountText, venueTypeTag } from "@/lib/courts/explore";
+import { accessBadge, courtsCountText, lastEditShort, lastEditTooltip, venueTypeTag } from "@/lib/courts/explore";
 import { photoUrl } from "@/lib/courts/photos";
 import type { Venue } from "@/lib/courts/types";
 import VenueAdminLink from "./VenueAdminLink";
@@ -62,6 +62,25 @@ export default function VenueHero({ venue: v }: { venue: Venue }) {
               </span>
             )}
           </p>
+        </div>
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+          {v.verified_at ? null : (
+            // Opens the editor in VenueImprove (it listens for #suggest).
+            <a
+              href="#suggest"
+              title="Anyone signed in can edit an unverified club. Changes show at once."
+              className="inline-flex items-center gap-2 rounded-full bg-[#00C8DC] px-4 py-2 text-xs font-black uppercase tracking-[0.15em] text-[#0E1523] transition-colors hover:bg-white focus:outline-none focus-visible:ring-2 focus-visible:ring-white"
+            >
+              <Pencil className="h-3.5 w-3.5" aria-hidden="true" /> Edit this club
+            </a>
+          )}
+          {lastEditShort(v.lastEdit) ? (
+            <span className="text-xs text-[#C8D3E6]/80" title={lastEditTooltip(v.lastEdit) ?? undefined}>
+              {lastEditShort(v.lastEdit)} by {v.lastEdit!.by}
+            </span>
+          ) : (
+            !v.verified_at && <span className="text-xs text-[#C8D3E6]/80">Unverified: help fill it in</span>
+          )}
         </div>
       </div>
     </header>
