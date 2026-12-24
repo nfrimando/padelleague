@@ -36,16 +36,9 @@ const checks = [
   ["insert a venue", "POST", "/venues", { venue_id: "verify-anon-none", name: "x", status: "Open" }, false],
   ["delete a venue", "DELETE", "/venues?venue_id=eq.verify-anon-none", null, false],
   ["update a court", "PATCH", "/courts?court_id=eq.verify-anon-none", { status: "Closed" }, false],
-  // League link + community (migrations 20261225000000 / 000001)
+  // League link + community (migrations 20261225000000 / 000001; reviews dropped in 20261228000001)
   ["read matches.venue_id", "GET", "/matches?select=match_id,venue_id&limit=1", null, true],
   ["call get_venue_league_stats", "POST", "/rpc/get_venue_league_stats", {}, true],
-  ["call get_venue_review_summary", "POST", "/rpc/get_venue_review_summary", {}, true],
-  ["read public review columns", "GET", "/venue_reviews?select=id,venue_id,player_id,author_name,rating,body&limit=1", null, true],
-  ["read venue_reviews.user_id", "GET", "/venue_reviews?select=user_id&limit=1", null, false],
-  ["read venue_reviews.hidden", "GET", "/venue_reviews?select=hidden&limit=1", null, false],
-  ["read venue_reviews with select=*", "GET", "/venue_reviews?limit=1", null, false],
-  ["insert a review", "POST", "/venue_reviews", { venue_id: "acc", user_id: "00000000-0000-0000-0000-000000000000", author_name: "x", rating: 5 }, false],
-  ["update a review", "PATCH", "/venue_reviews?id=eq.-1", { hidden: false }, false],
   ["read public photo columns", "GET", "/venue_photos?select=id,venue_id,storage_path,caption&limit=1", null, true],
   ["read venue_photos.user_id", "GET", "/venue_photos?select=user_id&limit=1", null, false],
   ["read venue_photos.status", "GET", "/venue_photos?select=status&limit=1", null, false],

@@ -41,15 +41,16 @@ Until a page or domain has been revamped, the existing rules in `CLAUDE.md` stil
 
 ## Status
 
-**Next up:** deploy the admin overhaul (13). Apply the privacy **contract** migration (`20261224000002`) once the privacy code is deployed (see *0. Privacy lockdown*), then the Membership flows (page 6). The setup schema baseline is still open.
+**Next up:** deploy the small privacy-prep change (HomeStats count, `is_ladder_opt_in` out of `PUBLIC_PLAYER_COLUMNS`), then apply the privacy contract `20261224000002` + `20261228000002` (dry run passed 2026-12-24). Then pages 9 (`/predict`), 10 (`/tools`), 12, 14. The setup schema baseline is still open.
 
 **To do (open items, oldest first):**
-- [ ] **Deploy** the admin overhaul (13). Until then prod runs the old code: approved-but-unpaid players see a plain "Accepted".
+- [x] **Deploy** the admin overhaul (13), courts, privacy code and `/join` (live 2026-12-24).
 - [ ] **Fix the 2 stale past "scheduled" matches** (e.g. Nov 27 and Dec 2) from Admin › Matches › Needs result: enter the result, forfeit or cancel.
-- [ ] **Contract cleanup (after deploy, by hand, never `db push`):** drop `payments_paymongo`, `webhook_events` (if only PayMongo used it) and the `pending_payment` check value; drop the 16 `ladder_*` tables and RPCs, `players.is_ladder_opt_in` and the ladder notification types; drop `event_proposals`; drop `venue_reviews` and `get_venue_review_summary` (court reviews removed, 0 rows); remove the legacy `Private club` from `venues_venue_type_check` once no row uses it.
+- [x] **Contract cleanup** (`20261228000001`, applied to prod 2026-12-24 after a rolled-back dry run): dropped `payments_paymongo` (21 rows), `webhook_events`, the 14 `ladder_*` tables and 8 functions, `players.ladder_auto_requeue`, `venue_reviews` + `get_venue_review_summary`, the legacy assessment tables (`signups_players_referrers`, `recalibration_requests`, `recalibration_respondents`) + `backfill_assessments()` (re-run first: nothing new, 87 assessments / 314 raters), and the `pending_payment` / `Private club` check values (0 rows used them). `event_proposals` was already gone. Every dropped table's rows are backed up as JSON in `~/Documents/padelleague-backups/2026-12-24-contract/`.
+- [ ] **Ladder leftovers:** `players.is_ladder_opt_in` (`20261228000002`, with the privacy contract) and the ladder notification types in code / `player_notification_preferences` (page 14).
 - [ ] **Vercel:** remove the `PAYMONGO_*` env vars (user step).
-- [ ] **Privacy contract migration** `20261224000002` once the privacy code is deployed (see 0).
-- [ ] **Courts:** migration `20261226000001` (venue type vs access) **applied to prod 2026-12-24**; deploy the code. Then in Admin › Courts set the type of The Nordic House (still "Private club") and check "Mark's Farm Padel Court" (added 2026-12-24 as Resort · Private: if it's a home or rental, its pin should be approximate). Exact pre-rounding coordinates are backed up outside the repo.
+- [ ] **Privacy contract** `20261224000002` (revised: no `is_ladder_opt_in` grant, no `webhook_events` step, drops the broken `player_claims` admin ALL policy) then `20261228000002`: apply once the privacy-prep change is deployed. A rolled-back dry run passed all 23 checks (anon / member / signed-in non-member) on 2026-12-24.
+- [ ] **Courts:** migration `20261226000001` (venue type vs access) **applied to prod 2026-12-24**; deploy the code. The Nordic House no longer uses "Private club" (the value is retired). Check "Mark's Farm Padel Court" (added 2026-12-24 as Resort · Private: if it's a home or rental, its pin should be approximate). Exact pre-rounding coordinates are backed up outside the repo.
 - [ ] **Courts wiki:** migration `20261227000001` applied to prod and `npm run courts:verify` passed (2026-12-24). Still to do after deploy: try add / edit / undo / verify as a non-admin and an admin.
 - [ ] Exercise the admin write flows (Matches, Players, Events roster, Courts) against prod as an admin.
 - [ ] Setup: snapshot the prod schema baseline.
@@ -83,6 +84,7 @@ Until a page or domain has been revamped, the existing rules in `CLAUDE.md` stil
 ---
 - 2026-12-24: **Peer assessments (part of 6).** `/recruit` and `/recalibrate` merged into `assessments` + `/assess/[id]` + Admin › Requests. Added suggested raters (frequent partners and opponents) to the admin sheet and a welcome email for approved applicants. `/join` review still open.
 - 2026-12-24: **`/join` redesigned (part of 6).** It opens on "played before?": claim your profile, apply, or apply for a friend. The form asks only name, nickname, WhatsApp phone and 2+ members (searched by real name, shown by nickname), and warns when the person already has an unclaimed profile. Signed-in accounts see their claim or application status instead of the form. Migration `20261228000000` applied to prod.
+- 2026-12-24: **Contract cleanup.** Dropped the PayMongo, ladder, court-review and legacy assessment tables in prod (`20261228000001`, JSON backups outside the repo) and retired the `pending_payment` / `Private club` values. Prepared the privacy contract (revised `20261224000002` + `20261228000002`); a rolled-back dry run passed. It waits for the HomeStats / `PUBLIC_PLAYER_COLUMNS` change to deploy.
 
 ## Setup (before the first page)
 - [ ] Snapshot the prod schema plus row counts as a baseline (`supabase db query --linked`, run from a scratch dir). Save it under `docs/`.

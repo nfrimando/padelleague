@@ -153,7 +153,8 @@ async function fetchHomeStats(): Promise<HomeStatsData> {
     { count: bagels },
     games,
   ] = await Promise.all([
-    supabase.from("players").select("*", { count: "exact", head: true }),
+    // Only public columns are granted to the browser (privacy lockdown), so never select "*".
+    supabase.from("players").select("player_id", { count: "exact", head: true }),
     fetchPlayerDebuts(),
     supabase
       .from("matches")

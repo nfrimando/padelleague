@@ -10,7 +10,7 @@ We are revamping the app **page by page** in place (not a rewrite). For each pag
 
 ## Data Model
 
-Core tables: `players`, `matches`, `match_teams`, `match_sets`, `match_player_ratings`, `player_rating_events`, `events`, `signups_events`, `signups_players`, `player_claims`, `payments`, `admin_users`. (`payments_paymongo`, `webhook_events` and the `ladder_*` tables are legacy, kept until a contract drop.)
+Core tables: `players`, `matches`, `match_teams`, `match_sets`, `match_player_ratings`, `player_rating_events`, `events`, `signups_events`, `signups_players`, `player_claims`, `payments`, `admin_users`. (The PayMongo, ladder and legacy assessment tables were dropped on 2026-12-24; backups outside the repo.)
 
 - Players link to auth via `players.email = auth.user.email`
 - Match structure: `matches` → `match_teams` (team 1 & 2) → each team has `player_1_id` + `player_2_id`
@@ -20,9 +20,9 @@ Core tables: `players`, `matches`, `match_teams`, `match_sets`, `match_player_ra
 - Court map type vs access: `venues.venue_type` is what the place is (Club, Resort, Multi-sport, Public court, Residential, Rental, Private home, Institution) and `venues.access` is who can play (Public, Members, Residents, Guests, Private, Unknown). Residential, Rental and Private home keep only an approximate pin (~1 km) and no place or booking link: the DB trigger `venues_protect_homes` enforces it. Labels: `venueTypeLabel` / `venueTypeTag` / `accessBadge` (`src/lib/courts/explore.ts`). See `docs/courts.md`.
 - Court map sites: `venues.parent_venue_id` makes a venue a *site* (second location) of a club: one tile/page per club, a map pin per site, league stats roll up (`get_venue_league_stats`). Never show booking or directions: the league is independent of the clubs.
 - Court map wiki: any signed-in user adds clubs (name + location only) and edits unverified ones live, through `/api/courts/venues*`; every edit lands in `venue_revisions` (admin Undo in Admin › Courts › Recent edits). Pages show "Edited <date> by <who>" (`Venue.lastEdit`, loaded server-side in `data.ts`): the editor's nickname, "the league" for admins or "a community member", never a name, email or user id. `venues.verified_at` (admin-set) shows a badge and locks the club for the community (changes by email). Shared writes in `src/lib/courts/write.ts`, rules in `src/lib/courts/wiki.ts`.
-- Court map community: `venue_photos` (pending until approved, admin uploads live at once; files in storage bucket `venue-photos`; `focus_x`/`focus_y` = the cover's focal point, render with `photoFocus`), `venue_submissions.proposed` (structured field changes). Public writes go through `/api/courts/*` server routes; `user_id` is never exposed. Reviews were removed from the site on 2026-12-24 (`venue_reviews` stays, empty, until a contract drop).
+- Court map community: `venue_photos` (pending until approved, admin uploads live at once; files in storage bucket `venue-photos`; `focus_x`/`focus_y` = the cover's focal point, render with `photoFocus`), `venue_submissions.proposed` (structured field changes). Public writes go through `/api/courts/*` server routes; `user_id` is never exposed. Reviews were removed on 2026-12-24 (`venue_reviews` dropped).
 - Admin access is checked against the `admin_users` table
-- Event signups: **Approve** (`signups_events.status` `applied` → `accepted`) and **Mark paid** (a `payments` row with `status='paid'`) are independent admin marks, recorded by hand. There is no online payment. Legacy `pending_payment` means approved and unpaid; treat it like `accepted`.
+- Event signups: **Approve** (`signups_events.status` `applied` → `accepted`) and **Mark paid** (a `payments` row with `status='paid'`) are independent admin marks, recorded by hand. There is no online payment. `pending_payment` is retired (the DB no longer accepts it; code that still maps it to `accepted` is harmless).
 - The ladder is retired: its code is in `archive/ladder/` (outside the build; see its README). Don't import from it.
 
 ## Player Rating Events Ledger

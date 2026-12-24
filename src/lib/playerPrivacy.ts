@@ -12,7 +12,7 @@
 
 /** Columns the browser (anon + authenticated) may select from `players`. */
 export const PUBLIC_PLAYER_COLUMNS =
-  "player_id,nickname,initial_rating,is_ladder_opt_in,is_duel_roulette_opt_in,is_profile_complete,is_public,created_at,updated_at";
+  "player_id,nickname,initial_rating,is_duel_roulette_opt_in,is_profile_complete,is_public,created_at,updated_at";
 
 /** For PostgREST embeds, e.g. `player_1:player_1_id(${PUBLIC_PLAYER_EMBED})`. */
 export const PUBLIC_PLAYER_EMBED = "player_id,nickname";

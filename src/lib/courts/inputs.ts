@@ -131,8 +131,6 @@ export const VENUE_TYPE_OPTIONS = [
 ] as const;
 /** Types that point at where people live: the DB keeps only an approximate pin (~1 km) and no place or booking link. */
 export const HOME_VENUE_TYPES = ["Residential", "Rental", "Private home"] as const;
-/** Still stored on old rows; accepted but no longer offered. */
-const LEGACY_VENUE_TYPES = ["Private club"];
 
 export function isHomeVenueType(type: string | null | undefined): boolean {
   return !!type && (HOME_VENUE_TYPES as readonly string[]).includes(type);
@@ -278,7 +276,7 @@ export function validateVenueForm(form: Record<string, unknown>, opts: { require
   }
   if (has(form, "venue_type")) {
     const t = text("venue_type");
-    if (t && ![...VENUE_TYPE_OPTIONS, ...LEGACY_VENUE_TYPES].includes(t)) errors.venue_type = "Choose a type.";
+    if (t && !(VENUE_TYPE_OPTIONS as readonly string[]).includes(t)) errors.venue_type = "Choose a type.";
     else out.venue_type = t;
   }
   if (has(form, "access")) {
