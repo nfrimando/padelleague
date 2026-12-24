@@ -27,7 +27,6 @@ export function matchTopLine(match: MatchWithTeams): string {
 
 export function seasonBadgeFromEvent(
   eventLabel: string | null | undefined,
-  _eventId: number | null | undefined,
 ): string | null {
   if (eventLabel) {
     const seasonMatch = eventLabel.match(/\bseason\s*(\d+)\b/i);

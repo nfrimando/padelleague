@@ -24,6 +24,7 @@ export default function PlayerCardMatchCompact({
     typeof preMatchRating === "number" && Number.isFinite(preMatchRating);
 
   const avatar = (
+    // eslint-disable-next-line @next/next/no-img-element
     <img
       src={imageSrc}
       alt={player?.name || "Player"}

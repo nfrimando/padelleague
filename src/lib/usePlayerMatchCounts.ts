@@ -23,61 +23,48 @@ type PlayerSummaryRow = {
   latest_rating_formula: string | null;
 };
 
+type CountsResult = {
+  key: string;
+  matchCountCompleted: Record<string, number>;
+  latestMatchDates: Record<string, string | null>;
+  latestRatings: Record<string, number | null>;
+};
+
+const EMPTY: Omit<CountsResult, "key"> = {
+  matchCountCompleted: {},
+  latestMatchDates: {},
+  latestRatings: {},
+};
+
 export function usePlayerMatchCounts(
   playerIds: Array<number | string>,
 ): UsePlayerMatchCountsResult {
-  const [matchCountCompleted, setMatchCountCompleted] = useState<Record<string, number>>({});
-  const [latestMatchDates, setLatestMatchDates] = useState<
-    Record<string, string | null>
-  >({});
-  const [latestRatings, setLatestRatings] = useState<
-    Record<string, number | null>
-  >({});
-  const [loading, setLoading] = useState(false);
-
   // Use a primitive string key so the effect stays stable when the same IDs
   // arrive with a new array reference (e.g. on every search-box keystroke).
   const stableKey = playerIds.map(String).filter(Boolean).sort().join(",");
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  const normalizedIds = useMemo(() => {
-    return Array.from(new Set(playerIds.map((id) => String(id)).filter(Boolean)));
-  }, [stableKey]);
+  const numericIds = useMemo(
+    () =>
+      (stableKey ? Array.from(new Set(stableKey.split(","))) : [])
+        .map((id) => Number(id))
+        .filter((id) => Number.isInteger(id) && id > 0),
+    [stableKey],
+  );
+  // Results are kept with the key they were fetched for, so loading is derived
+  // (no setState inside the effect) and stale results are never shown.
+  const [result, setResult] = useState<CountsResult | null>(null);
 
   useEffect(() => {
-    if (normalizedIds.length === 0) {
-      setMatchCountCompleted({});
-      setLatestMatchDates({});
-      setLatestRatings({});
-      setLoading(false);
-      return;
-    }
-
+    if (numericIds.length === 0) return;
     let isCancelled = false;
 
-    async function fetchMatchCounts() {
-      setLoading(true);
-      const numericIds = normalizedIds
-        .map((id) => Number(id))
-        .filter((id) => Number.isInteger(id) && id > 0);
-
-      if (numericIds.length === 0) {
-        if (!isCancelled) {
-          setMatchCountCompleted({});
-          setLatestMatchDates({});
-          setLatestRatings({});
-          setLoading(false);
-        }
-        return;
-      }
-
+    (async () => {
+      const ids = numericIds.map(String);
       const counts: Record<string, number> = {};
       const latestDates: Record<string, string | null> = {};
       const latestRatingValues: Record<string, number | null> = {};
-
-      normalizedIds.forEach((id) => {
+      ids.forEach((id) => {
         counts[id] = 0;
         latestDates[id] = null;
-        latestRatingValues[id] = null;
       });
 
       // Match counts/dates come from the summary RPC; latest rating always comes from the
@@ -86,46 +73,40 @@ export function usePlayerMatchCounts(
         supabase.rpc("get_player_summary", { p_ids: numericIds }),
         fetchLatestRatingsByPlayerIds(supabase, numericIds),
       ]);
-
-      if (isCancelled) {
-        return;
-      }
+      if (isCancelled) return;
 
       if (!error) {
         ((data || []) as PlayerSummaryRow[]).forEach((row) => {
           const playerId = String(row.player_id);
-          if (!(playerId in counts)) {
-            return;
-          }
-
+          if (!(playerId in counts)) return;
           const matchCount = Number(row.match_count_completed);
           counts[playerId] = Number.isFinite(matchCount) ? matchCount : 0;
-
           latestDates[playerId] = row.latest_match_date || null;
         });
       }
-
-      normalizedIds.forEach((id) => {
+      ids.forEach((id) => {
         latestRatingValues[id] = latestRatingByPlayer.get(id) ?? null;
       });
 
-      setMatchCountCompleted(counts);
-      setLatestMatchDates(latestDates);
-      setLatestRatings(latestRatingValues);
-      setLoading(false);
-    }
-
-    fetchMatchCounts();
+      setResult({
+        key: stableKey,
+        matchCountCompleted: counts,
+        latestMatchDates: latestDates,
+        latestRatings: latestRatingValues,
+      });
+    })();
 
     return () => {
       isCancelled = true;
     };
-  }, [normalizedIds]);
+  }, [numericIds, stableKey]);
 
+  if (numericIds.length === 0) return { ...EMPTY, loading: false };
+  if (result?.key !== stableKey) return { ...EMPTY, loading: true };
   return {
-    matchCountCompleted,
-    latestMatchDates,
-    latestRatings,
-    loading,
+    matchCountCompleted: result.matchCountCompleted,
+    latestMatchDates: result.latestMatchDates,
+    latestRatings: result.latestRatings,
+    loading: false,
   };
 }

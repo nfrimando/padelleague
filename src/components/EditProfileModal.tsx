@@ -116,7 +116,7 @@ export default function EditProfileModal({
         // silently ignore; defaults stay true
       }
     })();
-  }, [isOpen]);
+  }, [isOpen, adminTargetPlayerId]);
 
   useEffect(() => {
     if (!isOpen) return;

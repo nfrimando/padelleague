@@ -95,6 +95,7 @@ export default function PlayerCard({
           rel={openInNewTab ? "noopener noreferrer" : undefined}
           className="flex-none rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500/70 focus-visible:ring-offset-2 focus-visible:ring-offset-white dark:focus-visible:ring-offset-slate-900"
         >
+          {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
             src={imageSrc}
             alt={player?.name || "Player"}
@@ -107,6 +108,7 @@ export default function PlayerCard({
           />
         </Link>
       ) : (
+        // eslint-disable-next-line @next/next/no-img-element
         <img
           src={imageSrc}
           alt={player?.name || "Player"}

@@ -15,8 +15,6 @@ export function makeBuilder(result: MockResult = {}) {
 
   const b: Record<string, unknown> = {};
 
-  const self = () => b;
-
   b.select    = vi.fn().mockReturnValue(b);
   b.eq        = vi.fn().mockReturnValue(b);
   b.neq       = vi.fn().mockReturnValue(b);

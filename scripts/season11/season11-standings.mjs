@@ -181,7 +181,6 @@ export async function computeStandings() {
     if (!sByM.has(s.match_id)) sByM.set(s.match_id, []);
     sByM.get(s.match_id).push(s);
   }
-  const mByM = new Map(evGroup.map((m) => [m.match_id, m]));
 
   // --- 3. Resolve every group's roster to DB ids --------------------------
   const allWarnings = [];

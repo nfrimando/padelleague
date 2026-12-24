@@ -5,7 +5,6 @@ import {
   type PlayerRatingResult,
   type RatingCalculationInput,
   type RatingCalculationResult,
-  type SetScore,
 } from "@/lib/ratings/v3/calculate";
 
 type RatingCalculationRequest = RatingCalculationInput<string>;

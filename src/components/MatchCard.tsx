@@ -270,7 +270,7 @@ export default function MatchCard({
   const hasResult = !isScheduled && match.status !== "cancelled";
   const winner = hasResult ? match.winner_team : null;
 
-  const seasonBadge = seasonBadgeFromEvent(seasonLabel, match.event_id);
+  const seasonBadge = seasonBadgeFromEvent(seasonLabel);
   const statusLabel = report ? (unconfirmed ? "unconfirmed" : "disputed") : match.status;
   const statusPill = report
     ? REPORT_PILL

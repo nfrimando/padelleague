@@ -73,7 +73,7 @@ export default function EditScheduleModal({ isOpen, onClose, onSaved, adminTarge
         setLoadingPrefs(false);
       }
     })();
-  }, [isOpen]);
+  }, [isOpen, adminTargetPlayerId]);
 
   // Body lock + Escape
   useEffect(() => {
