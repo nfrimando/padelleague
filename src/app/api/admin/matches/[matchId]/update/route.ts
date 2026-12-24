@@ -7,8 +7,9 @@ import {
   normalizeRequiredPositiveInteger,
 } from "@/app/api/admin/_lib/auth";
 import { isMatchType, MATCH_TYPES, parseSets, winnerOfSets, type SetScoreInput } from "../../_lib/matchInput";
-import { loadMatchTeams } from "../../_lib/matchTeams";
+import { loadMatchTeams, teamPlayerIds } from "../../_lib/matchTeams";
 import { recordForfeit, recordMatchResult, sendMatchUpdatedEmail } from "../../_lib/recordResult";
+import { clearMatchResult, closeOpenReport } from "../../_lib/reports";
 
 type MatchStatus = "scheduled" | "completed" | "forfeit" | "cancelled";
 const MATCH_STATUSES: MatchStatus[] = ["scheduled", "completed", "forfeit", "cancelled"];
@@ -83,7 +84,9 @@ function validatePayload(
  * - `completed` + `sets`: records the result (ratings, emails, predictions).
  * - `completed` without `sets`: details-only edit of a finished match.
  * - `forfeit`: 6-0 6-0 to `forfeitWinnerTeam`, no rating change.
- * - `scheduled` / `cancelled`: details and status; players get an "updated" email.
+ * - `scheduled` / `cancelled`: details and status; players get an "updated" email. On a completed or
+ *   forfeit match this undoes the result first (sets, ratings, predictions; chains re-anchored).
+ * Recording a result confirms the match's open member report; forfeit or cancel withdraws it.
  */
 export async function PATCH(
   request: Request,
@@ -112,7 +115,8 @@ export async function PATCH(
 
   const authResult = await getAuthorizedAdminClient(request);
   if (!authResult.ok) return authResult.response;
-  const { supabase } = authResult;
+  const { supabase, userId } = authResult;
+  const reviewer = { adminUserId: userId };
 
   const { data: matchRow, error: matchError } = await supabase
     .from("matches")
@@ -154,6 +158,7 @@ export async function PATCH(
         sets: update.sets,
         matchUpdates: detailUpdates,
         meta,
+        reviewer,
       });
     }
     // Details-only edit of a finished match. Never flips a non-completed match to completed
@@ -172,6 +177,11 @@ export async function PATCH(
   }
 
   if (update.status === "forfeit") {
+    // A forfeit carries no rating change, so a rated result it replaces is undone first.
+    if (matchRow.status === "completed") {
+      const cleared = await clearMatchResult(supabase, matchId, teamPlayerIds(team1, team2));
+      if (!cleared.ok) return NextResponse.json({ error: cleared.error }, { status: 500 });
+    }
     return recordForfeit(supabase, {
       matchId,
       team1,
@@ -179,8 +189,18 @@ export async function PATCH(
       winnerTeam: update.forfeitWinnerTeam as 1 | 2,
       matchUpdates: detailUpdates,
       meta,
+      reviewer,
     });
   }
+
+  // Back to scheduled (or cancelled) from a recorded result: undo the result first.
+  let warnings: string[] = [];
+  if (matchRow.status === "completed" || matchRow.status === "forfeit") {
+    const cleared = await clearMatchResult(supabase, matchId, teamPlayerIds(team1, team2));
+    if (!cleared.ok) return NextResponse.json({ error: cleared.error }, { status: 500 });
+    warnings = cleared.warnings;
+  }
+  if (update.status === "cancelled") await closeOpenReport(matchId, "withdrawn", reviewer);
 
   const { data: updated, error: updateError } = await supabase
     .from("matches")
@@ -196,5 +216,8 @@ export async function PATCH(
   }
 
   const emails = await sendMatchUpdatedEmail(supabase, { matchId, team1, team2, meta });
-  return NextResponse.json({ matchId, message: "Match updated.", emails }, { status: 200 });
+  return NextResponse.json(
+    { matchId, message: "Match updated.", emails, warnings: warnings.length > 0 ? warnings : undefined },
+    { status: 200 },
+  );
 }

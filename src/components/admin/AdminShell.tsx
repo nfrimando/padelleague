@@ -130,6 +130,23 @@ function Gate({ title, body, children }: { title: string; body: string; children
   );
 }
 
+/** Member-posted scores the other team disputed: they need an admin. Rechecked on tab change. */
+function useDisputedScoreCount(tab: string): number {
+  const [count, setCount] = useState(0);
+  useEffect(() => {
+    let active = true;
+    void supabase
+      .from("match_reports")
+      .select("id", { count: "exact", head: true })
+      .eq("status", "disputed")
+      .then(({ count: n }) => active && setCount(n ?? 0));
+    return () => {
+      active = false;
+    };
+  }, [tab]);
+  return count;
+}
+
 function AdminWorkspace() {
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -139,6 +156,7 @@ function AdminWorkspace() {
   const assessments = useAdminAssessments();
   const pendingClaims = claims.claims.filter((c) => c.status === "pending");
   const pending = pendingClaims.length + assessments.assessments.length;
+  const disputed = useDisputedScoreCount(tab);
   const assessmentParam = Number(searchParams.get("assessment"));
   const openAssessmentId = Number.isInteger(assessmentParam) && assessmentParam > 0 ? assessmentParam : null;
   const setOpenAssessment = (id: number | null) =>
@@ -177,6 +195,9 @@ function AdminWorkspace() {
                 }`}
               >
                 {t.label}
+                {t.value === "matches" && disputed > 0 && (
+                  <span className="rounded-full bg-rose-400 px-1.5 text-[10px] font-black text-slate-950" title="Disputed scores">{disputed}</span>
+                )}
                 {t.value === "requests" && pending > 0 && (
                   <span className="rounded-full bg-[#00C8DC] px-1.5 text-[10px] font-black text-slate-950">{pending}</span>
                 )}

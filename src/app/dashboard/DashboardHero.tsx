@@ -1,5 +1,6 @@
 "use client";
 
+import { AddMatchButton } from "@/components/matches/AddMatchButton";
 import { useRef, useState } from "react";
 import Link from "next/link";
 import { Camera, ChevronRight, Loader2, Pencil, Share2 } from "lucide-react";
@@ -188,10 +189,11 @@ export default function DashboardHero({
       </div>
 
       <div className="relative border-t border-[#687FA3]/10 px-5 sm:px-6 py-3 flex flex-wrap items-center gap-x-4 gap-y-2">
+        <AddMatchButton variant="hero" />
         <button
           type="button"
           onClick={onShare}
-          className="inline-flex items-center gap-1.5 rounded-full bg-[#00C8DC] px-3.5 py-1.5 text-[11px] font-black uppercase tracking-widest text-[#0E1523] hover:bg-white transition-colors"
+          className="inline-flex items-center gap-1.5 rounded-full border border-[#00C8DC]/40 px-3.5 py-1.5 text-[11px] font-black uppercase tracking-widest text-[#00C8DC] hover:bg-[#00C8DC]/10 transition-colors"
         >
           <Share2 size={12} /> Share my card
         </button>

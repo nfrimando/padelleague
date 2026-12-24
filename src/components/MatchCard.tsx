@@ -141,6 +141,9 @@ const STATUS_PILL: Record<string, string> = {
   cancelled: "bg-rose-400/[0.07] text-rose-300/75",
 };
 
+/** A member-posted score not confirmed yet (or disputed). */
+const REPORT_PILL = "bg-amber-400/10 text-amber-300";
+
 // ─── Team row ─────────────────────────────────────────────────────────────────
 
 function TeamRow({
@@ -150,6 +153,7 @@ function TeamRow({
   opponentGames,
   isWinner,
   hasResult,
+  provisional = false,
   selectedPlayerId,
   canSeePrivatePhotos,
 }: {
@@ -159,6 +163,8 @@ function TeamRow({
   opponentGames: number[];
   isWinner: boolean;
   hasResult: boolean;
+  /** An unconfirmed score: shown, but no winner and no muted loser. */
+  provisional?: boolean;
   selectedPlayerId: string | null;
   canSeePrivatePhotos: boolean;
 }) {
@@ -168,7 +174,7 @@ function TeamRow({
     p?.player_id !== undefined &&
     String(p.player_id) === selectedPlayerId;
   const hasSelected = isSel(team?.player_1) || isSel(team?.player_2);
-  const muted = hasResult && !isWinner;
+  const muted = hasResult && !isWinner && !provisional;
 
   return (
     <div
@@ -250,16 +256,25 @@ export default function MatchCard({
       : null;
 
   const isScheduled = match.status === "scheduled" || match.status === ("assigned" as string);
+  // A member-posted score waiting for the other team: shown, marked unconfirmed, nothing rated.
+  const report = isScheduled ? match.pending_report ?? null : null;
+  const unconfirmed = report?.status === "pending";
   const sets = [...(match.sets ?? [])].sort((a, b) => a.set_number - b.set_number);
   // Per-set games; fall back to sets won when no set scores were recorded.
-  const team1Games = sets.length > 0 ? sets.map((s) => s.team_1_games) : [team1?.sets_won ?? 0];
-  const team2Games = sets.length > 0 ? sets.map((s) => s.team_2_games) : [team2?.sets_won ?? 0];
+  const team1Games = unconfirmed
+    ? report.sets.map((s) => s.team1Games)
+    : sets.length > 0 ? sets.map((s) => s.team_1_games) : [team1?.sets_won ?? 0];
+  const team2Games = unconfirmed
+    ? report.sets.map((s) => s.team2Games)
+    : sets.length > 0 ? sets.map((s) => s.team_2_games) : [team2?.sets_won ?? 0];
   const hasResult = !isScheduled && match.status !== "cancelled";
   const winner = hasResult ? match.winner_team : null;
 
   const seasonBadge = seasonBadgeFromEvent(seasonLabel, match.event_id);
-  const statusPill =
-    match.status && match.status !== "completed" ? STATUS_PILL[match.status] : null;
+  const statusLabel = report ? (unconfirmed ? "unconfirmed" : "disputed") : match.status;
+  const statusPill = report
+    ? REPORT_PILL
+    : match.status && match.status !== "completed" ? STATUS_PILL[match.status] : null;
   const meta = [formatMatchDate(match.date_local), seasonBadge, match.type].filter(Boolean);
 
   return (
@@ -268,8 +283,11 @@ export default function MatchCard({
       <div className="flex items-center gap-2 px-1 pb-2 text-[10px] font-black uppercase tracking-widest text-[#687FA3]">
         <span className="truncate">{meta.join(" · ")}</span>
         {statusPill && (
-          <span className={`shrink-0 rounded-full px-2 py-0.5 text-[9px] ${statusPill}`}>
-            {match.status}
+          <span
+            className={`shrink-0 rounded-full px-2 py-0.5 text-[9px] ${statusPill}`}
+            title={report ? (unconfirmed ? "Score posted by a player; the other team hasn't confirmed it yet." : "The other team disputed the posted score.") : undefined}
+          >
+            {statusLabel}
           </span>
         )}
         <div className="ml-auto flex shrink-0 items-center gap-3 normal-case tracking-normal">
@@ -298,7 +316,8 @@ export default function MatchCard({
           games={team1Games}
           opponentGames={team2Games}
           isWinner={winner === 1}
-          hasResult={hasResult}
+          hasResult={hasResult || unconfirmed}
+          provisional={unconfirmed}
           selectedPlayerId={selectedPlayerId}
           canSeePrivatePhotos={canSeePrivatePhotos}
         />
@@ -308,7 +327,8 @@ export default function MatchCard({
           games={team2Games}
           opponentGames={team1Games}
           isWinner={winner === 2}
-          hasResult={hasResult}
+          hasResult={hasResult || unconfirmed}
+          provisional={unconfirmed}
           selectedPlayerId={selectedPlayerId}
           canSeePrivatePhotos={canSeePrivatePhotos}
         />

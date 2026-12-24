@@ -11,7 +11,7 @@ import {
   type PlayerDirectory,
 } from "@/lib/playerPrivacy";
 import { loadPlayerDirectory } from "@/lib/usePlayerDirectory";
-import type { MatchSet, MatchWithTeams } from "@/lib/types";
+import type { MatchSet, MatchWithTeams, PendingMatchReport } from "@/lib/types";
 
 const CHUNK_SIZE = 100;
 
@@ -48,7 +48,7 @@ export async function loadMatchDetails(ids: number[]): Promise<MatchWithTeams[]>
 
     const results = await Promise.all(
         chunks.map(async (chunk) => {
-          const [matchesRes, teamsRes, setsRes] = await Promise.all([
+          const [matchesRes, teamsRes, setsRes, reportsRes] = await Promise.all([
             supabase.from("matches").select("*").in("match_id", chunk),
             supabase
               .from("match_teams")
@@ -61,6 +61,12 @@ export async function loadMatchDetails(ids: number[]): Promise<MatchWithTeams[]>
               .select("*")
               .in("match_id", chunk)
               .order("set_number", { ascending: true }),
+            // Member-posted scores awaiting confirmation; a failure here only hides them.
+            supabase
+              .from("match_reports")
+              .select("match_id, sets, status")
+              .in("match_id", chunk)
+              .in("status", ["pending", "disputed"]),
           ]);
           const error = matchesRes.error ?? teamsRes.error ?? setsRes.error;
           if (error) throw new Error(error.message || "Failed to load matches.");
@@ -68,6 +74,7 @@ export async function loadMatchDetails(ids: number[]): Promise<MatchWithTeams[]>
             matches: (matchesRes.data ?? []) as MatchRow[],
             teams: (teamsRes.data ?? []) as MatchTeamRow[],
             sets: (setsRes.data ?? []) as MatchSet[],
+            reports: (reportsRes.data ?? []) as Array<PendingMatchReport & { match_id: number }>,
           };
         }),
     );
@@ -83,7 +90,14 @@ export async function loadMatchDetails(ids: number[]): Promise<MatchWithTeams[]>
       setsByMatchId: groupByMatchId(results.flatMap((r) => r.sets)),
       ratingLookup: new Map(),
     });
-    for (const match of assembled) detailCache.set(Number(match.match_id), match);
+    const reports = new Map(results.flatMap((r) => r.reports).map((r) => [Number(r.match_id), r]));
+    for (const match of assembled) {
+      const report = reports.get(Number(match.match_id));
+      detailCache.set(
+        Number(match.match_id),
+        report ? { ...match, pending_report: { sets: report.sets, status: report.status } } : match,
+      );
+    }
   }
 
   return ids.flatMap((id) => {

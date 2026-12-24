@@ -2,6 +2,7 @@
 
 import { usePathname } from "next/navigation";
 import Link from "next/link";
+import { AddMatchButton } from "@/components/matches/AddMatchButton";
 import { Zap } from "lucide-react";
 import { ReactNode, useEffect, useRef, useState } from "react";
 import { useAuthUser } from "@/lib/useAuthUser";
@@ -171,6 +172,8 @@ export default function SiteHeader({ activePath, rightSlot }: SiteHeaderProps) {
             {loading ? (
               <div className="h-8 w-28 rounded-full bg-[#22304a] animate-pulse" />
             ) : user ? (
+              <>
+              <AddMatchButton variant="nav" />
               <Link href="/dashboard" className={dashboardLinkClass}>
                 {avatarUrl ? (
                   // eslint-disable-next-line @next/next/no-img-element
@@ -187,6 +190,7 @@ export default function SiteHeader({ activePath, rightSlot }: SiteHeaderProps) {
                 )}
                 My Dashboard
               </Link>
+              </>
             ) : (
               !rightSlot && (
                 <SignInDropdown
@@ -204,6 +208,8 @@ export default function SiteHeader({ activePath, rightSlot }: SiteHeaderProps) {
             {rightSlot ?? (loading ? (
               <div className="h-6 w-10 rounded-full bg-[#22304a] animate-pulse" />
             ) : user ? (
+              <>
+              <AddMatchButton variant="icon" />
               <Link
                 href="/dashboard"
                 className="inline-flex items-center gap-1.5 text-[#00C8DC] hover:text-white transition-colors"
@@ -219,6 +225,7 @@ export default function SiteHeader({ activePath, rightSlot }: SiteHeaderProps) {
                 ) : null}
                 Me
               </Link>
+              </>
             ) : (
               <SignInDropdown
                 currentPath={currentPath}

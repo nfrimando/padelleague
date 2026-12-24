@@ -1,5 +1,6 @@
 "use client";
 
+import type { ReactNode } from "react";
 import Link from "next/link";
 import { ChevronRight, MessageCircle } from "lucide-react";
 import PaymentNote from "@/components/PaymentNote";
@@ -67,13 +68,17 @@ type Props = {
   verified: boolean;
   /** No WhatsApp number on file: ask for one (opens Edit profile). */
   onAddWhatsApp?: () => void;
+  /** The member's matches awaiting a score or a confirmation (shown first). */
+  matchTodos?: ReactNode;
 };
 
-/** Things to act on: a missing WhatsApp, partner invites, rating requests, my event signups, events to join. */
-export default function DashboardTodo({ todos, verified, onAddWhatsApp }: Props) {
+/** Things to act on: match scores to post or confirm, a missing WhatsApp, partner invites, rating requests, my event signups, events to join. */
+export default function DashboardTodo({ todos, verified, onAddWhatsApp, matchTodos }: Props) {
   const { invites, signups, openEvents, ratingRequests } = todos;
   return (
     <div className="space-y-3">
+      {matchTodos}
+
       {onAddWhatsApp && (
         <div className="flex items-center justify-between gap-3 bg-[#162032] border-y sm:border border-[#687FA3]/10 sm:rounded-3xl px-4 sm:px-5 py-4">
           <div className="flex min-w-0 items-start gap-3">

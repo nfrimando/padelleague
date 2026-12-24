@@ -241,6 +241,16 @@ function MatchRow({
           ))}
         </div>
         <div className="flex shrink-0 flex-col items-end gap-1">
+          {(detail?.pending_report || detail?.created_by_player_id) && (
+            <span className="flex gap-1">
+              {detail?.pending_report && (
+                <Chip tone={detail.pending_report.status === "disputed" ? "rose" : "amber"}>
+                  {detail.pending_report.status === "disputed" ? "disputed" : "to confirm"}
+                </Chip>
+              )}
+              {detail?.created_by_player_id && <Chip tone="slate">by member</Chip>}
+            </span>
+          )}
           {index.status === "scheduled" ? (
             overdueDays !== null && overdueDays > 0 ? (
               <Chip tone="amber">{overdueDays === 1 ? "yesterday" : `${overdueDays}d ago`}</Chip>

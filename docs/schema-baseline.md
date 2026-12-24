@@ -15,6 +15,7 @@ Regenerate read-only with `supabase db query --linked` from a scratch workdir (c
 | `event_signup_pairs` | 27 | on |
 | `events` | 17 | on |
 | `match_player_ratings` | 3080 | on |
+| `match_reports` | 0 | on |
 | `match_sets` | 1797 | on |
 | `match_teams` | 1806 | on |
 | `matches` | 903 | on |
@@ -121,6 +122,15 @@ Policies:
 - INSERT "Admins can insert matches" (authenticated)
 - SELECT "Enable read access for all users" (public)
 
+### `match_reports`
+
+Added 2026-12-24 (`20261229000001`). `id` bigint not null, `match_id` bigint not null, `sets` jsonb not null, `reported_by_player_id` bigint, `reported_team` smallint not null, `status` text not null, `reviewed_by_player_id` bigint, `reviewed_by_admin` uuid, `reviewed_at` timestamp with time zone, `dispute_note` text, `created_at` timestamp with time zone not null
+
+Index: one open (`pending`/`disputed`) report per match. Column grant to anon/authenticated: `id, match_id, sets, reported_team, status, created_at` only; no browser writes.
+
+Policies:
+- SELECT "Public read match_reports" (anon, authenticated)
+
 ### `match_sets`
 
 `set_id` bigint not null, `match_id` bigint not null, `set_number` smallint not null, `team_1_games` smallint not null, `team_2_games` smallint not null, `updated_at` timestamp with time zone not null
@@ -143,7 +153,7 @@ Policies:
 
 ### `matches`
 
-`match_id` bigint not null, `created_at` timestamp with time zone not null, `date_local` date, `time_local` time without time zone, `venue` text, `type` text not null, `winner_team` smallint, `event_id` bigint, `status` text not null, `updated_at` timestamp with time zone not null, `reminder_sent_at` timestamp without time zone, `youtube_link` text, `result_recorded_at` timestamp with time zone, `venue_id` text
+`match_id` bigint not null, `created_at` timestamp with time zone not null, `date_local` date, `time_local` time without time zone, `venue` text, `type` text not null, `winner_team` smallint, `event_id` bigint, `status` text not null, `updated_at` timestamp with time zone not null, `reminder_sent_at` timestamp without time zone, `youtube_link` text, `result_recorded_at` timestamp with time zone, `venue_id` text, `created_by_player_id` bigint (added 2026-12-24, `20261229000001`)
 
 Triggers: matches_set_venue_id, set_matches_updated_at
 

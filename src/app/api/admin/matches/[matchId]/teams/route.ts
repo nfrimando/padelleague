@@ -6,6 +6,7 @@ import {
   normalizeRequiredPositiveInteger,
 } from "@/app/api/admin/_lib/auth";
 import { voidMatchPredictions } from "@/lib/predictions/voidMatchPredictions";
+import { closeOpenReport } from "../../_lib/reports";
 import { notifyPredictionsVoided } from "@/lib/email/notifications/predictionVoided";
 
 type TeamUpdate = {
@@ -151,7 +152,7 @@ export async function PATCH(
     return authResult.response;
   }
 
-  const { supabase } = authResult;
+  const { supabase, userId } = authResult;
 
   const { data: matchRow, error: matchError } = await supabase
     .from("matches")
@@ -356,6 +357,9 @@ export async function PATCH(
       }
     }
   }
+
+  // A member-posted score was for the old lineup: withdraw it (any of the four can post again).
+  await closeOpenReport(matchId, "withdrawn", { adminUserId: userId });
 
   return NextResponse.json(
     {

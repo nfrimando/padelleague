@@ -203,6 +203,15 @@ export type MatchWithTeams = {
   youtube_link?: string | null;
   teams: TeamWithPlayers[];
   sets?: MatchSet[];
+  /** The member who added it from the site (null/absent: an admin). */
+  created_by_player_id?: number | null;
+  /** A member-posted score on a still-scheduled match, awaiting the other team (`match_reports`). */
+  pending_report?: PendingMatchReport | null;
+};
+
+export type PendingMatchReport = {
+  sets: Array<{ team1Games: number; team2Games: number }>;
+  status: "pending" | "disputed";
 };
 
 export type MatchStatus = "assigned" | "scheduled" | "completed" | "forfeit" | "cancelled";

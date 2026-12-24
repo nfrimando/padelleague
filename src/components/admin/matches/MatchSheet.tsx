@@ -41,6 +41,22 @@ function detailsOf(match: MatchWithTeams): MatchDetails {
   };
 }
 
+/** A member-posted score (GET /api/admin/matches/[id]/report). */
+type AdminReport = {
+  sets: Array<{ team1Games: number; team2Games: number }>;
+  status: "pending" | "disputed";
+  reportedTeam: 1 | 2;
+  reportedByPlayerId: number | null;
+  note: string | null;
+  createdAt: string;
+};
+
+function draftsOfReport(report: AdminReport): SetDraft[] {
+  return EMPTY_SETS.map((empty, i) =>
+    report.sets[i] ? { a: String(report.sets[i].team1Games), b: String(report.sets[i].team2Games) } : empty,
+  );
+}
+
 function draftsOf(match: MatchWithTeams): SetDraft[] {
   const sets = (match.sets ?? []).slice().sort((a, b) => a.set_number - b.set_number);
   return EMPTY_SETS.map((empty, i) =>
@@ -107,6 +123,29 @@ function MatchEditor({ match, onDone }: { match: MatchWithTeams; onDone: (messag
   const [slots, setSlots] = useState<Slots>(() => slotsOf(match));
   const [forfeitWinner, setForfeitWinner] = useState<"1" | "2" | "">("");
 
+  // ── Member-made: who added it, and a posted score awaiting confirmation ──
+  const [createdBy, setCreatedBy] = useState<number | null>(null);
+  const [report, setReport] = useState<AdminReport | null>(null);
+  useEffect(() => {
+    let active = true;
+    adminFetch<{ createdByPlayerId: number | null; report: AdminReport | null }>(`/api/admin/matches/${matchId}/report`)
+      .then((r) => {
+        if (!active) return;
+        setCreatedBy(r.createdByPlayerId);
+        setReport(r.report);
+        // Prefill the score grid with the posted score, unless the admin already typed one.
+        if (r.report && match.status === "scheduled") {
+          const posted = draftsOfReport(r.report);
+          setDrafts((d) => (JSON.stringify(d) === JSON.stringify(EMPTY_SETS) ? posted : d));
+        }
+      })
+      .catch(() => undefined);
+    return () => {
+      active = false;
+    };
+  }, [matchId, match.status]);
+  const nameOf = (id: number | null) => (id === null ? "a member" : playerLabel(byId.get(String(id))));
+
   const original = useMemo(() => detailsOf(match), [match]);
   const originalSlots = useMemo(() => slotsOf(match), [match]);
   const detailsChanged = JSON.stringify(details) !== JSON.stringify(original);
@@ -123,6 +162,7 @@ function MatchEditor({ match, onDone }: { match: MatchWithTeams; onDone: (messag
 
   const isScheduled = match.status === "scheduled";
   const isCompleted = match.status === "completed";
+  const hasResult = isCompleted || match.status === "forfeit";
   const isPast = !!match.date_local && match.date_local <= todayLocal();
 
   // ── Completed: can the score still be edited? ──
@@ -230,7 +270,15 @@ function MatchEditor({ match, onDone }: { match: MatchWithTeams; onDone: (messag
   const setStatus = (status: "cancelled" | "scheduled") =>
     run(status, async () => {
       await adminFetch(`/api/admin/matches/${matchId}/update`, "PATCH", { status });
-      return status === "cancelled" ? "Match cancelled. Players were emailed." : "Match is scheduled again.";
+      if (hasResult) invalidatePlayerCards();
+      const undone = hasResult ? "Result removed (ratings undone). " : "";
+      return status === "cancelled" ? `${undone}Match cancelled. Players were emailed.` : `${undone}Match is scheduled again.`;
+    });
+
+  const rejectReport = () =>
+    run("reject", async () => {
+      await adminFetch(`/api/admin/matches/${matchId}/report`, "POST", { action: "reject" });
+      return "Posted score rejected. The posting team was emailed.";
     });
 
   const forfeit = () =>
@@ -258,8 +306,12 @@ function MatchEditor({ match, onDone }: { match: MatchWithTeams; onDone: (messag
       key: "result",
       label: "Result",
       hidden: match.status === "cancelled",
-      status: isScheduled ? (isPast ? "todo" : "optional") : "done",
-      note: isScheduled ? (isPast ? "needs the score" : "not played yet") : match.status === "forfeit" ? "forfeit" : scoreText,
+      status: isScheduled ? (isPast || report ? "todo" : "optional") : "done",
+      note: isScheduled
+        ? report
+          ? report.status === "disputed" ? "score disputed" : "score posted, confirm it"
+          : isPast ? "needs the score" : "not played yet"
+        : match.status === "forfeit" ? "forfeit" : scoreText,
     },
     {
       key: "details",
@@ -279,10 +331,12 @@ function MatchEditor({ match, onDone }: { match: MatchWithTeams; onDone: (messag
     },
     {
       key: "outcome",
-      label: match.status === "cancelled" ? "Cancelled" : "Didn't go ahead?",
-      hidden: !(isScheduled || match.status === "cancelled"),
+      label: match.status === "cancelled" ? "Cancelled" : hasResult ? "Undo result" : "Didn't go ahead?",
       status: "info",
-      note: match.status === "cancelled" ? "reschedule or delete" : "forfeit, cancel, delete",
+      note:
+        match.status === "cancelled"
+          ? "reschedule or delete"
+          : hasResult ? "reopen, cancel, delete" : "forfeit, cancel, delete",
     },
   ];
   const [active, setActive] = useStep(steps);
@@ -295,6 +349,11 @@ function MatchEditor({ match, onDone }: { match: MatchWithTeams; onDone: (messag
   return (
     <div className="space-y-5">
       {error && <Notice tone="error">{error}</Notice>}
+      {createdBy !== null && (
+        <p className="text-xs text-slate-400">
+          Added by <span className="text-slate-200">{nameOf(createdBy)}</span> from the site.
+        </p>
+      )}
       <StepNav steps={steps} active={active} onSelect={go} />
 
       {active === "result" && (
@@ -302,13 +361,26 @@ function MatchEditor({ match, onDone }: { match: MatchWithTeams; onDone: (messag
           title={isScheduled ? "Enter result" : "Result"}
           intro={isScheduled && !isPast ? "This match is in the future. Enter the score once it's played." : undefined}
         >
+          {isScheduled && report && (
+            <Notice tone={report.status === "disputed" ? "warning" : "info"}>
+              {nameOf(report.reportedByPlayerId)} posted{" "}
+              <span className="font-mono">{report.sets.map((x) => `${x.team1Games}–${x.team2Games}`).join(" ")}</span>
+              {report.status === "disputed"
+                ? `, and the other team disputed it${report.note ? `: “${report.note}”` : "."}`
+                : ". The other team hasn't confirmed it yet."}{" "}
+              Saving the result below confirms it (edit the score first if it&apos;s wrong).
+            </Notice>
+          )}
           {isScheduled && (
             <>
               <ScoreGrid drafts={drafts} onChange={setDrafts} teamNames={teamNames} lineup={lineup} ratingOf={preRatingOf} byId={byId} autoFocus={isPast} />
               <div className="flex items-center justify-end gap-3">
                 {resultBlocker && <span className="text-xs text-slate-500">{resultBlocker}</span>}
+                {report && (
+                  <ConfirmButton label="Reject posted score" confirmLabel="Yes, reject it" busy={busy === "reject"} onConfirm={() => void rejectReport()} />
+                )}
                 <Button variant="primary" busy={busy === "result"} disabled={!!resultBlocker || !!busy} onClick={() => void saveResult()}>
-                  Save result
+                  {report ? "Confirm & save result" : "Save result"}
                 </Button>
               </div>
             </>
@@ -417,6 +489,25 @@ function MatchEditor({ match, onDone }: { match: MatchWithTeams; onDone: (messag
             <ConfirmButton label="Cancel match" confirmLabel="Yes, cancel it" busy={busy === "cancelled"} onConfirm={() => void setStatus("cancelled")} />
             <ConfirmButton label="Delete match" confirmLabel="Delete for good" busy={busy === "delete"} onConfirm={() => void remove()} />
           </div>
+        </StepPanel>
+      )}
+
+      {active === "outcome" && hasResult && (
+        <StepPanel
+          title="Undo result"
+          intro="Removes the score and every rating change from this match (later matches are re-anchored), and voids its predictions. The players are emailed."
+        >
+          <div className="flex flex-wrap gap-2">
+            <ConfirmButton label="Reopen as scheduled" confirmLabel="Yes, remove the result" busy={busy === "scheduled"} onConfirm={() => void setStatus("scheduled")} />
+            <ConfirmButton label="Remove result & cancel" confirmLabel="Yes, cancel it" busy={busy === "cancelled"} onConfirm={() => void setStatus("cancelled")} />
+          </div>
+          {match.status === "forfeit" ? (
+            <div className="border-t border-slate-800 pt-3">
+              <ConfirmButton label="Delete match" confirmLabel="Delete for good" busy={busy === "delete"} onConfirm={() => void remove()} />
+            </div>
+          ) : (
+            <p className="text-[11px] text-slate-500">To delete a completed match, undo its result first.</p>
+          )}
         </StepPanel>
       )}
 

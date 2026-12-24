@@ -9,6 +9,7 @@ import { notifyMatchUpdated } from "@/lib/email/notifications/matchUpdated";
 import { resolveMatchPredictions } from "@/lib/predictions/resolveMatchPredictions";
 import type { SetScoreInput } from "./matchInput";
 import { loadEventName, loadPlayerInfos, teamPlayerIds, type TeamRow } from "./matchTeams";
+import { closeOpenReport, type Reviewer } from "./reports";
 
 type MatchMeta = {
   event_id: number | null;
@@ -25,6 +26,7 @@ type MatchMeta = {
  *
  * `matchUpdates` are extra `matches` columns saved in the same update (status, details).
  * `meta` is the match as it will read afterwards, for the email.
+ * `reviewer` is who confirmed it: the match's open member report (if any) is closed as confirmed.
  */
 export async function recordMatchResult(
   supabase: AdminSupabaseClient,
@@ -35,9 +37,10 @@ export async function recordMatchResult(
     sets: SetScoreInput[];
     matchUpdates: Record<string, unknown>;
     meta: Pick<MatchMeta, "date_local" | "time_local" | "venue">;
+    reviewer?: Reviewer;
   },
 ): Promise<NextResponse> {
-  const { matchId, team1, team2, sets, matchUpdates, meta } = args;
+  const { matchId, team1, team2, sets, matchUpdates, meta, reviewer } = args;
 
   const { data: snapshotRow, error: snapshotError } = await supabase
     .from("matches")
@@ -234,6 +237,7 @@ export async function recordMatchResult(
   // The match_player_ratings → player_rating_events trigger has already run; read it back so the
   // admin UI can confirm the ledger is synced. Non-fatal: a read failure must not roll back.
   const ledgerEvents = await readLedgerEventsForMatch(supabase, matchId);
+  await closeOpenReport(matchId, "confirmed", reviewer);
 
   // The trigger also stamped matches.result_recorded_at, which is where this match sits in every
   // player's ledger. Normally that's the tail and there is nothing to do; it isn't when a match
@@ -307,9 +311,10 @@ export async function recordForfeit(
     winnerTeam: 1 | 2;
     matchUpdates: Record<string, unknown>;
     meta: MatchMeta;
+    reviewer?: Reviewer;
   },
 ): Promise<NextResponse> {
-  const { matchId, team1, team2, winnerTeam, matchUpdates, meta } = args;
+  const { matchId, team1, team2, winnerTeam, matchUpdates, meta, reviewer } = args;
 
   const { data: updated, error: updateError } = await supabase
     .from("matches")
@@ -360,6 +365,7 @@ export async function recordForfeit(
     }
   }
 
+  await closeOpenReport(matchId, "withdrawn", reviewer);
   const emails = await sendMatchUpdatedEmail(supabase, { matchId, team1, team2, meta });
 
   return NextResponse.json(

@@ -27,6 +27,7 @@ import RecalibrationRequestModal from "./RecalibrationRequestModal";
 import SectionNav, { type NavSection } from "./SectionNav";
 import ShareCardSheet from "./ShareCardSheet";
 import { useDashboardTodos } from "./useDashboardTodos";
+import MyMatchTodos, { myMatchTodoCount, useMyOpenMatches } from "@/components/matches/MyMatchTodos";
 
 const TOP_PARTNERS = 5;
 
@@ -57,6 +58,7 @@ function MemberDashboard({ player, onPlayerSaved }: { player: Player; onPlayerSa
   const { cards } = usePlayerCards();
   const card = cards.get(playerId);
   const todos = useDashboardTodos(playerId);
+  const { matches: openMatches } = useMyOpenMatches(true);
   const clubs = useClubIndex();
   const offset = useNavHeight() + 60;
 
@@ -73,7 +75,7 @@ function MemberDashboard({ player, onPlayerSaved }: { player: Player; onPlayerSa
   );
 
   const missingWhatsApp = !player.phone_number?.trim();
-  const todoItems = todoCount(todos, missingWhatsApp);
+  const todoItems = todoCount(todos, missingWhatsApp) + myMatchTodoCount(openMatches);
   const sections: NavSection[] = [
     { id: "you", label: "You" },
     { id: "rating", label: "Rating" },
@@ -145,6 +147,7 @@ function MemberDashboard({ player, onPlayerSaved }: { player: Player; onPlayerSa
         {todoItems > 0 && (
           <Section id="todo" title="To do" offset={offset}>
             <DashboardTodo
+              matchTodos={<MyMatchTodos matches={openMatches} />}
               todos={todos}
               verified={!!player.is_profile_complete}
               onAddWhatsApp={missingWhatsApp ? () => setEditOpen(true) : undefined}

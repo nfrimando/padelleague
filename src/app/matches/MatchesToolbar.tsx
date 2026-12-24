@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { CalendarDays, List, SlidersHorizontal, X } from "lucide-react";
 import type { MatchFilter } from "@/lib/matchIndex";
 import { activeFilterCount, typeLabel, type MatchesView } from "./matchParams";
+import { AddMatchButton } from "@/components/matches/AddMatchButton";
 
 const VIEWS: Array<{ key: MatchesView; label: string; icon: typeof List }> = [
   { key: "calendar", label: "Calendar", icon: CalendarDays },
@@ -56,6 +57,9 @@ export default function MatchesToolbar({
       </h1>
 
       <div className="flex items-center gap-2">
+        {/* Members: hidden on phones, where the nav already has the + button. */}
+        <AddMatchButton className="hidden h-10 sm:inline-flex" />
+
         {/* Calendar | Feed */}
         <div
           role="tablist"
