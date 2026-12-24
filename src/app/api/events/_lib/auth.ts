@@ -3,6 +3,7 @@ import {
   getServerUserClient,
 } from "@/app/api/_lib/supabase";
 import { isUserAdmin } from "@/app/api/_lib/admin-check";
+import { selectPlayerForUser } from "@/app/api/_lib/currentPlayer";
 
 export async function resolveCallerPlayerId(
   authorization: string | null,
@@ -15,11 +16,7 @@ export async function resolveCallerPlayerId(
     } = await userClient.auth.getUser();
     if (!user?.email) return null;
     const serviceClient = getServerServiceClient();
-    const { data: player } = await serviceClient
-      .from("players")
-      .select("player_id")
-      .eq("email", user.email)
-      .maybeSingle();
+    const { data: player } = await selectPlayerForUser(serviceClient, user, "player_id");
     return player?.player_id ?? null;
   } catch {
     return null;

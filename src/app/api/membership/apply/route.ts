@@ -3,6 +3,7 @@ import {
   getServerServiceClient,
   getServerUserClient,
 } from "@/app/api/_lib/supabase";
+import { selectPlayerForUser } from "@/app/api/_lib/currentPlayer";
 import { notifyNewMemberApplication } from "@/lib/email/notifications/newMemberApplication";
 import { inviteRaters } from "@/app/api/assessments/_lib/invite";
 import { MIN_REFERRERS, validateApplication } from "@/lib/membership/apply";
@@ -43,6 +44,7 @@ export async function POST(request: Request) {
 
   // Optional auth.
   let authEmail: string | null = null;
+  let authUserId: string | null = null;
   let authName: string | null = null;
   const authorization = request.headers.get("authorization");
   if (authorization?.startsWith("Bearer ")) {
@@ -51,6 +53,7 @@ export async function POST(request: Request) {
         data: { user },
       } = await getServerUserClient(authorization).auth.getUser();
       authEmail = user?.email?.trim() || null;
+      authUserId = user?.id ?? null;
       authName = (user?.user_metadata?.full_name as string | undefined)?.trim() || null;
     } catch {
       return NextResponse.json({ error: "Invalid authorization token." }, { status: 401 });
@@ -59,12 +62,12 @@ export async function POST(request: Request) {
 
   // The signed-in sender's own player row, if any.
   let sender: { player_id: number; nickname: string | null; name: string | null } | null = null;
-  if (authEmail) {
-    const { data } = await serviceClient
-      .from("players")
-      .select("player_id, nickname, name")
-      .eq("email", authEmail)
-      .maybeSingle();
+  if (authUserId) {
+    const { data } = await selectPlayerForUser(
+      serviceClient,
+      { id: authUserId, email: authEmail },
+      "player_id, nickname, name",
+    );
     if (data) {
       sender = {
         player_id: Number(data.player_id),

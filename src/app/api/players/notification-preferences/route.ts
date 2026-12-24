@@ -5,6 +5,7 @@ import {
 } from "@/app/api/_lib/supabase";
 import { isUserAdmin } from "@/app/api/_lib/admin-check";
 import { fetchPlayerPrefs } from "@/lib/notificationPreferences";
+import { selectPlayerForUser } from "@/app/api/_lib/currentPlayer";
 
 export async function GET(request: NextRequest) {
   const authorization = request.headers.get("Authorization") ?? "";
@@ -23,11 +24,7 @@ export async function GET(request: NextRequest) {
 
   const serviceClient = getServerServiceClient();
 
-  const { data: player, error: lookupError } = await serviceClient
-    .from("players")
-    .select("player_id")
-    .eq("email", user.email)
-    .maybeSingle();
+  const { data: player, error: lookupError } = await selectPlayerForUser(serviceClient, user, "player_id");
 
   if (lookupError || !player) {
     return NextResponse.json({ error: "Player not found" }, { status: 404 });

@@ -3,6 +3,7 @@ import {
   getServerUserClient,
   getServerServiceClient,
 } from "@/app/api/_lib/supabase";
+import { selectPlayerForUser } from "@/app/api/_lib/currentPlayer";
 
 const ALLOWED_TYPES = ["image/jpeg", "image/png", "image/webp", "image/gif"];
 const MAX_BYTES = 5 * 1024 * 1024; // 5MB
@@ -24,11 +25,7 @@ export async function POST(request: NextRequest) {
 
   const serviceClient = getServerServiceClient();
 
-  const { data: player, error: playerError } = await serviceClient
-    .from("players")
-    .select("player_id, image_link")
-    .eq("email", user.email)
-    .maybeSingle();
+  const { data: player, error: playerError } = await selectPlayerForUser(serviceClient, user, "player_id, image_link");
   if (playerError || !player) {
     return NextResponse.json({ error: "Player not found" }, { status: 404 });
   }

@@ -12,7 +12,7 @@ We are revamping the app **page by page** in place (not a rewrite). For each pag
 
 Core tables: `players`, `matches`, `match_teams`, `match_sets`, `match_player_ratings`, `player_rating_events`, `events`, `signups_events`, `signups_players`, `player_claims`, `payments`, `admin_users`. (The PayMongo, ladder and legacy assessment tables were dropped on 2026-12-24; backups outside the repo.)
 
-- Players link to auth via `players.email = auth.user.email`
+- Players link to sign-ins by `players.auth_user_id` (= `auth.users.id`), with the email as a fallback for rows not linked yet. DB triggers keep it in step: setting a player's email links that sign-in, and a sign-in's email change carries over to `players.email` (migration `20261228000005`). Server code finds the caller's player with `selectPlayerForUser` (`src/app/api/_lib/currentPlayer.ts`), never `.eq("email", user.email)`. The column is not readable from the browser.
 - Match structure: `matches` → `match_teams` (team 1 & 2) → each team has `player_1_id` + `player_2_id`
 - Per-match rating calc is stored in `match_player_ratings` with `formula_name` (prefer `v3` > `v2` when multiple exist). This is the historical record of *each match's* `rating_pre`/`rating_post`.
 - Events are stored in `events` table. "Seasons" are main events, but other types exist.
@@ -22,6 +22,7 @@ Core tables: `players`, `matches`, `match_teams`, `match_sets`, `match_player_ra
 - Court map wiki: any signed-in user adds clubs (name + location only) and edits unverified ones live, through `/api/courts/venues*`; every edit lands in `venue_revisions` (admin Undo in Admin › Courts › Recent edits). Pages credit the community: "Added by X · improved by Y" (`Venue.contributors`, loaded server-side in `data.ts`; `contributorShort`/`contributorFull` in `explore.ts`) as player nicknames, never a name, email or user id. Admin edits are never credited (the league is never highlighted); unverified clubs with no credit invite people to add what they know. `venues.verified_at` (admin-set) shows a badge and locks the club for the community (changes by email). Shared writes in `src/lib/courts/write.ts`, rules in `src/lib/courts/wiki.ts`.
 - Court map community: `venue_photos` (pending until approved, admin uploads live at once; files in storage bucket `venue-photos`; `focus_x`/`focus_y` = the cover's focal point, render with `photoFocus`), `venue_submissions.proposed` (structured field changes). Public writes go through `/api/courts/*` server routes; `user_id` is never exposed. Reviews were removed on 2026-12-24 (`venue_reviews` dropped).
 - Admin access is checked against the `admin_users` table
+- `signups_players` = membership applications from `/join`; `signups_events` = event registrations (names kept on purpose; table comments say so).
 - Event signups: **Approve** (`signups_events.status` `applied` → `accepted`) and **Mark paid** (a `payments` row with `status='paid'`) are independent admin marks, recorded by hand. There is no online payment. `pending_payment` is retired (the DB no longer accepts it; code that still maps it to `accepted` is harmless).
 - The ladder is retired: its code is in `archive/ladder/` (outside the build; see its README). Don't import from it.
 - Predict and Tools (Duel roulette, Find a game) are archived, revivable, in `archive/predict-tools/` (outside the build; see its README). `/predict` and `/tools*` redirect to `/dashboard`. Don't import from it. Their data stays (`predictions`, `prediction_results`, `player_schedule_preferences`), and the admin match routes still score, void or delete predictions for past matches.
@@ -44,7 +45,7 @@ Apply the ledger rule everywhere current rating / progression is read — win pr
 
 ## Player Privacy (members-only identity)
 
-Only signed-in **members** (auth email linked to a `players` row) and admins see players' real names, photos and contact details. Everyone else sees **nicknames and initials**. This is enforced by DB column grants (contract migration `20261224000002`).
+Only signed-in **members** (a sign-in linked to a `players` row) and admins see players' real names, photos and contact details. Everyone else sees **nicknames and initials**. This is enforced by DB column grants (contract migration `20261224000002`).
 
 - Browser code may select only `PUBLIC_PLAYER_COLUMNS` / `PUBLIC_PLAYER_EMBED` from `players` (`src/lib/playerPrivacy.ts`). Never select or filter on `name`, `email`, `image_link`, `phone_*`, `country` or `preferred_side` from the browser.
 - Get identity through the directory: `usePlayerDirectory` / `loadPlayerDirectory` / `withPlayerIdentities` (`src/lib/usePlayerDirectory.ts`), and `applyPlayerIdentity` / `applyTeamIdentities`. Server-rendered data is masked with `EMPTY_DIRECTORY`, and the client overlays it (`overlayPlayerIdentitiesDeep`).
@@ -139,6 +140,8 @@ Admin:
 **Scope** — keep changes minimal and focused. No unrelated refactors, no speculative abstractions.
 
 **Safety** — always null-safe with Supabase data (`data?.field ?? null`). After edits, verify there are no TypeScript errors.
+
+**Supabase clients** — never call `createClient` outside `src/lib/supabase.ts` (browser) and `src/app/api/_lib/supabase.ts` (server: `getServerAnonClient`, `getServerUserClient`, `getServerServiceClient`).
 
 **Admin routes** — always use `getAuthorizedAdminClient` from `src/app/api/admin/_lib/auth.ts` for admin endpoints.
 

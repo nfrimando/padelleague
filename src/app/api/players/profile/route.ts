@@ -6,6 +6,7 @@ import {
 import { isUserAdmin } from "@/app/api/_lib/admin-check";
 import type { NotifType, PlayerNotificationPreferences } from "@/lib/types";
 import { fetchPlayerPrefs, setPlayerPref } from "@/lib/notificationPreferences";
+import { selectPlayerForUser } from "@/app/api/_lib/currentPlayer";
 
 const VALID_NOTIF_TYPES: NotifType[] = ["match_results", "match_scheduled", "recruit_invitation", "signup_status", "partner_invite"];
 
@@ -182,11 +183,7 @@ export async function PATCH(request: NextRequest) {
 
   const serviceClient = getServerServiceClient();
 
-  const { data: existing, error: lookupError } = await serviceClient
-    .from("players")
-    .select("player_id")
-    .eq("email", user.email)
-    .maybeSingle();
+  const { data: existing, error: lookupError } = await selectPlayerForUser(serviceClient, user, "player_id");
 
   if (lookupError || !existing) {
     return NextResponse.json({ error: "Player not found" }, { status: 404 });

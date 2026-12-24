@@ -4,6 +4,7 @@ import {
   getServerUserClient,
 } from "@/app/api/_lib/supabase";
 import { notifyNewPlayerClaim } from "@/lib/email/notifications/newPlayerClaim";
+import { selectPlayerForUser } from "@/app/api/_lib/currentPlayer";
 
 export async function POST(request: Request) {
   // 1. Authenticate
@@ -84,11 +85,7 @@ export async function POST(request: Request) {
   }
 
   // 4. Check claimant doesn't already have a player record linked to their email
-  const { data: existingPlayer } = await serviceClient
-    .from("players")
-    .select("player_id")
-    .eq("email", user.email ?? "")
-    .maybeSingle();
+  const { data: existingPlayer } = await selectPlayerForUser(serviceClient, user, "player_id");
 
   if (existingPlayer) {
     return NextResponse.json(

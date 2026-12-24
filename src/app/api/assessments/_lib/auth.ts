@@ -4,6 +4,7 @@ import {
   getServerServiceClient,
 } from "@/app/api/_lib/supabase";
 import { isUserAdmin } from "@/app/api/_lib/admin-check";
+import { selectPlayerForUser } from "@/app/api/_lib/currentPlayer";
 
 type PlayerAuthResult =
   | { ok: true; playerId: number; userId: string; isAdmin: boolean }
@@ -46,11 +47,7 @@ export async function getAuthorizedPlayer(
 
   const serviceClient = getServerServiceClient();
 
-  const { data: player } = await serviceClient
-    .from("players")
-    .select("player_id")
-    .eq("email", user.email)
-    .maybeSingle();
+  const { data: player } = await selectPlayerForUser(serviceClient, user, "player_id");
 
   if (!player) {
     return {

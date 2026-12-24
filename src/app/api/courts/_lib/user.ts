@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import type { User } from "@supabase/supabase-js";
 import { getServerServiceClient, getServerUserClient } from "@/app/api/_lib/supabase";
+import { selectPlayerForUser } from "@/app/api/_lib/currentPlayer";
 
 export type CourtsCaller = {
   user: User;
@@ -22,13 +23,10 @@ export async function getCourtsCaller(request: Request): Promise<{ ok: true; cal
       return { ok: false, response: NextResponse.json({ error: "Your session has expired. Please sign in again." }, { status: 401 }) };
     }
     db = getServerServiceClient();
-    const email = data.user.email;
     let player: CourtsCaller["player"] = null;
-    if (email) {
-      // Same link rule as the rest of the app: players.email = auth email.
-      const { data: row } = await db.from("players").select("player_id,nickname").eq("email", email).maybeSingle();
-      if (row) player = { player_id: Number(row.player_id), nickname: (row.nickname as string | null) ?? null };
-    }
+    // Same link rule as the rest of the app (auth user id, then email).
+    const { data: row } = await selectPlayerForUser(db, data.user, "player_id,nickname");
+    if (row) player = { player_id: Number(row.player_id), nickname: (row.nickname as string | null) ?? null };
     return { ok: true, caller: { user: data.user, player, db } };
   } catch (e) {
     console.error("[courts] caller lookup failed:", e);

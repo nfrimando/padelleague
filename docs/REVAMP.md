@@ -90,6 +90,7 @@ Until a page or domain has been revamped, the existing rules in `CLAUDE.md` stil
 - 2026-12-24: **Privacy lockdown (0) done.** Contract `20261224000002` and `20261228000002` applied once the prep change was live. Checked through the public API: anon gets public player columns and counts, and 401 on name, email, `select=*` and prediction emails. Event signups, claims and the directory are empty for anon. Every main page returns 200 and `courts:verify` passes.
 - 2026-12-24: **Pages 9 and 10 archived (user).** `/predict` and `/tools` moved to `archive/predict-tools/` (outside the build, revivable; README explains how). The URLs redirect to `/dashboard`, the dashboard "More" footer is gone, and Edit profile no longer shows the Duel opt-in. Preferred schedule stays.
 - 2026-12-24: **Pages 12 and 14 done.** `/reset-password` rebuilt on the site header and `/join` styles, with a correct success message and a way to get a new link. Header: all four links fit on phones, and sign-in reuses `SignInOptions` (Terms note, Escape, a Join link). Root metadata gets `metadataBase` and "Padel League PH". All 21 emails moved onto one shared layout with escaped user text. Ladder notification types removed (30 prod rows deleted after a backup). Fixed the broken prediction unsubscribe link.
+- 2026-12-24: **Cross-cutting cleanup.** `is_public` dropped in prod after `40339dc` went live. Supabase clients consolidated to two files. `ratingCalculator.ts` reviewed: an adapter, not a duplicate. Sign-in linking moved to `players.auth_user_id` (expand applied in prod after a rolled-back dry run: id match, email fallback, email-change carry-over, stranger gets nothing, column hidden from the browser). `signups_*` table names documented instead of renamed.
 - 2026-12-24: **Page 6 closed, lint green, schema baseline.** `/assess/[id]`: the comparison opens as a bottom sheet on phones with both players side by side, answers named after the winner ("Juanito is better" / "Migs is better"), a progress bar and Escape to close; the page uses the `/join` styles (16px note box). Lint errors 8 → 0 (`useIsClient`; fetch hooks derive `loading` from keyed results). Prod schema baseline in `docs/schema-baseline.md`. `is_public` removed from code; its column drop waits for the deploy.
 
 ## Setup (before the first page)
@@ -388,14 +389,14 @@ The order is public pages, then member flows, then admin. The tables listed are 
 These are things no single page owns. Resolve each one during the page in brackets, or as its own item when it comes up.
 - ~~**Payments split by provider**~~ → PayMongo removed in 13; `payments_paymongo` dropped 2026-12-24.
 - ~~**Ladder solo/duo duplication**~~ → ladder retired in 8.
-- **Identity:** players link to auth by `email`, and `admin_users` is a separate table. Consider `players.auth_user_id` and an admin role → *(6 Membership / 13 Admin)*
-- **`signups_*` naming is confusing:** `signups_players` means membership applications → *(6)*
-- **Champions aren't stored anywhere.** Matches can't tell who won an event (see 5). Add an explicit record if we want champions on events, players or home.
+- **Identity:** ~~players link to auth by `email`~~ → `players.auth_user_id` (expand, 2026-12-24, `20261228000005`): backfilled 113 links, triggers keep it in step with emails on both sides, `get_my_player` / `is_member` / `my_player_ids` and `selectPlayerForUser` match the id first, email second. **Contract later:** drop the email fallback once every member has signed in since (check `players` with an email but no `auth_user_id`). `admin_users` stays a separate table.
+- ~~**`signups_*` naming is confusing**~~ → kept on purpose (user, 2026-12-24); documented as table comments (`20261228000004`) and in CLAUDE.md.
+- **Champions aren't stored anywhere** (parked by the user 2026-12-24). Matches can't tell who won an event (see 5). Add an explicit record if we want champions on events, players or home.
 - **Flat `src/lib`:** ~40 `useX` hooks plus loose files. Group them by domain as each page's code is touched.
 - **Data access spread out:** ~22 page/component files call Supabase directly. Move those queries into data modules when the page is reviewed.
-- **Duplicate / legacy code:**
-  - `src/lib/ratingCalculator.ts` vs `src/lib/ratings/v3/*`
-  - 9 separate `createClient(` call sites
+- ~~**Duplicate / legacy code:**~~ (2026-12-24)
+  - `src/lib/ratingCalculator.ts` is not a duplicate: it's the 68-line adapter (formula version switch + flat result) over `ratings/v3/calculate.ts` that the admin match routes use. Kept. `/api/ratings/v3/calculate` is only called by its own test.
+  - Supabase clients: 9 call sites → 2 files. Browser: `src/lib/supabase.ts`. Server: `getServerAnonClient` / `getServerUserClient` / `getServerServiceClient` in `src/app/api/_lib/supabase.ts` (admin auth, events routes, courts data and the share card all use them).
 - **Tests:** only 12 test files. Add tests around logic before changing it: rating, payments.
 - **Rating ledger:** `player_rating_events` is good. Keep it as the model for other ledgers.
 - **`players.created_at` is not a join date.** Every row is from the 2026-04-11 import, while matches date back to 2024-07. Use the first completed match, or add a real `joined_at`, for anything about when people joined.

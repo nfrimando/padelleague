@@ -10,6 +10,7 @@ import {
   loadPlayers,
 } from "@/app/api/events/_lib/pairs";
 import { notifyPairInvite } from "@/lib/email/notifications/pairInvite";
+import { selectPlayerForUser } from "@/app/api/_lib/currentPlayer";
 
 /**
  * POST /api/events/register
@@ -81,11 +82,7 @@ export async function POST(request: Request) {
   }
 
   // 3. Find player by email
-  const { data: player, error: playerLookupError } = await serviceClient
-    .from("players")
-    .select("player_id, name, nickname, email, is_profile_complete")
-    .eq("email", user.email ?? "")
-    .maybeSingle();
+  const { data: player, error: playerLookupError } = await selectPlayerForUser(serviceClient, user, "player_id, name, nickname, email, is_profile_complete");
 
   if (playerLookupError) {
     console.error("Failed to lookup player:", playerLookupError.message);

@@ -4,6 +4,7 @@ import {
   getServerServiceClient,
   getServerUserClient,
 } from "@/app/api/_lib/supabase";
+import { selectPlayerForUser } from "@/app/api/_lib/currentPlayer";
 
 const EMPTY = { statusByEvent: {}, pendingInviteEventIds: [], signups: [] };
 
@@ -39,11 +40,7 @@ export async function GET(request: Request) {
     return NextResponse.json(EMPTY);
   }
 
-  const { data: player } = await serviceClient
-    .from("players")
-    .select("player_id")
-    .eq("email", user.email)
-    .maybeSingle();
+  const { data: player } = await selectPlayerForUser(serviceClient, user, "player_id");
 
   if (!player) {
     return NextResponse.json(EMPTY);

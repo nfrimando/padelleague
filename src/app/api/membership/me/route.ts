@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { getServerServiceClient, getServerUserClient } from "@/app/api/_lib/supabase";
+import { selectPlayerForUser } from "@/app/api/_lib/currentPlayer";
 
 export type MembershipStatus = {
   player: { player_id: number; nickname: string | null } | null;
@@ -20,15 +21,17 @@ export async function GET(request: Request) {
   }
 
   let email: string | null = null;
+  let userId: string | null = null;
   try {
     const {
       data: { user },
     } = await getServerUserClient(authorization).auth.getUser();
     email = user?.email?.trim() || null;
+    userId = user?.id ?? null;
   } catch {
     return NextResponse.json({ error: "Invalid authorization token." }, { status: 401 });
   }
-  if (!email) return NextResponse.json({ error: "Sign in first." }, { status: 401 });
+  if (!email || !userId) return NextResponse.json({ error: "Sign in first." }, { status: 401 });
 
   let client;
   try {
@@ -39,7 +42,7 @@ export async function GET(request: Request) {
   }
 
   const [playerRes, claimRes, appRes] = await Promise.all([
-    client.from("players").select("player_id, nickname").eq("email", email).maybeSingle(),
+    selectPlayerForUser(client, { id: userId, email }, "player_id, nickname"),
     client
       .from("player_claims")
       .select("status, player:players!player_id(nickname)")
