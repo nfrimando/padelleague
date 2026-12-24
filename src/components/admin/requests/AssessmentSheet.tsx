@@ -31,7 +31,14 @@ type Rater = {
   survey_answers: SurveyState | null;
   invited: boolean;
   submitted_at: string | null;
-  player: { player_id: number; name: string | null; nickname: string | null } | null;
+  player: {
+    player_id: number;
+    name: string | null;
+    nickname: string | null;
+    has_account?: boolean;
+    phone_country_code?: string | null;
+    phone_number?: string | null;
+  } | null;
 };
 
 type Detail = {
@@ -378,6 +385,12 @@ function RaterRow({
   const who = rater.player?.nickname ?? rater.player?.name ?? `Player #${rater.rater_player_id}`;
   const answered = answeredCount(rater.survey_answers);
   const manual = rater.rating != null && rater.survey_answers?.status !== "complete";
+  // No account: they can't rate on /assess, so the admin asks them and enters it here.
+  const offline = rater.player?.has_account === false;
+  const whatsapp =
+    rater.player?.phone_number && rater.player.phone_country_code
+      ? `https://wa.me/${rater.player.phone_country_code.replace(/\D/g, "")}${rater.player.phone_number.replace(/\D/g, "")}`
+      : null;
 
   const call = async (kind: "save" | "remove", run: () => Promise<unknown>) => {
     setBusy(kind);
@@ -401,6 +414,23 @@ function RaterRow({
             {who}
             {!rater.invited && <span className="ml-2 text-[11px] font-normal text-slate-500">community vote</span>}
           </p>
+          {offline && rater.rating == null && (
+            <p className="mt-1 text-xs leading-relaxed text-amber-300/80">
+              No account: ask them for a rating
+              {whatsapp ? (
+                <>
+                  {" "}
+                  on{" "}
+                  <a href={whatsapp} target="_blank" rel="noreferrer" className="underline hover:text-white">
+                    WhatsApp
+                  </a>
+                </>
+              ) : (
+                " (no phone on file)"
+              )}{" "}
+              and enter it here.
+            </p>
+          )}
           {rater.notes && <p className="mt-1 text-xs leading-relaxed text-slate-400">{rater.notes}</p>}
           <div className="mt-1 flex flex-wrap gap-3 text-[11px]">
             {answered > 0 && (
@@ -424,7 +454,7 @@ function RaterRow({
             <span className="font-mono text-sm font-semibold text-sky-300">{rater.rating.toFixed(2)}</span>
           ) : (
             <Chip tone={rater.survey_answers?.status === "in_progress" ? "amber" : "slate"}>
-              {rater.survey_answers?.status === "in_progress" ? "In progress" : "Waiting"}
+              {rater.survey_answers?.status === "in_progress" ? "In progress" : offline ? "Ask offline" : "Waiting"}
             </Chip>
           )}
           {manual && <span className="text-[10px] text-slate-500">by hand</span>}

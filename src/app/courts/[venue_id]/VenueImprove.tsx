@@ -7,7 +7,7 @@ import EditClubForm from "@/components/courts/EditClubForm";
 import { CourtsSignIn } from "@/components/courts/community";
 import { EmailInstead } from "@/components/courts/wikiForm";
 import type { Venue } from "@/lib/courts/types";
-import { lastEditShort, lastEditTooltip } from "@/lib/courts/explore";
+import { contributorFull, contributorTooltip } from "@/lib/courts/explore";
 import { mailtoChange } from "@/lib/courts/wiki";
 import { SITE_URL } from "@/lib/siteConfig";
 import { useAuthUser } from "@/lib/useAuthUser";
@@ -79,11 +79,9 @@ export default function VenueImprove({ venue }: { venue: Venue }) {
       >
         <Pencil className="h-3.5 w-3.5" aria-hidden="true" /> Edit this club
       </button>
-      {lastEditShort(venue.lastEdit) && (
-        <p className="mt-2 text-[11px] text-[#687FA3]" title={lastEditTooltip(venue.lastEdit) ?? undefined}>
-          {lastEditShort(venue.lastEdit)} by {venue.lastEdit!.by}
-        </p>
-      )}
+      <p className="mt-2 text-[11px] text-[#8A9BBA]" title={contributorTooltip(venue.contributors) ?? undefined}>
+        {contributorFull(venue.contributors) ?? "Nobody from the community has edited this club yet. Be the first."}
+      </p>
       <Modal isOpen={open} onClose={close} title={`Edit ${venue.name}`} maxWidth="lg">
         {open &&
           (user ? (

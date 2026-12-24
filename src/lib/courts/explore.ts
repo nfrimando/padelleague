@@ -1,7 +1,7 @@
 // Pure helpers for the /courts list: URL filters, search and sorting.
 import { formatExactDate } from "./dates";
 import { isHomeVenueType } from "./inputs";
-import type { LastEdit, Venue, VenueStatus } from "./types";
+import type { Contributors, Venue, VenueStatus } from "./types";
 
 export type CourtsFilter = { region: string; status: string; type: string; cover: string; color: string; verified: string; q: string };
 
@@ -147,14 +147,44 @@ function manilaDay(iso: string): string | null {
   return formatExactDate(new Date(t + 8 * 3600 * 1000).toISOString().slice(0, 10));
 }
 
-/** "Edited Dec 20, 2026" for a club's last edit; null when nobody edited it. */
-export function lastEditShort(e: LastEdit | null | undefined): string | null {
-  const day = e ? manilaDay(e.at) : null;
-  return day ? `Edited ${day}` : null;
+/** "Ana", "Ana and Ben", "Ana, Ben and Cy", with unnamed editors as "2 members". */
+function joinNames(names: string[], unnamed: number): string {
+  const parts = [...names];
+  if (unnamed > 0) parts.push(parts.length ? `${unnamed} other${unnamed === 1 ? "" : "s"}` : `${unnamed} member${unnamed === 1 ? "" : "s"}`);
+  if (parts.length <= 1) return parts[0] ?? "";
+  return `${parts.slice(0, -1).join(", ")} and ${parts[parts.length - 1]}`;
 }
 
-/** The tooltip: "Last edited by Migs on Dec 20, 2026". */
-export function lastEditTooltip(e: LastEdit | null | undefined): string | null {
-  const day = e ? manilaDay(e.at) : null;
-  return e && day ? `Last edited by ${e.by} on ${day}` : null;
+function hasCredit(c: Contributors | null | undefined): c is Contributors {
+  return !!c && (!!c.addedBy || c.editors.length > 0 || c.unnamed > 0);
+}
+
+/** Who to credit on a tile or the map card, e.g. "Added by Migs · improved by Ana +2". Null when nobody. */
+export function contributorShort(c: Contributors | null | undefined): string | null {
+  if (!hasCredit(c)) return null;
+  const extra = c.editors.length + c.unnamed;
+  if (c.addedBy) {
+    if (extra === 0) return `Added by ${c.addedBy}`;
+    const first = c.editors[0];
+    return first
+      ? `Added by ${c.addedBy} · improved by ${first}${extra > 1 ? ` +${extra - 1}` : ""}`
+      : `Added by ${c.addedBy} · improved by ${joinNames([], c.unnamed)}`;
+  }
+  if (c.editors.length <= 2) return `Improved by ${joinNames(c.editors, c.unnamed)}`;
+  return `Improved by ${c.editors[0]} and ${extra - 1} others`;
+}
+
+/** The club page's full credit: "Added by Migs. Improved by Ana, Ben and Cy." Null when nobody. */
+export function contributorFull(c: Contributors | null | undefined): string | null {
+  if (!hasCredit(c)) return null;
+  const parts: string[] = [];
+  if (c.addedBy) parts.push(`Added by ${c.addedBy}.`);
+  if (c.editors.length + c.unnamed > 0) parts.push(`Improved by ${joinNames(c.editors, c.unnamed)}.`);
+  return parts.join(" ");
+}
+
+/** The tooltip: "Last community edit Dec 20, 2026". */
+export function contributorTooltip(c: Contributors | null | undefined): string | null {
+  const day = c?.lastAt ? manilaDay(c.lastAt) : null;
+  return day ? `Last community edit ${day}` : null;
 }

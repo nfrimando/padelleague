@@ -10,8 +10,8 @@ export type PickedMember = Pick<LeaguePlayerHit, "player_id" | "nickname" | "sho
 
 /**
  * Pick the league members the applicant has played with. Search matches real names and
- * nicknames; results and chips show only "nickname · First L.". Only members with an account
- * are offered, since they rate the applicant on /assess.
+ * nicknames; results and chips show only "nickname · First L.". Members with an account rate on
+ * /assess; the organizers ask the others on WhatsApp.
  */
 export default function MemberPicker({
   picked,
@@ -46,7 +46,7 @@ export default function MemberPicker({
   const hidden = new Set(excludeIds);
   const hits =
     q.length >= MIN_SEARCH_CHARS && results?.q === q
-      ? results.hits.filter((h) => h.has_account && !pickedIds.has(h.player_id) && !hidden.has(h.player_id))
+      ? results.hits.filter((h) => !pickedIds.has(h.player_id) && !hidden.has(h.player_id))
       : [];
 
   function add(hit: LeaguePlayerHit) {
@@ -106,8 +106,7 @@ export default function MemberPicker({
       {searching && <p className="text-xs text-[#8A9BB8]">Searching…</p>}
       {!searching && q.length >= MIN_SEARCH_CHARS && hits.length === 0 && (
         <p className="text-xs leading-relaxed text-[#8A9BB8]">
-          No member found for “{q}”. Try their first name, last name or nickname. Only members with an
-          account on this site can rate you.
+          No member found for “{q}”. Try their first name, last name or nickname.
         </p>
       )}
       {hits.length > 0 && (

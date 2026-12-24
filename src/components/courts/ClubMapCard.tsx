@@ -4,7 +4,7 @@ import Link from "next/link";
 import { ArrowRight, CalendarDays, Lock, MapPin, MapPinOff, Pencil, Trophy, Users, X } from "lucide-react";
 import { VENUE_BACKDROP } from "@/lib/courts/colors";
 import { formatExactDate } from "@/lib/courts/dates";
-import { accessBadge, courtsCountText, hasApproximateLocation, lastEditShort, lastEditTooltip, venueTypeTag } from "@/lib/courts/explore";
+import { accessBadge, courtsCountText, hasApproximateLocation, contributorShort, contributorTooltip, venueTypeTag } from "@/lib/courts/explore";
 import { photoUrl } from "@/lib/courts/photos";
 import type { Venue } from "@/lib/courts/types";
 import { ColorSwatches, StatusPill, VerifiedBadge } from "./bits";
@@ -31,6 +31,7 @@ export default function ClubMapCard({
   const access = accessBadge(v.access);
   const league = v.league && v.league.matches > 0 ? v.league : null;
   const lastPlayed = formatExactDate(league?.lastMatch ?? null);
+  const credit = contributorShort(v.contributors);
 
   return (
     <div
@@ -122,10 +123,14 @@ export default function ClubMapCard({
             </Link>
           )}
         </div>
-        {lastEditShort(v.lastEdit) && (
-          <p className="text-center text-[11px] text-[#687FA3]" title={lastEditTooltip(v.lastEdit) ?? undefined}>
-            {lastEditShort(v.lastEdit)} by {v.lastEdit!.by}
+        {credit ? (
+          <p className="flex items-center justify-center gap-1.5 text-center text-[11px] text-[#C8D3E6]" title={contributorTooltip(v.contributors) ?? undefined}>
+            <Users className="h-3 w-3 shrink-0 text-[#00C8DC]" aria-hidden="true" /> {credit}
           </p>
+        ) : (
+          !v.verified_at && (
+            <p className="text-center text-[11px] text-[#8A9BBA]">Know this club? Anyone signed in can add what they know.</p>
+          )
         )}
 
       </div>

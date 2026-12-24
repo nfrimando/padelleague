@@ -29,7 +29,7 @@ const selectCls =
   "w-full cursor-pointer rounded-lg border border-[#22304a] bg-[#0B111C] px-2.5 py-2 text-xs text-white focus:border-[#00C8DC]/60 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#00C8DC]/40";
 const filterLabel = "mb-1 block text-[10px] font-bold uppercase tracking-[0.15em] text-[#687FA3]";
 const pillBtn =
-  "flex h-10 shrink-0 items-center gap-2 rounded-full border bg-[#162032] px-3.5 text-xs font-bold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[#00C8DC]/60";
+  "h-10 shrink-0 items-center gap-2 rounded-full border bg-[#162032] px-3.5 text-xs font-bold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[#00C8DC]/60";
 
 type Params = Pick<URLSearchParams, "get" | "toString">;
 type SetParams = (patch: Record<string, string | null>) => void;
@@ -79,6 +79,9 @@ function CourtsExplorerView({
   const hasMap = totals.withLocation > 0;
   const view = hasMap && params.get("view") !== "list" ? "map" : "list";
   const [filtersOpen, setFiltersOpen] = useState(false);
+  // On phones an open search takes the whole toolbar row; the other buttons come back on close.
+  const [searchOpen, setSearchOpen] = useState(() => filter.q.length > 0);
+  const hideOnPhone = searchOpen ? "hidden sm:flex" : "flex";
 
   // The club open on the map lives in the URL (?club=&site=), so it can be shared.
   const clubParam = params.get("club");
@@ -162,20 +165,20 @@ function CourtsExplorerView({
 
   return (
     <>
-      <div className="mb-4 empty:mb-0">
-        <CourtsPassport {...passport} />
+      <div className="mb-3 empty:mb-0">
+        <CourtsPassport {...passport} variant="slim" />
       </div>
 
       {/* Toolbar: search, filters (collapsed by default), view, add a club */}
       <div className="flex items-center gap-2">
-        <SearchPill value={filter.q} onChange={(q) => setFilter({ q })} disabled={!interactive} />
+        <SearchPill value={filter.q} onChange={(q) => setFilter({ q })} disabled={!interactive} open={searchOpen} onOpenChange={setSearchOpen} />
         <button
           type="button"
           onClick={() => setFiltersOpen((o) => !o)}
           aria-expanded={filtersOpen}
           aria-controls="courts-filters"
           aria-label={panelCount > 0 ? `Filters (${panelCount} active)` : "Filters"}
-          className={`${pillBtn} ${
+          className={`${pillBtn} ${hideOnPhone} ${
             panelCount > 0
               ? "border-[#00C8DC]/40 text-[#00C8DC]"
               : "border-[#687FA3]/20 text-[#687FA3] hover:border-[#00C8DC]/40 hover:text-white"
@@ -191,7 +194,7 @@ function CourtsExplorerView({
           <ChevronDown size={14} className={`transition-transform ${filtersOpen ? "rotate-180" : ""}`} />
         </button>
 
-        <div className="ml-auto flex items-center gap-2">
+        <div className={`ml-auto items-center gap-2 ${hideOnPhone}`}>
           {hasMap && (
             <div className="flex h-10 rounded-full border border-[#687FA3]/20 bg-[#162032] p-1" role="group" aria-label="View">
               {(["map", "list"] as const).map((k) => {
@@ -219,7 +222,7 @@ function CourtsExplorerView({
             onClick={() => setParams({ suggest: "new" })}
             aria-label="Add a club"
             title="Anyone signed in can add a club"
-            className={`${pillBtn} border-[#00C8DC]/40 bg-[#00C8DC]/10 text-[#00C8DC] hover:border-white hover:text-white`}
+            className={`${pillBtn} flex border-[#00C8DC]/40 bg-[#00C8DC]/10 text-[#00C8DC] hover:border-white hover:text-white`}
           >
             <Plus size={14} />
             <span className="sm:hidden">Add</span>
@@ -348,8 +351,19 @@ function CourtsExplorerView({
 }
 
 /** Round search icon that grows into an input; "/" focuses it. */
-function SearchPill({ value, onChange, disabled }: { value: string; onChange: (v: string) => void; disabled: boolean }) {
-  const [open, setOpen] = useState(() => value.length > 0);
+function SearchPill({
+  value,
+  onChange,
+  disabled,
+  open,
+  onOpenChange: setOpen,
+}: {
+  value: string;
+  onChange: (v: string) => void;
+  disabled: boolean;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+}) {
   const [draft, setDraft] = useState(value);
   const inputRef = useRef<HTMLInputElement>(null);
 
@@ -364,7 +378,7 @@ function SearchPill({ value, onChange, disabled }: { value: string; onChange: (v
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, []);
+  }, [setOpen]);
 
   const update = (v: string) => {
     setDraft(v);
@@ -378,7 +392,7 @@ function SearchPill({ value, onChange, disabled }: { value: string; onChange: (v
   return (
     <div
       className={`flex h-10 items-center overflow-hidden rounded-full border bg-[#162032] transition-[width,border-color] duration-300 ease-out ${
-        open ? "w-full border-[#00C8DC]/50 sm:w-72" : "w-10 border-[#687FA3]/20 hover:border-[#00C8DC]/40"
+        open ? "min-w-0 flex-1 border-[#00C8DC]/50 sm:w-72 sm:flex-none" : "w-10 border-[#687FA3]/20 hover:border-[#00C8DC]/40"
       }`}
     >
       <button

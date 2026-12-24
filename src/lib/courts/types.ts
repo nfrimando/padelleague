@@ -118,11 +118,15 @@ export type VenueSite = {
 };
 
 /** The latest live edit of a club (or one of its sites). `by` is a public label: a nickname, "the league" or "a community member". */
-export type LastEdit = { by: string; at: string };
+/**
+ * The community members who added or edited a club (admin edits are never counted). Names are
+ * player nicknames; editors without a nickname only add to `unnamed`.
+ */
+export type Contributors = { addedBy: string | null; editors: string[]; unnamed: number; lastAt: string | null };
 
 export type Venue = VenueRow & {
-  /** Latest unreverted edit (from `venue_revisions`); missing when nobody has edited it. */
-  lastEdit?: LastEdit | null;
+  /** Community members who added or edited it (from `venue_revisions`, admins excluded). */
+  contributors?: Contributors | null;
   aliases: string[];
   courts: CourtRow[];
   pastNames: VenueNameRow[];

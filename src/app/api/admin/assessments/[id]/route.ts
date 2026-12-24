@@ -25,7 +25,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
     loadSubjects(supabase, [assessment]),
     supabase
       .from("assessment_raters")
-      .select(`${RATER_COLUMNS}, player:players!rater_player_id(player_id, name, nickname, image_link)`)
+      .select(`${RATER_COLUMNS}, player:players!rater_player_id(player_id, name, nickname, image_link, email, phone_country_code, phone_number)`)
       .eq("assessment_id", id)
       .order("created_at", { ascending: true }),
   ]);
@@ -90,10 +90,16 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
     possibleMatches = possibleMatches.slice(0, 5);
   }
 
-  const raters = ((raterData ?? []) as unknown as Array<RaterRow & { player: unknown }>).map((r) => ({
-    ...r,
-    rating: r.rating == null ? null : Number(r.rating),
-  }));
+  // No email back to the browser: just whether they have an account (else ask them on WhatsApp).
+  type RaterPlayer = Record<string, unknown> | null;
+  const raters = ((raterData ?? []) as unknown as Array<RaterRow & { player: RaterPlayer }>).map((r) => {
+    const { email, ...player } = r.player ?? {};
+    return {
+      ...r,
+      rating: r.rating == null ? null : Number(r.rating),
+      player: r.player ? { ...player, has_account: Boolean(email) } : null,
+    };
+  });
 
   return NextResponse.json({
     assessment,

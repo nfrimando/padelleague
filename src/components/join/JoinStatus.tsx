@@ -73,6 +73,27 @@ export function ClaimPending({ nickname, onFriend }: { nickname: string | null; 
   );
 }
 
+/**
+ * The applicant's job: their account waits on their raters, so they chase them (the organizers
+ * don't). Members without an account rate through an organizer on WhatsApp.
+ */
+function NudgeRaters({ friend, names }: { friend: boolean; names?: string }) {
+  const who = names ? <strong className="text-white">{names}</strong> : "the members you picked";
+  return (
+    <div className="rounded-2xl border border-amber-300/25 bg-amber-300/[0.06] p-5 text-sm leading-relaxed text-amber-100/80">
+      <p className="font-bold text-amber-200">
+        {friend ? "Next: they need to nudge their raters" : "Next: nudge your raters"}
+      </p>
+      <p className="mt-1">
+        {friend ? "Their" : "Your"} account isn&apos;t created until {who} {friend ? "give them" : "give you"} an
+        initial rating. The organizers don&apos;t chase them, so {friend ? "they (or you)" : "you"} should message
+        them now and ask them to rate. Members who haven&apos;t signed in to the site can just reply to the
+        organizer on WhatsApp.
+      </p>
+    </div>
+  );
+}
+
 export function ApplicationInReview({
   nickname,
   invited,
@@ -98,6 +119,7 @@ export function ApplicationInReview({
         </p>
         <p>Once there are enough ratings, an organizer approves you and messages you on WhatsApp. No need to apply again.</p>
       </StatusCard>
+      <NudgeRaters friend={false} />
       <Link href="/events" className={GHOST_BTN}>
         See upcoming events
       </Link>
@@ -135,6 +157,7 @@ export function ApplicationSent({
           {!friend && !signedIn && " Sign in later with the email you gave and your profile links up by itself."}
         </p>
       </StatusCard>
+      <NudgeRaters friend={friend} names={list} />
       <Link href="/events" className={PRIMARY_BTN}>
         See upcoming events
       </Link>

@@ -2,7 +2,7 @@ import { CalendarDays, Lock, MapPin, Pencil } from "lucide-react";
 import { ColorSwatches, StatusPill, VerifiedBadge } from "@/components/courts/bits";
 import { VENUE_BACKDROP } from "@/lib/courts/colors";
 import { formatPartialDate } from "@/lib/courts/dates";
-import { accessBadge, courtsCountText, lastEditShort, lastEditTooltip, venueTypeTag } from "@/lib/courts/explore";
+import { accessBadge, courtsCountText, contributorFull, contributorTooltip, venueTypeTag } from "@/lib/courts/explore";
 import { photoUrl } from "@/lib/courts/photos";
 import type { Venue } from "@/lib/courts/types";
 import VenueAdminLink from "./VenueAdminLink";
@@ -74,9 +74,9 @@ export default function VenueHero({ venue: v }: { venue: Venue }) {
               <Pencil className="h-3.5 w-3.5" aria-hidden="true" /> Edit this club
             </a>
           )}
-          {lastEditShort(v.lastEdit) ? (
-            <span className="text-xs text-[#C8D3E6]/80" title={lastEditTooltip(v.lastEdit) ?? undefined}>
-              {lastEditShort(v.lastEdit)} by {v.lastEdit!.by}
+          {contributorFull(v.contributors) ? (
+            <span className="text-xs text-[#C8D3E6]/80" title={contributorTooltip(v.contributors) ?? undefined}>
+              {contributorFull(v.contributors)}
             </span>
           ) : (
             !v.verified_at && <span className="text-xs text-[#C8D3E6]/80">Unverified: help fill it in</span>

@@ -14,16 +14,50 @@ type Props = {
   leagueClubs: number;
   /** Shown instead of nothing when the member hasn't played at a linked club. */
   empty?: ReactNode;
+  /** `slim`: one scrolling row (above the /courts map). `card` (default): the full card. */
+  variant?: "card" | "slim";
 };
 
 /**
  * "Your courts passport": the clubs a signed-in member has played league matches at,
  * with W–L per club. The most played one is marked as the home court.
  */
-export default function CourtsPassport({ names, clubOf, leagueClubs, empty = null }: Props) {
+export default function CourtsPassport({ names, clubOf, leagueClubs, empty = null, variant = "card" }: Props) {
   const { records, playerId, loading } = usePlayerVenueRecords(clubOf);
   if (!playerId || loading) return null;
   if (records.length === 0) return <>{empty}</>;
+
+  if (variant === "slim") {
+    return (
+      <section aria-label="Your courts passport" className="flex items-center gap-2 motion-safe:animate-card-in">
+        <p
+          className="flex shrink-0 items-center gap-1.5 text-[11px] font-black uppercase tracking-[0.15em] text-[#00C8DC]"
+          title={`Your courts passport: you've played at ${records.length}${leagueClubs > 0 ? ` of ${leagueClubs}` : ""} league clubs`}
+        >
+          <Stamp className="h-3.5 w-3.5" aria-hidden="true" />
+          <span className="tabular-nums">
+            {records.length}
+            {leagueClubs > 0 ? `/${leagueClubs}` : ""}
+          </span>
+        </p>
+        <ul className="flex min-w-0 gap-1.5 overflow-x-auto [scrollbar-width:none]">
+          {records.map((r, i) => (
+            <li key={r.venueId} className="shrink-0">
+              <Link
+                href={`/courts/${r.venueId}`}
+                title={`${r.matches} played · ${r.wins}–${r.losses}`}
+                className="flex items-center gap-1 rounded-full border border-dashed border-[#00C8DC]/35 bg-[#0E1523]/70 px-2.5 py-1 text-[11px] transition-colors hover:border-[#00C8DC]"
+              >
+                {i === 0 && records.length > 1 && <Home className="h-3 w-3 shrink-0 text-[#00C8DC]" aria-label="Home court" />}
+                <span className="max-w-[9rem] truncate font-bold text-white">{names.get(r.venueId) ?? r.venueId}</span>
+                <span className="tabular-nums text-[#8A9BBA]">{r.wins}–{r.losses}</span>
+              </Link>
+            </li>
+          ))}
+        </ul>
+      </section>
+    );
+  }
 
   return (
     <section

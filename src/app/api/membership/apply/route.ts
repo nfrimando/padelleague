@@ -112,12 +112,12 @@ export async function POST(request: Request) {
     }
   }
 
-  // Raters must be real members with an account (they rate on /assess).
+  // Raters must be real league players. Those with an account rate on /assess (and are
+  // emailed); those without one are asked on WhatsApp and an admin enters their rating.
   const { data: raterRows, error: raterLookupError } = await serviceClient
     .from("players")
     .select("player_id")
-    .in("player_id", app.referrerIds)
-    .not("email", "is", null);
+    .in("player_id", app.referrerIds);
   if (raterLookupError) {
     console.error("Failed to look up raters:", raterLookupError.message);
     return NextResponse.json({ error: "Failed to submit membership application." }, { status: 500 });

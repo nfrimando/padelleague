@@ -88,3 +88,13 @@ button:disabled {
 .courts-map .maplibregl-ctrl-attrib-button {
   filter: invert(1);
 }
+
+/* Browser autofill paints inputs light blue; keep them dark (the app is dark-only). */
+input:-webkit-autofill,
+input:-webkit-autofill:hover,
+input:-webkit-autofill:focus {
+  -webkit-text-fill-color: #fff;
+  -webkit-box-shadow: 0 0 0 1000px #0E1523 inset;
+  caret-color: #fff;
+  transition: background-color 9999s ease-out 0s;
+}

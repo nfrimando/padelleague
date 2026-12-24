@@ -41,15 +41,15 @@ Until a page or domain has been revamped, the existing rules in `CLAUDE.md` stil
 
 ## Status
 
-**Next up:** deploy the small privacy-prep change (HomeStats count, `is_ladder_opt_in` out of `PUBLIC_PLAYER_COLUMNS`), then apply the privacy contract `20261224000002` + `20261228000002` (dry run passed 2026-12-24). Then pages 9 (`/predict`), 10 (`/tools`), 12, 14. The setup schema baseline is still open.
+**Next up:** pages 9 (`/predict`), 10 (`/tools`), 12, 14. The setup schema baseline is still open.
 
 **To do (open items, oldest first):**
 - [x] **Deploy** the admin overhaul (13), courts, privacy code and `/join` (live 2026-12-24).
 - [ ] **Fix the 2 stale past "scheduled" matches** (e.g. Nov 27 and Dec 2) from Admin › Matches › Needs result: enter the result, forfeit or cancel.
 - [x] **Contract cleanup** (`20261228000001`, applied to prod 2026-12-24 after a rolled-back dry run): dropped `payments_paymongo` (21 rows), `webhook_events`, the 14 `ladder_*` tables and 8 functions, `players.ladder_auto_requeue`, `venue_reviews` + `get_venue_review_summary`, the legacy assessment tables (`signups_players_referrers`, `recalibration_requests`, `recalibration_respondents`) + `backfill_assessments()` (re-run first: nothing new, 87 assessments / 314 raters), and the `pending_payment` / `Private club` check values (0 rows used them). `event_proposals` was already gone. Every dropped table's rows are backed up as JSON in `~/Documents/padelleague-backups/2026-12-24-contract/`.
-- [ ] **Ladder leftovers:** `players.is_ladder_opt_in` (`20261228000002`, with the privacy contract) and the ladder notification types in code / `player_notification_preferences` (page 14).
+- [ ] **Ladder leftovers:** `players.is_ladder_opt_in` dropped 2026-12-24 (`20261228000002`); still left: the ladder notification types in code / `player_notification_preferences` (page 14).
 - [ ] **Vercel:** remove the `PAYMONGO_*` env vars (user step).
-- [ ] **Privacy contract** `20261224000002` (revised: no `is_ladder_opt_in` grant, no `webhook_events` step, drops the broken `player_claims` admin ALL policy) then `20261228000002`: apply once the privacy-prep change is deployed. A rolled-back dry run passed all 23 checks (anon / member / signed-in non-member) on 2026-12-24.
+- [x] **Privacy contract** `20261224000002` **applied to prod 2026-12-24** after the deploy (revised: no `is_ladder_opt_in` grant, no `webhook_events` step, drops the broken `player_claims` admin ALL policy) then `20261228000002`: apply once the privacy-prep change is deployed. A rolled-back dry run passed all 23 checks (anon / member / signed-in non-member) on 2026-12-24.
 - [ ] **Courts:** migration `20261226000001` (venue type vs access) **applied to prod 2026-12-24**; deploy the code. The Nordic House no longer uses "Private club" (the value is retired). Check "Mark's Farm Padel Court" (added 2026-12-24 as Resort · Private: if it's a home or rental, its pin should be approximate). Exact pre-rounding coordinates are backed up outside the repo.
 - [ ] **Courts wiki:** migration `20261227000001` applied to prod and `npm run courts:verify` passed (2026-12-24). Still to do after deploy: try add / edit / undo / verify as a non-admin and an admin.
 - [ ] Exercise the admin write flows (Matches, Players, Events roster, Courts) against prod as an admin.
@@ -85,11 +85,13 @@ Until a page or domain has been revamped, the existing rules in `CLAUDE.md` stil
 - 2026-12-24: **Peer assessments (part of 6).** `/recruit` and `/recalibrate` merged into `assessments` + `/assess/[id]` + Admin › Requests. Added suggested raters (frequent partners and opponents) to the admin sheet and a welcome email for approved applicants. `/join` review still open.
 - 2026-12-24: **`/join` redesigned (part of 6).** It opens on "played before?": claim your profile, apply, or apply for a friend. The form asks only name, nickname, WhatsApp phone and 2+ members (searched by real name, shown by nickname), and warns when the person already has an unclaimed profile. Signed-in accounts see their claim or application status instead of the form. Migration `20261228000000` applied to prod.
 - 2026-12-24: **Contract cleanup.** Dropped the PayMongo, ladder, court-review and legacy assessment tables in prod (`20261228000001`, JSON backups outside the repo) and retired the `pending_payment` / `Private club` values. Prepared the privacy contract (revised `20261224000002` + `20261228000002`); a rolled-back dry run passed. It waits for the HomeStats / `PUBLIC_PLAYER_COLUMNS` change to deploy.
+- 2026-12-24: **Courts: community credit and a tighter header** (user request). Tiles, the map card and club pages credit community contributors ("Added by X · improved by Y", nicknames only, from non-admin `venue_revisions`); admin edits are never credited. Unverified clubs with no credit invite people to add what they know. The four stat tiles became one line (venues, courts open), the passport a slim row, and on phones an open search takes the whole toolbar row. `CourtsStats` removed.
+- 2026-12-24: **Privacy lockdown (0) done.** Contract `20261224000002` and `20261228000002` applied once the prep change was live. Checked through the public API: anon gets public player columns and counts, and 401 on name, email, `select=*` and prediction emails. Event signups, claims and the directory are empty for anon. Every main page returns 200 and `courts:verify` passes.
 
 ## Setup (before the first page)
 - [ ] Snapshot the prod schema plus row counts as a baseline (`supabase db query --linked`, run from a scratch dir). Save it under `docs/`.
 
-## 0. [ ] Privacy lockdown *(added 2026-12-24; ticks when the contract migration is applied)*
+## 0. [x] Privacy lockdown *(added 2026-12-24; ticks when the contract migration is applied)*
 - **Rule (user decision):** only signed-in members (auth email linked to a `players` row) and admins see real names, photos and contact details. Visitors and signed-in non-members see **nicknames and initials**. The `is_public` toggle no longer unlocks anything for visitors.
 - **Why:** a prod audit found anon (the key in the JS bundle) could read every `players` column, including email and phone, plus `webhook_events`, `player_claims`, `signups_players`, `signups_events` and `predictions.email`.
 - **Code:**
@@ -103,7 +105,7 @@ Until a page or domain has been revamped, the existing rules in `CLAUDE.md` stil
   - `20261224000001` (applied): `get_claimable_players`.
   - `20261224000003` (applied): `get_latest_ratings`. It fixes `fetchLatestRatingsByPlayerIds` silently truncating at the 1000-row API cap. The ledger has 3,259 rows, and the old call covered only 121 of 166 players. Parity check: 0 diffs.
   - `20261224000004` (applied): `get_player_cards`, the `/players` card stats. Measured: 129 ms, ~8 KB gzipped for all 177 players, and 0 diffs against `get_latest_ratings` and `get_player_summary`.
-  - `20261224000002` (**NOT applied, contract**): column grants on `players` and `predictions`, drop public reads of `webhook_events` and `signups_players`, own-rows-or-admin on `player_claims` and `signups_events`. **Apply only after the code is deployed.** A rolled-back dry run in prod passed for anon, member and non-member.
+  - `20261224000002` (**applied 2026-12-24**, contract): column grants on `players` and `predictions`, drop public reads of `webhook_events` and `signups_players`, own-rows-or-admin on `player_claims` and `signups_events`. **Apply only after the code is deployed.** A rolled-back dry run in prod passed for anon, member and non-member.
 - **Trade-offs:**
   - Signed-in non-members can still list *unclaimed* profiles by real name (`get_claimable_players`), so they can find and claim their own profile.
   - `/join` referrer picking shows nicknames to applicants.

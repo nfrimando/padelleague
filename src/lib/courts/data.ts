@@ -5,7 +5,7 @@ import { assembleVenues, computeAsOf, computeTotals } from "./assemble";
 import { withFakeCoords } from "./fixtures";
 import { getServerServiceClient } from "@/app/api/_lib/supabase";
 import type {
-  CourtRow, CourtsData, HistoryRow, LastEdit, Venue, VenueLeague, VenueLeaguePlayer, VenueNameRow, VenueRow,
+  Contributors, CourtRow, CourtsData, HistoryRow, Venue, VenueLeague, VenueLeaguePlayer, VenueNameRow, VenueRow,
 } from "./types";
 import type { VenuePhoto } from "./community";
 import { photoFocus } from "./photos";
@@ -115,27 +115,26 @@ const getRawCached = unstable_cache(fetchRaw, ["courts-data-v7"], {
   tags: [COURTS_CACHE_TAG],
 });
 
+type RevisionRow = { venue_id: string; user_id: string | null; kind: string; created_at: string };
+
 /**
- * The latest unreverted edit per venue id, with a public label for who made it: the editor's
- * nickname when their sign-in email is a player's, "the league" for admin edits, else "a
- * community member". Never their name, email or user id. Server-only (service client).
+ * Who in the community added or edited each venue id, from unreverted `venue_revisions`. Admin
+ * edits are never read, so the league is never credited. People show as their player nickname;
+ * anyone without one only counts toward `unnamed`. Never a name, email or user id. Server-only.
  */
-async function fetchLastEdits(): Promise<Record<string, LastEdit>> {
+async function fetchContributions(): Promise<Record<string, Contributors>> {
   const db = getServerServiceClient();
   const { data, error } = await db
     .from("venue_revisions")
-    .select("venue_id,user_id,is_admin,created_at")
+    .select("venue_id,user_id,kind,created_at")
+    .eq("is_admin", false)
     .is("reverted_at", null)
     .order("created_at", { ascending: false })
     .range(0, 9999);
   if (error) throw new Error(error.message);
+  const rows = (data ?? []) as RevisionRow[];
 
-  const latest = new Map<string, { user_id: string | null; is_admin: boolean; created_at: string }>();
-  for (const r of (data ?? []) as { venue_id: string; user_id: string | null; is_admin: boolean; created_at: string }[]) {
-    if (!latest.has(r.venue_id)) latest.set(r.venue_id, r);
-  }
-
-  const userIds = [...new Set([...latest.values()].filter((r) => !r.is_admin && r.user_id).map((r) => r.user_id!))];
+  const userIds = [...new Set(rows.map((r) => r.user_id).filter((id): id is string => !!id))];
   const emailByUser = new Map<string, string>();
   await Promise.all(
     userIds.slice(0, 300).map(async (id) => {
@@ -151,38 +150,59 @@ async function fetchLastEdits(): Promise<Record<string, LastEdit>> {
       if (p.email && p.nickname?.trim()) nickByEmail.set(p.email.toLowerCase(), p.nickname.trim());
     }
   }
+  const nickOf = (userId: string | null) => {
+    const email = userId ? emailByUser.get(userId) : undefined;
+    return (email && nickByEmail.get(email)) || null;
+  };
 
-  const out: Record<string, LastEdit> = {};
-  for (const [venueId, r] of latest) {
-    const email = r.user_id ? emailByUser.get(r.user_id) : undefined;
-    const by = r.is_admin ? "the league" : (email && nickByEmail.get(email)) || "a community member";
-    out[venueId] = { by, at: r.created_at };
-  }
+  // Rows come newest first, so each venue's first row is its last community edit.
+  const byVenue = new Map<string, RevisionRow[]>();
+  for (const r of rows) byVenue.set(r.venue_id, [...(byVenue.get(r.venue_id) ?? []), r]);
+  const out: Record<string, Contributors> = {};
+  for (const [venueId, list] of byVenue) out[venueId] = summarize(list, nickOf);
   return out;
 }
 
-const getLastEditsCached = unstable_cache(fetchLastEdits, ["courts-last-edits-v1"], {
+/** One venue's (or club's) contributors from its community revisions, newest first. */
+function summarize(rows: RevisionRow[], nickOf: (userId: string | null) => string | null): Contributors {
+  const creator = rows.find((r) => r.kind === "create");
+  const addedBy = creator ? nickOf(creator.user_id) : null;
+  const editors: string[] = [];
+  const unnamedUsers = new Set<string>();
+  for (const r of rows) {
+    if (r === creator) continue;
+    const nick = nickOf(r.user_id);
+    if (nick) {
+      if (nick !== addedBy && !editors.includes(nick)) editors.push(nick);
+    } else if (!creator || r.user_id !== creator.user_id) {
+      unnamedUsers.add(r.user_id ?? `row-${r.created_at}`);
+    }
+  }
+  return { addedBy, editors, unnamed: unnamedUsers.size, lastAt: rows[0]?.created_at ?? null };
+}
+
+const getContributionsCached = unstable_cache(fetchContributions, ["courts-contributors-v1"], {
   revalidate: 300,
   tags: [COURTS_CACHE_TAG],
 });
 
-/** Last edits are a bonus: if they fail (or there's no service key) the map still loads. */
-async function getLastEdits(): Promise<Record<string, LastEdit>> {
+/** Contributors are a bonus: if they fail (or there's no service key) the map still loads. */
+async function getContributions(): Promise<Record<string, Contributors>> {
   try {
-    return await getLastEditsCached();
+    return await getContributionsCached();
   } catch (e) {
-    console.error("[courts] failed to load last edits:", e);
+    console.error("[courts] failed to load contributors:", e);
     return {};
   }
 }
 
 export async function getCourtsData(): Promise<CourtsData> {
   try {
-    const [raw, edits] = await Promise.all([getRawCached(), getLastEdits()]);
+    const [raw, credits] = await Promise.all([getRawCached(), getContributions()]);
     const venues = withFakeCoords(assembleVenues(raw.venues, raw.courts, raw.names, raw.history, leagueMap(raw.league), {
         covers: new Map(raw.covers.map((x) => [x.venue_id, { path: x.storage_path, focus: photoFocus(x.focus_x, x.focus_y) }])),
       }),
-    ).map((v) => ({ ...v, lastEdit: latestEdit([v.venue_id, ...v.sites.map((s) => s.venue_id)], edits) }));
+    ).map((v) => ({ ...v, contributors: clubContributors([v.venue_id, ...v.sites.map((s) => s.venue_id)], credits) }));
     return { venues, totals: computeTotals(venues), asOf: computeAsOf(venues), error: null };
   } catch (e) {
     console.error("[courts] failed to load data:", e);
@@ -190,14 +210,14 @@ export async function getCourtsData(): Promise<CourtsData> {
   }
 }
 
-/** A club's latest edit across itself and its sites. */
-function latestEdit(ids: string[], edits: Record<string, LastEdit>): LastEdit | null {
-  let best: LastEdit | null = null;
-  for (const id of ids) {
-    const e = edits[id];
-    if (e && (!best || e.at > best.at)) best = e;
-  }
-  return best;
+/** A club's contributors across itself and its sites. */
+function clubContributors(ids: string[], credits: Record<string, Contributors>): Contributors | null {
+  const parts = ids.map((id) => credits[id]).filter((c): c is Contributors => !!c);
+  if (parts.length <= 1) return parts[0] ?? null;
+  const addedBy = credits[ids[0]]?.addedBy ?? parts.find((c) => c.addedBy)?.addedBy ?? null;
+  const editors = [...new Set(parts.flatMap((c) => [c.addedBy, ...c.editors]).filter((n): n is string => !!n && n !== addedBy))];
+  const lastAt = parts.map((c) => c.lastAt).filter((t): t is string => !!t).sort().pop() ?? null;
+  return { addedBy, editors, unnamed: parts.reduce((s, c) => s + c.unnamed, 0), lastAt };
 }
 
 /**

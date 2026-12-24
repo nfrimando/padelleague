@@ -321,8 +321,12 @@ export default function ApplyForm({
         intro={
           <>
             Pick at least <strong className="text-white">2 league members</strong> {you}&apos;ve played padel
-            with. We&apos;ll ask them to rate {your} level, so {your} starting rating is fair. Search by their
-            real name or nickname.
+            with. They give {your} starting rating, and{" "}
+            <strong className="text-white">
+              {friend ? "they can't" : "you can't"} be approved until they&apos;ve rated {friend ? "them" : "you"}
+            </strong>
+            , so pick people {you}&apos;ll actually reach and let them know it&apos;s coming. Search by their real
+            name or nickname.
           </>
         }
       >
