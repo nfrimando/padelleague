@@ -7,7 +7,6 @@ import { photoUrl } from "@/lib/courts/photos";
 import { accessBadge, courtsCountText } from "@/lib/courts/explore";
 import type { Venue } from "@/lib/courts/types";
 import { ColorSwatches, StatusPill } from "./bits";
-import { Stars } from "./community";
 
 /**
  * One club in the /courts grid. With `onSelect` the whole card focuses the club on the map
@@ -64,13 +63,6 @@ export default function VenueTile({
             <MapPin className="h-3 w-3 shrink-0 text-[#687FA3]" aria-hidden="true" />
             {where}
           </p>
-          {v.rating && (
-            <p className="mt-1 flex items-center gap-1.5 text-xs text-[#C8D3E6]">
-              <Stars value={v.rating.average} size={11} />
-              <span className="tabular-nums">{v.rating.average.toFixed(1)}</span>
-              <span className="text-[#687FA3]">({v.rating.count})</span>
-            </p>
-          )}
         </div>
         <div className="mt-auto flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5 text-xs text-[#8A9BBA]">
           <span className="flex items-center gap-2">

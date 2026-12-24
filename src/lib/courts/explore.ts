@@ -40,12 +40,11 @@ export function venueMatches(v: Venue, f: CourtsFilter): boolean {
 
 // ─── Sorting ─────────────────────────────────────────────────────────────────
 
-export type CourtsSortKey = "league" | "rated" | "courts" | "name";
+export type CourtsSortKey = "league" | "courts" | "name";
 export const DEFAULT_COURTS_SORT: CourtsSortKey = "league";
 
 export const COURTS_SORT_OPTIONS: Array<{ key: CourtsSortKey; label: string; hint: string }> = [
   { key: "league", label: "League favourites", hint: "Where the league plays most" },
-  { key: "rated", label: "Top rated", hint: "Best player reviews (2+ reviews)" },
   { key: "courts", label: "Most courts", hint: "Biggest clubs first" },
   { key: "name", label: "A–Z", hint: "By name" },
 ];
@@ -59,9 +58,6 @@ const STATUS_RANK: Record<VenueStatus, number> = {
   Open: 0, "Temporarily closed": 1, Planned: 2, Unconfirmed: 3, Closed: 4,
 };
 
-/** Average rating once a venue has 2+ reviews; -1 otherwise (sorts last). */
-export const MIN_REVIEWS_TO_RANK = 2;
-const ratedScore = (v: Venue) => (v.rating && v.rating.count >= MIN_REVIEWS_TO_RANK ? v.rating.average : -1);
 
 /** A new sorted array. Closed venues always sink below the rest. */
 export function sortVenues(venues: Venue[], key: CourtsSortKey): Venue[] {
@@ -71,8 +67,6 @@ export function sortVenues(venues: Venue[], key: CourtsSortKey): Venue[] {
   const cmp: Record<CourtsSortKey, (a: Venue, b: Venue) => number> = {
     league: (a, b) =>
       closedLast(a, b) || (b.league?.matches ?? 0) - (a.league?.matches ?? 0) || byStatus(a, b) || byName(a, b),
-    rated: (a, b) =>
-      closedLast(a, b) || ratedScore(b) - ratedScore(a) || (b.rating?.count ?? 0) - (a.rating?.count ?? 0) || byName(a, b),
     courts: (a, b) =>
       closedLast(a, b) || b.courtsOpen - a.courtsOpen || b.courtsRecorded - a.courtsRecorded || byName(a, b),
     name: (a, b) => closedLast(a, b) || byName(a, b),

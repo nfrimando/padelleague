@@ -75,7 +75,6 @@ describe("courts", () => {
 });
 
 import { validateSubmission } from "@/lib/courts/submission";
-import { ratingBuckets, summarize, validateReview } from "@/lib/courts/community";
 
 describe("structured suggestions", () => {
   const base = { venue_id: "acc", change_type: "Other" };
@@ -91,16 +90,3 @@ describe("structured suggestions", () => {
   });
 });
 
-describe("reviews", () => {
-  it("validates rating and text", () => {
-    expect(validateReview({ rating: 4, body: "  Nice  " })).toEqual({ ok: true, value: { rating: 4, body: "Nice", author_name: null } });
-    expect(validateReview({ rating: 0 }).ok).toBe(false);
-    expect(validateReview({ rating: 3, body: "x".repeat(1001) }).ok).toBe(false);
-  });
-  it("summarizes", () => {
-    const rs = [{ rating: 5 }, { rating: 4 }, { rating: 5 }];
-    expect(summarize(rs)).toEqual({ count: 3, average: 4.67 });
-    expect(ratingBuckets(rs)).toEqual([2, 1, 0, 0, 0]);
-    expect(summarize([])).toBeNull();
-  });
-});

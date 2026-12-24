@@ -50,7 +50,7 @@ export function venueSteps(venue: AdminVenue, data: CourtsAdminData): Step<Venue
     {
       key: "photos",
       label: "Photos",
-      // Reviews and photos belong to the club, not its sites.
+      // Photos belong to the club, not its sites.
       hidden: isSite,
       status: cover ? "done" : "todo",
       note: cover ? `${plural(photos.length, "photo")}${pending ? ` · ${pending} waiting` : ""}` : photos.length ? "no cover yet" : "no photos",

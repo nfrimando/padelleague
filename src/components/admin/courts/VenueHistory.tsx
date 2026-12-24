@@ -98,13 +98,12 @@ export function HistoryEditor({
 
 /** For mistakes only (a duplicate, a test). A club that shut down is marked Closed instead. */
 export function DeleteVenue({
-  venueId, name, courts, photos, reviews, hasSites, onDeleted,
+  venueId, name, courts, photos, hasSites, onDeleted,
 }: {
   venueId: string;
   name: string;
   courts: number;
   photos: number;
-  reviews: number;
   hasSites: boolean;
   onDeleted: () => Promise<void>;
 }) {
@@ -113,7 +112,6 @@ export function DeleteVenue({
 
   const parts = [
     courts && `${courts} court${courts === 1 ? "" : "s"}`,
-    reviews && `${reviews} review${reviews === 1 ? "" : "s"}`,
     photos && `${photos} photo${photos === 1 ? "" : "s"}`,
   ].filter(Boolean);
 

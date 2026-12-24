@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { EyeOff, Eye, ImageIcon, Star } from "lucide-react";
+import { ImageIcon } from "lucide-react";
 import { FIELD_LABELS, venueToForm, type VenueForm } from "@/lib/courts/inputs";
 import { photoUrl } from "@/lib/courts/photos";
 import { btnCls, cardCls, courtsAdmin, primaryBtnCls, type AdminSubmission, type CourtsAdminData } from "./api";
@@ -9,7 +9,7 @@ import { btnCls, cardCls, courtsAdmin, primaryBtnCls, type AdminSubmission, type
 const when = (iso: string) =>
   new Date(iso).toLocaleString("en-PH", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
 
-/** Suggestions, photos and reviews waiting for an admin. */
+/** Suggestions and photos waiting for an admin. */
 export default function CourtsQueue({ data, onChanged }: { data: CourtsAdminData; onChanged: () => Promise<void> }) {
   const [showDone, setShowDone] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -75,29 +75,6 @@ export default function CourtsQueue({ data, onChanged }: { data: CourtsAdminData
         <PublishedPhotos data={data} venueName={venueName} onAct={act} />
       </section>
 
-      <section className="space-y-2">
-        <h3 className="text-sm font-bold text-white">Latest reviews</h3>
-        {data.reviews.length === 0 && <p className="text-sm text-slate-500">No reviews yet.</p>}
-        <ul className="space-y-2">
-          {data.reviews.map((r) => (
-            <li key={r.id} className={`${cardCls} flex items-start justify-between gap-3 ${r.hidden ? "opacity-60" : ""}`}>
-              <div className="min-w-0 text-sm">
-                <p className="text-white">
-                  <span className="inline-flex items-center gap-0.5 text-amber-300">
-                    {r.rating}<Star className="h-3 w-3 fill-current" />
-                  </span>{" "}
-                  <span className="font-medium">{venueName.get(r.venue_id) ?? r.venue_id}</span>
-                  <span className="text-xs text-slate-500"> · {r.author_name}{r.player_id ? " (member)" : ""} · {when(r.updated_at)}</span>
-                </p>
-                {r.body && <p className="mt-1 whitespace-pre-line text-slate-300">{r.body}</p>}
-              </div>
-              <button type="button" onClick={() => void act(`/reviews/${r.id}`, { hidden: !r.hidden })} className={btnCls}>
-                {r.hidden ? <><Eye className="h-3.5 w-3.5" /> Unhide</> : <><EyeOff className="h-3.5 w-3.5" /> Hide</>}
-              </button>
-            </li>
-          ))}
-        </ul>
-      </section>
     </div>
   );
 }

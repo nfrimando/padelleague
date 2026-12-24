@@ -10,7 +10,7 @@ After the first import, **Supabase is the master copy**. The workbook is only fo
 | `venue_names` | Past names, with `used_from` / `used_until`. | Yes |
 | `venue_status_history` | Opened, expanded, closed, renamed and other events. | Yes, except `detail` |
 | `venue_submissions` | "Suggest an edit" / "Add a missing club" requests; `proposed` holds structured field changes from signed-in users. | **No** — server-only |
-| `venue_reviews` | Star rating + text, one per user per venue. | Yes, except `user_id`, `hidden`; hidden rows are invisible |
+| `venue_reviews` | **Unused** since 2026-12-24 (reviews removed from the site; 0 rows). Drop in a contract migration. | Yes, except `user_id`, `hidden`; hidden rows are invisible |
 | `venue_photos` | Uploaded photos; file in storage bucket `venue-photos`. | Approved only, without `user_id`, `status` |
 
 Court counts ("recorded", "open") are always calculated from `courts`; they are never stored.
@@ -19,7 +19,7 @@ Court counts ("recorded", "open") are always calculated from `courts`; they are 
 location with its own coordinates, courts and matches (e.g. Play Padel Pavilion is a site of Play Padel Greenfield).
 The site shows one tile and one page for the club, and a pin per site on the map. League stats for the club include its sites. `/courts/<site>` redirects to the club.
 `site_label` is the short name shown per location ("Pavilion"). Set both in **Admin › Courts › Venues** ("Site of" and "Site name").
-Only one level: a site can't have sites (a trigger enforces it). Reviews and photos belong to the club, not the site.
+Only one level: a site can't have sites (a trigger enforces it). Photos belong to the club, not the site.
 
 **Surface colours:** Blue, Green, Pink, Red, Grey, Purple, Orange, Terracotta, Black, Other.
 
@@ -67,14 +67,13 @@ Under *Cover photo*, tap or drag on the photo to set what must stay in view. The
 The focal point is stored as `venue_photos.focus_x` / `focus_y` (CSS object-position %, 50/50 = centre).
 Photos sent by signed-in users still wait for approval (Review queue, or the venue's Photos category).
 
-## Review a submission, photo or review
+## Review a submission or photo
 
 You get an email for each suggestion and photo; the subject is `Court map <change type>: <venue> (#id)`.
 
 1. Open **Admin › Courts › Review queue**.
 2. **Suggestions:** read the details and source. A signed-in suggestion shows current → proposed per field; tick the fields to apply and press Approve (it writes them and records the approval). Free-text ones: make the change in Venues, then Approve. Reject keeps the row as a record; Reopen undoes either.
 3. **Photos:** Approve publishes; Reject deletes the file and the row; Make cover puts it on the tile and hero (one cover per venue).
-4. **Reviews** go live at once. Hide removes one from the site (its author editing it doesn't unhide it).
 
 `contact_private` is never shown on the site; use it only to follow up.
 
@@ -144,7 +143,7 @@ values ('iloilo-padel', 'Opened', '2026-06-01', 'Month', 'https://…');
 
 Only for a venue added by mistake, such as a duplicate or a test. If a real club shut down, use *Record a closure*: its page and history stay.
 
-Open **Admin › Courts › Venues**, pick the venue, then **Delete venue** at the bottom and confirm. It is refused while league matches are linked to it (relink them in *Match venues*, or mark it Closed) or while it has sites. It deletes the venue's courts, former names, history, reviews, photos (rows and files) and suggestions. If the venue is still in the workbook, remove it there too, or the next import adds it back.
+Open **Admin › Courts › Venues**, pick the venue, then **Delete venue** at the bottom and confirm. It is refused while league matches are linked to it (relink them in *Match venues*, or mark it Closed) or while it has sites. It deletes the venue's courts, former names, history, photos (rows and files) and suggestions. If the venue is still in the workbook, remove it there too, or the next import adds it back.
 
 ## Add coordinates
 
@@ -207,8 +206,8 @@ It's safe to run any time. Write attempts target rows that don't exist.
 The IP is stored only as an HMAC hash (`ip_hash`). The email goes to `ADMIN_NOTIFICATION_EMAIL` through Resend.
 To change the limits, edit `SUBMISSION_LIMITS` in `src/lib/courts/submission.ts`.
 
-Reviews and photos need sign-in: at most 10 review writes per user per hour, 12 photo uploads per user per day and
-20 pending photos per user (`REVIEW_LIMITS` / `PHOTO_LIMITS` in `src/lib/courts/community.ts`).
+Photos need sign-in: at most 12 photo uploads per user per day and 20 pending photos per user
+(`PHOTO_LIMITS` in `src/lib/courts/community.ts`).
 
 ## Code map
 
@@ -216,7 +215,7 @@ Reviews and photos need sign-in: at most 10 review writes per user per hour, 12 
 - UI: `src/components/courts/`. `phMapData.ts` is generated.
 - Data and logic: `src/lib/courts/`
 - Admin: `src/components/admin/courts/` (tab UI) and `src/app/api/admin/courts/*` (all writes call `revalidateCourts`)
-- Public API: `src/app/api/courts/submissions/route.ts`, `src/app/api/courts/[venueId]/{reviews,photos}/route.ts`
+- Public API: `src/app/api/courts/submissions/route.ts`, `src/app/api/courts/[venueId]/photos/route.ts`
 - Scripts: `scripts/courts/`
 - Schema: `supabase/migrations/20261223000000_add_venues_courts.sql`, league link `20261225000000_courts_league_link.sql`, community `20261225000001_courts_community.sql` + `20261225000002_review_summary_definer.sql`, sites + Terracotta `20261225000003_courts_sites_terracotta.sql`
 

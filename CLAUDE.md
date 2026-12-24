@@ -18,7 +18,7 @@ Core tables: `players`, `matches`, `match_teams`, `match_sets`, `match_player_ra
 - Events are stored in `events` table. "Seasons" are main events, but other types exist.
 - `matches.venue` is the free-text label admins type; `matches.venue_id` links it to the court map (`venues`). A DB trigger resolves the label to a venue by name or `venues.aliases`, so never set `venue_id` by hand unless overriding. Add an alias to link a new label (or use Admin › Courts › Match venues).
 - Court map sites: `venues.parent_venue_id` makes a venue a *site* (second location) of a club: one tile/page per club, a map pin per site, league stats roll up (`get_venue_league_stats`). Never show booking or directions: the league is independent of the clubs.
-- Court map community: `venue_reviews` (one per user per venue, live, admins hide), `venue_photos` (pending until approved, admin uploads live at once; files in storage bucket `venue-photos`; `focus_x`/`focus_y` = the cover's focal point, render with `photoFocus`), `venue_submissions.proposed` (structured field changes). Public writes go through `/api/courts/*` server routes; `user_id` is never exposed.
+- Court map community: `venue_photos` (pending until approved, admin uploads live at once; files in storage bucket `venue-photos`; `focus_x`/`focus_y` = the cover's focal point, render with `photoFocus`), `venue_submissions.proposed` (structured field changes). Public writes go through `/api/courts/*` server routes; `user_id` is never exposed. Reviews were removed from the site on 2026-12-24 (`venue_reviews` stays, empty, until a contract drop).
 - Admin access is checked against the `admin_users` table
 - Event signups: **Approve** (`signups_events.status` `applied` → `accepted`) and **Mark paid** (a `payments` row with `status='paid'`) are independent admin marks, recorded by hand. There is no online payment. Legacy `pending_payment` means approved and unpaid; treat it like `accepted`.
 - The ladder is retired: its code is in `archive/ladder/` (outside the build; see its README). Don't import from it.
@@ -68,7 +68,7 @@ This rewards dominant wins (6-0 6-0) over squeaky wins (7-6 7-6).
 - `/players/[id]` — player profile: hero, full rating chart, partners, rivalries, match history
 - `/matches` — every match as a month heat calendar (default; `?month=&day=`) or a day-grouped feed (`?view=feed`, Upcoming pinned on top), with event / type / player filters (`?event=&type=&players=`; 2 players show head to head)
 - `/events` — open/live/upcoming events as featured cards, then every past event by year (matches, players, most-wins leader). `/events/[event_id]`: hero, signup (plus a pay-the-organizer note once approved) while open, stats, per-event standings, latest matches, roster. Events are created in Admin › Events (no member proposals)
-- `/courts` — every padel club in the PH: a MapLibre street map (OpenFreeMap) beside club tiles (league favourites first); clicking a tile or pin focuses the club on the map and opens a card linking to its page (`?club=&site=`); collapsed filters (`?q=&region=&status=&cover=&color=&sort=`). `/courts/[venue_id]`: venue page with league stats at the club, best records, latest matches, photos, reviews, facts and suggest-an-edit. Admins edit everything in Admin › Courts. Runbook: `docs/courts.md`
+- `/courts` — every padel club in the PH: a MapLibre street map (OpenFreeMap) beside club tiles (league favourites first); clicking a tile or pin focuses the club on the map and opens a card linking to its page (`?club=&site=`); collapsed filters (`?q=&region=&status=&cover=&color=&sort=`). `/courts/[venue_id]`: venue page with league stats at the club, best records, latest matches, photos, facts and suggest-an-edit. Admins edit everything in Admin › Courts. Runbook: `docs/courts.md`
 - `/dashboard` — authenticated player dashboard
 - `/join` — new member application or profile claim
 - `/admin` — admin panel (gated by `admin_users` table): Matches · Players · Events · Courts, plus Requests when something is pending (`?tab=…&match=|event=`). Built from `src/components/admin/ui.tsx` (`Sheet`, `Field`, `MoreOptions`, `Segmented`, `ConfirmButton`, `adminFetch`): ask only what's required, prefill defaults, fold optional fields. Match result logic lives in `src/app/api/admin/matches/_lib/`
@@ -114,7 +114,7 @@ Events:
 
 Courts:
 - `src/lib/courts/data.ts` — server loaders (`getCourtsData`, `getVenue`, `getVenueLeaguePlayers`), cached with tag `courts`; league stats come from `get_venue_league_stats`
-- `src/lib/courts/inputs.ts` — shared venue/court validation, Maps-link coordinate parser, partial dates; `community.ts` (review/photo limits + validation), `photos.ts` (`photoUrl`), `revalidate.ts` (`revalidateCourts` after any write)
+- `src/lib/courts/inputs.ts` — shared venue/court validation, Maps-link coordinate parser, partial dates; `community.ts` (photo limits + types), `photos.ts` (`photoUrl`), `revalidate.ts` (`revalidateCourts` after any write)
 - `src/lib/courts/explore.ts` — list filter/sort/labels; `src/lib/courts/usePlayerVenueRecords.ts` — the signed-in member's W–L per venue
 
 Admin:

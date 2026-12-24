@@ -6,7 +6,7 @@ import { withFakeCoords } from "./fixtures";
 import type {
   CourtRow, CourtsData, HistoryRow, Venue, VenueLeague, VenueLeaguePlayer, VenueNameRow, VenueRow,
 } from "./types";
-import type { VenuePhoto, VenueReview } from "./community";
+import type { VenuePhoto } from "./community";
 import { photoFocus } from "./photos";
 
 // Explicit column lists: anon has column-level SELECT grants only, so `select=*` is refused.
@@ -62,13 +62,12 @@ function anonClient() {
 async function fetchRaw() {
   const sb = anonClient();
 
-  const [v, c, n, h, l, r, p] = await Promise.all([
+  const [v, c, n, h, l, p] = await Promise.all([
     sb.from("venues").select(VENUE_COLS).range(0, 4999),
     sb.from("courts").select(COURT_COLS).range(0, 9999),
     sb.from("venue_names").select(NAME_COLS).range(0, 4999),
     sb.from("venue_status_history").select(HISTORY_COLS).range(0, 9999),
     sb.rpc("get_venue_league_stats"),
-    sb.rpc("get_venue_review_summary"),
     selectCovers(sb),
   ]);
   const err = v.error ?? c.error ?? n.error ?? h.error;
@@ -81,8 +80,7 @@ async function fetchRaw() {
     history: (h.data ?? []) as unknown as HistoryRow[],
     // League stats are a bonus: if the RPC fails the map still loads, without them.
     league: l.error ? [] : ((l.data ?? []) as LeagueStatsRow[]),
-    // Community extras are optional too.
-    ratings: r.error ? [] : ((r.data ?? []) as { venue_id: string; reviews: number; average: number }[]),
+    // Cover photos are optional too.
     covers: p.error ? [] : ((p.data ?? []) as CoverRow[]),
   };
 }
@@ -105,7 +103,7 @@ function leagueMap(rows: LeagueStatsRow[]): Map<string, VenueLeague> {
   );
 }
 
-const getRawCached = unstable_cache(fetchRaw, ["courts-data-v5"], {
+const getRawCached = unstable_cache(fetchRaw, ["courts-data-v6"], {
   revalidate: 300,
   tags: [COURTS_CACHE_TAG],
 });
@@ -114,7 +112,6 @@ export async function getCourtsData(): Promise<CourtsData> {
   try {
     const raw = await getRawCached();
     const venues = withFakeCoords(assembleVenues(raw.venues, raw.courts, raw.names, raw.history, leagueMap(raw.league), {
-        ratings: new Map(raw.ratings.map((x) => [x.venue_id, { count: Number(x.reviews), average: Number(x.average) }])),
         covers: new Map(raw.covers.map((x) => [x.venue_id, { path: x.storage_path, focus: photoFocus(x.focus_x, x.focus_y) }])),
       }),
     );
@@ -167,31 +164,23 @@ export async function getVenueLeaguePlayers(venueId: string): Promise<VenueLeagu
   }
 }
 
-async function fetchVenueCommunity(venueId: string): Promise<{ reviews: VenueReview[]; photos: VenuePhoto[] }> {
-  const sb = anonClient();
-  const [r, p] = await Promise.all([
-    sb.from("venue_reviews")
-      .select("id,venue_id,player_id,author_name,rating,body,created_at,updated_at")
-      .eq("venue_id", venueId)
-      .order("updated_at", { ascending: false })
-      .limit(200),
-    selectVenuePhotos(sb, venueId),
-  ]);
-  if (r.error || p.error) throw new Error((r.error ?? p.error)!.message);
-  return { reviews: (r.data ?? []) as VenueReview[], photos: (p.data ?? []) as unknown as VenuePhoto[] };
+async function fetchVenueCommunity(venueId: string): Promise<{ photos: VenuePhoto[] }> {
+  const p = await selectVenuePhotos(anonClient(), venueId);
+  if (p.error) throw new Error(p.error.message);
+  return { photos: (p.data ?? []) as unknown as VenuePhoto[] };
 }
 
-const getVenueCommunityCached = unstable_cache(fetchVenueCommunity, ["courts-venue-community-v2"], {
+const getVenueCommunityCached = unstable_cache(fetchVenueCommunity, ["courts-venue-community-v3"], {
   revalidate: 300,
   tags: [COURTS_CACHE_TAG],
 });
 
-/** Visible reviews and approved photos for one venue. Empty on error. */
-export async function getVenueCommunity(venueId: string): Promise<{ reviews: VenueReview[]; photos: VenuePhoto[] }> {
+/** Approved photos for one venue. Empty on error. */
+export async function getVenueCommunity(venueId: string): Promise<{ photos: VenuePhoto[] }> {
   try {
     return await getVenueCommunityCached(venueId);
   } catch (e) {
-    console.error("[courts] failed to load reviews/photos:", e);
-    return { reviews: [], photos: [] };
+    console.error("[courts] failed to load photos:", e);
+    return { photos: [] };
   }
 }

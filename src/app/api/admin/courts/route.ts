@@ -19,7 +19,7 @@ export async function GET(request: Request) {
   if (!auth.ok) return auth.response;
   const db = auth.supabase;
 
-  const [venues, courts, history, subs, photos, reviews, unlinked] = await Promise.all([
+  const [venues, courts, history, subs, photos, unlinked] = await Promise.all([
     db.from("venues").select(ADMIN_VENUE_COLS).order("name").range(0, 4999),
     db.from("courts").select(ADMIN_COURT_COLS).order("court_id").range(0, 9999),
     db.from("venue_status_history").select("id,venue_id,event,event_date,date_precision,detail,source").range(0, 9999),
@@ -28,13 +28,9 @@ export async function GET(request: Request) {
       .order("submitted_at", { ascending: false })
       .limit(200),
     selectPhotos(db),
-    db.from("venue_reviews")
-      .select("id,venue_id,player_id,author_name,rating,body,hidden,created_at,updated_at")
-      .order("updated_at", { ascending: false })
-      .limit(200),
     db.from("matches").select("venue").is("venue_id", null).not("venue", "is", null).range(0, 9999),
   ]);
-  const err = venues.error ?? courts.error ?? history.error ?? subs.error ?? photos.error ?? reviews.error ?? unlinked.error;
+  const err = venues.error ?? courts.error ?? history.error ?? subs.error ?? photos.error ?? unlinked.error;
   if (err) return dbError("load", err);
 
   const labelCounts = new Map<string, number>();
@@ -48,7 +44,6 @@ export async function GET(request: Request) {
     history: history.data ?? [],
     submissions: subs.data ?? [],
     photos: photos.data ?? [],
-    reviews: reviews.data ?? [],
     unlinkedLabels: [...labelCounts.entries()]
       .map(([label, matches]) => ({ label, matches }))
       .sort((a, b) => b.matches - a.matches),

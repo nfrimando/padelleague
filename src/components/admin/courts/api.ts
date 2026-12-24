@@ -116,25 +116,12 @@ export type AdminPhoto = {
   focus_y?: number;
 };
 
-export type AdminReview = {
-  id: number;
-  venue_id: string;
-  player_id: number | null;
-  author_name: string;
-  rating: number;
-  body: string | null;
-  hidden: boolean;
-  created_at: string;
-  updated_at: string;
-};
-
 export type CourtsAdminData = {
   venues: AdminVenue[];
   courts: AdminCourt[];
   history: AdminHistory[];
   submissions: AdminSubmission[];
   photos: AdminPhoto[];
-  reviews: AdminReview[];
   unlinkedLabels: { label: string; matches: number }[];
 };
 

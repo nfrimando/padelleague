@@ -1,6 +1,5 @@
 "use client";
 
-import { Star } from "lucide-react";
 import EmailAuthForm from "@/components/EmailAuthForm";
 import { supabase } from "@/lib/supabase";
 
@@ -46,27 +45,5 @@ export function CourtsSignIn({ redirectTo, reason }: { redirectTo: string; reaso
       </button>
       <EmailAuthForm redirectTo={redirectTo} />
     </div>
-  );
-}
-
-/** Read-only stars, with half-star rounding for averages. */
-export function Stars({ value, size = 14, className = "" }: { value: number; size?: number; className?: string }) {
-  const rounded = Math.round(value * 2) / 2;
-  return (
-    <span className={`inline-flex items-center gap-0.5 ${className}`} aria-label={`${value.toFixed(1)} out of 5 stars`} role="img">
-      {[1, 2, 3, 4, 5].map((i) => {
-        const fill = rounded >= i ? 1 : rounded >= i - 0.5 ? 0.5 : 0;
-        return (
-          <span key={i} className="relative inline-block" style={{ width: size, height: size }} aria-hidden="true">
-            <Star size={size} className="absolute inset-0 text-[#2A3A57]" fill="currentColor" strokeWidth={0} />
-            {fill > 0 && (
-              <span className="absolute inset-0 overflow-hidden" style={{ width: `${fill * 100}%` }}>
-                <Star size={size} className="text-amber-300" fill="currentColor" strokeWidth={0} />
-              </span>
-            )}
-          </span>
-        );
-      })}
-    </span>
   );
 }

@@ -31,7 +31,6 @@ export function assembleVenues(
   history: HistoryRow[],
   league: Map<string, VenueLeague> = new Map(),
   extras: {
-    ratings?: Map<string, { count: number; average: number }>;
     covers?: Map<string, { path: string; focus: string }>;
   } = {},
 ): Venue[] {
@@ -72,7 +71,6 @@ export function assembleVenues(
         covers,
         hasLocation,
         league: league.get(v.venue_id) ?? null,
-        rating: extras.ratings?.get(v.venue_id) ?? null,
         coverPhoto: extras.covers?.get(v.venue_id)?.path ?? null,
         coverFocus: extras.covers?.get(v.venue_id)?.focus ?? null,
         sites: [],

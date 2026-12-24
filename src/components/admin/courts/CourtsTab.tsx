@@ -22,7 +22,7 @@ const NEEDS: { value: Needs; label: string }[] = [
 
 /**
  * Admin › Courts: edit venues and courts (with Google Maps links for coordinates),
- * review community suggestions, photos and reviews, and link match labels to venues.
+ * review community suggestions and photos, and link match labels to venues.
  */
 export function CourtsTab({ enabled }: { enabled: boolean }) {
   const searchParams = useSearchParams();

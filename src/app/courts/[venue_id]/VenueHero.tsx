@@ -5,7 +5,6 @@ import { formatPartialDate } from "@/lib/courts/dates";
 import { accessBadge, courtsCountText } from "@/lib/courts/explore";
 import { photoUrl } from "@/lib/courts/photos";
 import type { Venue } from "@/lib/courts/types";
-import { Stars } from "@/components/courts/community";
 import VenueAdminLink from "./VenueAdminLink";
 
 /** Name, place and status over the club backdrop (or its cover photo). */
@@ -50,12 +49,6 @@ export default function VenueHero({ venue: v }: { venue: Venue }) {
             <span className="inline-flex items-center gap-2">
               {courtsCountText(v)} <ColorSwatches colors={v.colors} showUnknown={false} />
             </span>
-            {v.rating && (
-              <a href="#reviews" className="inline-flex items-center gap-1.5 hover:text-white">
-                <Stars value={v.rating.average} size={13} /> {v.rating.average.toFixed(1)}
-                <span className="text-[#8A9BBA]">({v.rating.count})</span>
-              </a>
-            )}
             {opened && (
               <span className="inline-flex items-center gap-1">
                 <CalendarDays className="h-3.5 w-3.5 text-[#687FA3]" aria-hidden="true" /> Since {opened}

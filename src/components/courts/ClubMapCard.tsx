@@ -8,7 +8,6 @@ import { accessBadge, courtsCountText } from "@/lib/courts/explore";
 import { photoUrl } from "@/lib/courts/photos";
 import type { Venue } from "@/lib/courts/types";
 import { ColorSwatches, StatusPill } from "./bits";
-import { Stars } from "./community";
 
 /**
  * The card a map pin opens: the club, how the league has used it, and one obvious way on
@@ -77,12 +76,6 @@ export default function ClubMapCard({
             <span className="inline-flex items-center gap-1.5">
               {courtsCountText(v)} <ColorSwatches colors={v.colors} showUnknown={false} />
             </span>
-            {v.rating && (
-              <span className="inline-flex items-center gap-1">
-                <Stars value={v.rating.average} size={11} /> {v.rating.average.toFixed(1)}
-                <span className="text-[#687FA3]">({v.rating.count})</span>
-              </span>
-            )}
           </p>
         </div>
 

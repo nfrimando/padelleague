@@ -128,8 +128,6 @@ export type Venue = VenueRow & {
   hasLocation: boolean;
   /** Null when the league has never played here. */
   league: VenueLeague | null;
-  /** Visible reviews (null = none yet). */
-  rating: { count: number; average: number } | null;
   /** Approved cover photo path in the venue-photos bucket. */
   coverPhoto: string | null;
   /** CSS object-position for the cover (admin-set focal point); null = centred. */

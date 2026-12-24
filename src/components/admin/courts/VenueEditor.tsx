@@ -320,7 +320,6 @@ function VenueSteps({ venueId, data, onSaved, onDeleted }: { venueId: string; da
             name={venue.name}
             courts={courtRows.length}
             photos={photos.length}
-            reviews={data.reviews.filter((r) => r.venue_id === venue.venue_id).length}
             hasSites={hasSites}
             onDeleted={onDeleted}
           />

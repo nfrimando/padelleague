@@ -12,7 +12,6 @@ import VenueLeague from "./VenueLeague";
 import VenueLocations from "./VenueLocations";
 import VenueImprove from "./VenueImprove";
 import VenuePhotos from "./VenuePhotos";
-import VenueReviews from "./VenueReviews";
 
 // Same freshness as /courts: dashboard and admin edits show within 5 minutes (admin edits at once).
 export const revalidate = 300;
@@ -71,7 +70,6 @@ export default async function VenuePage({ params }: Params) {
           <div className="min-w-0 space-y-8">
             <VenuePhotos venueId={venue.venue_id} venueName={venue.name} photos={community.photos} />
             <VenueLeague venueId={venue.venue_id} siteIds={clubVenueIds(venue)} league={venue.league} players={players} />
-            <VenueReviews venueId={venue.venue_id} venueName={venue.name} reviews={community.reviews} />
           </div>
           <aside className="min-w-0 space-y-6">
             <VenueLocations venue={venue} />
