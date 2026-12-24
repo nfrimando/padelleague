@@ -75,11 +75,11 @@ function MemberDashboard({ player, onPlayerSaved }: { player: Player; onPlayerSa
   const todoItems = todoCount(todos);
   const sections: NavSection[] = [
     { id: "you", label: "You" },
-    ...(todoItems > 0 ? [{ id: "todo", label: "To do", count: todoItems }] : []),
-    { id: "people", label: "People" },
+    { id: "rating", label: "Rating" },
     { id: "courts", label: "Courts" },
     { id: "matches", label: "Matches" },
-    { id: "rating", label: "Rating" },
+    ...(todoItems > 0 ? [{ id: "todo", label: "To do", count: todoItems }] : []),
+    { id: "people", label: "People" },
   ];
 
   const hasPeople = loading || stats.partnerStats.length > 0 || stats.opponentStats.length > 0;
@@ -102,21 +102,17 @@ function MemberDashboard({ player, onPlayerSaved }: { player: Player; onPlayerSa
           />
         </Section>
 
-        {todoItems > 0 && (
-          <Section id="todo" title="To do" offset={offset}>
-            <DashboardTodo todos={todos} verified={!!player.is_profile_complete} />
-          </Section>
-        )}
-
-        <Section id="people" title="People" offset={offset}>
-          {hasPeople ? (
-            <div className="space-y-4">
-              <PartnersCard partners={topPartners} loading={loading} hrefFor={(id) => `/players/${encodeURIComponent(String(id))}`} />
-              <RivalriesSection opponentStats={stats.opponentStats} loading={loading} />
-            </div>
-          ) : (
-            <p className="px-4 sm:px-0 text-sm text-[#687FA3]">Your partners and rivals show up after your first match.</p>
-          )}
+        <Section id="rating" title="Rating" offset={offset}>
+          <ProgressionSection
+            chartData={stats.chartData}
+            currentRating={latestRating}
+            peakRating={stats.peakRating}
+            ratingLast5Delta={stats.ratingLast5Delta}
+            currentStreak={stats.currentStreak}
+            playerId={playerId}
+            loading={loading}
+            showMatchCards={false}
+          />
         </Section>
 
         <Section id="courts" title="Courts" offset={offset}>
@@ -145,17 +141,21 @@ function MemberDashboard({ player, onPlayerSaved }: { player: Player; onPlayerSa
           <MyMatches playerId={playerId} matches={matches} loading={loading} />
         </Section>
 
-        <Section id="rating" title="Rating" offset={offset}>
-          <ProgressionSection
-            chartData={stats.chartData}
-            currentRating={latestRating}
-            peakRating={stats.peakRating}
-            ratingLast5Delta={stats.ratingLast5Delta}
-            currentStreak={stats.currentStreak}
-            playerId={playerId}
-            loading={loading}
-            showMatchCards={false}
-          />
+        {todoItems > 0 && (
+          <Section id="todo" title="To do" offset={offset}>
+            <DashboardTodo todos={todos} verified={!!player.is_profile_complete} />
+          </Section>
+        )}
+
+        <Section id="people" title="People" offset={offset}>
+          {hasPeople ? (
+            <div className="space-y-4">
+              <PartnersCard partners={topPartners} loading={loading} hrefFor={(id) => `/players/${encodeURIComponent(String(id))}`} />
+              <RivalriesSection opponentStats={stats.opponentStats} loading={loading} />
+            </div>
+          ) : (
+            <p className="px-4 sm:px-0 text-sm text-[#687FA3]">Your partners and rivals show up after your first match.</p>
+          )}
         </Section>
 
         <footer className="flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-[#687FA3]/10 px-4 pt-5 sm:px-0 text-[11px] font-black uppercase tracking-widest text-[#687FA3]">
