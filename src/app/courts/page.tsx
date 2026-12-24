@@ -33,7 +33,7 @@ export default async function CourtsPage() {
         <header className="mb-5">
           <h1 className="text-2xl font-black italic uppercase tracking-tighter text-white sm:text-3xl">Padel courts</h1>
           <p className="mt-1 max-w-2xl text-sm text-[#8A9BBA]">
-            Every padel club in the Philippines, and where the league plays. Tap a club for its courts, league stats and how to book.
+            Every padel club in the Philippines, and where the league plays. Tap a club to find it on the map and see how the league has played there.
           </p>
           {!data.error && (
             <p className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-sm text-[#8A9BBA]">

@@ -28,6 +28,19 @@ export async function PATCH(request: Request, { params }: Ctx) {
   if (readError) return dbError("read venue", readError);
   if (!current) return bad("Venue not found.", undefined, 404);
 
+  // Sites are one level deep (the DB enforces it too; this gives a readable message).
+  if (v.value.parent_venue_id) {
+    const parentId = v.value.parent_venue_id;
+    if (parentId === venueId) return bad("A venue can't be a site of itself.", { errors: { parent_venue_id: "Choose another club." } });
+    const [{ data: parent }, { count: kids }] = await Promise.all([
+      db.from("venues").select("parent_venue_id").eq("venue_id", parentId).maybeSingle(),
+      db.from("venues").select("venue_id", { count: "exact", head: true }).eq("parent_venue_id", venueId),
+    ]);
+    if (!parent) return bad("That club doesn't exist.", { errors: { parent_venue_id: "Choose a club." } });
+    if (parent.parent_venue_id) return bad("That venue is itself a site.", { errors: { parent_venue_id: "Choose the main club." } });
+    if ((kids ?? 0) > 0) return bad("This venue has sites of its own, so it can't become a site.", { errors: { parent_venue_id: "Remove its sites first." } });
+  }
+
   const { error } = await db.from("venues").update(v.value).eq("venue_id", venueId);
   if (error) return dbError("update venue", error);
 

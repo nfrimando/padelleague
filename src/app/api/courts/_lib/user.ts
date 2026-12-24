@@ -36,10 +36,11 @@ export async function getCourtsCaller(request: Request): Promise<{ ok: true; cal
   }
 }
 
+/** True for a club's id. A site's id is refused: reviews and photos belong to the club. */
 export async function venueExists(db: CourtsCaller["db"], venueId: string): Promise<boolean> {
   if (!/^[a-z0-9]+(-[a-z0-9]+)*$/.test(venueId)) return false;
-  const { data } = await db.from("venues").select("venue_id").eq("venue_id", venueId).maybeSingle();
-  return !!data;
+  const { data } = await db.from("venues").select("venue_id,parent_venue_id").eq("venue_id", venueId).maybeSingle();
+  return !!data && !data.parent_venue_id;
 }
 
 export async function readBody(request: Request): Promise<Record<string, unknown> | null> {

@@ -11,7 +11,7 @@ import type { VenuePhoto, VenueReview } from "./community";
 // Explicit column lists: anon has column-level SELECT grants only, so `select=*` is refused.
 const VENUE_COLS =
   "venue_id,name,status,city,province,region,opened_on,opened_precision,closed_on,closed_precision," +
-  "venue_type,access,operator,aliases,booking_url,latitude,longitude,google_place_id,last_checked,source_1,source_2";
+  "venue_type,access,operator,aliases,booking_url,latitude,longitude,google_place_id,last_checked,source_1,source_2,parent_venue_id,site_label";
 const COURT_COLS =
   "court_id,venue_id,court_label,surface_color,color_basis,cover,glass,status,added_on,added_precision,removed_on,removed_precision";
 const NAME_COLS = "id,venue_id,name,used_from,used_from_precision,used_until,used_until_precision,source";
@@ -84,7 +84,7 @@ function leagueMap(rows: LeagueStatsRow[]): Map<string, VenueLeague> {
   );
 }
 
-const getRawCached = unstable_cache(fetchRaw, ["courts-data-v3"], {
+const getRawCached = unstable_cache(fetchRaw, ["courts-data-v4"], {
   revalidate: 300,
   tags: [COURTS_CACHE_TAG],
 });
@@ -104,10 +104,17 @@ export async function getCourtsData(): Promise<CourtsData> {
   }
 }
 
-/** One venue from the cached data set, or null if the id is unknown. */
+/**
+ * The club for an id, or null if unknown. A site's id returns its club, so callers
+ * compare `venue_id` to redirect site URLs to the club page.
+ */
 export async function getVenue(venueId: string): Promise<Venue | null> {
   const data = await getCourtsData();
-  return data.venues.find((v) => v.venue_id === venueId) ?? null;
+  return (
+    data.venues.find((v) => v.venue_id === venueId) ??
+    data.venues.find((v) => v.sites.some((s) => s.venue_id === venueId)) ??
+    null
+  );
 }
 
 async function fetchVenuePlayers(venueId: string): Promise<VenueLeaguePlayer[]> {

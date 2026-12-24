@@ -156,12 +156,18 @@ export type VenueForm = Partial<{
   source_2: string;
   last_checked: string;
   notes: string;
+  /** Club this venue is a site of ("" = a club itself). */
+  parent_venue_id: string;
+  site_label: string;
 }>;
 
-/** Fields a community suggestion may propose (no internal notes, sources or ids). */
+/**
+ * Fields a community suggestion may propose (no internal notes, sources or ids). No booking
+ * link: the league is independent of the clubs and the site doesn't show one.
+ */
 export const SUGGESTABLE_FIELDS = [
   "status", "city", "province", "region", "opened", "closed",
-  "venue_type", "access", "operator", "booking_url", "location",
+  "venue_type", "access", "operator", "location",
 ] as const satisfies readonly (keyof VenueForm)[];
 export type SuggestableField = (typeof SUGGESTABLE_FIELDS)[number];
 
@@ -171,6 +177,7 @@ export const FIELD_LABELS: Record<keyof VenueForm, string> = {
   aliases: "Also known as", booking_url: "Booking link", location: "Location",
   google_place_id: "Google place id", source_1: "Source 1", source_2: "Source 2",
   last_checked: "Last checked", notes: "Internal notes",
+  parent_venue_id: "Site of", site_label: "Site name",
 };
 
 /** DB columns for a venue update. */
@@ -196,6 +203,8 @@ export type VenuePatch = Partial<{
   source_2: string | null;
   last_checked: string | null;
   notes: string | null;
+  parent_venue_id: string | null;
+  site_label: string | null;
 }>;
 
 export type Validated<T> = { ok: true; value: T } | { ok: false; errors: Record<string, string> };
@@ -210,6 +219,7 @@ export function venueToForm(v: {
   operator: string | null; aliases: string[] | null; booking_url: string | null;
   latitude: number | null; longitude: number | null; google_place_id: string | null;
   source_1: string | null; source_2: string | null; last_checked: string | null; notes?: string | null;
+  parent_venue_id?: string | null; site_label?: string | null;
 }): Required<VenueForm> {
   return {
     name: v.name,
@@ -230,6 +240,8 @@ export function venueToForm(v: {
     source_2: v.source_2 ?? "",
     last_checked: v.last_checked ?? "",
     notes: v.notes ?? "",
+    parent_venue_id: v.parent_venue_id ?? "",
+    site_label: v.site_label ?? "",
   };
 }
 
@@ -292,6 +304,15 @@ export function validateVenueForm(form: Record<string, unknown>, opts: { require
     else out.last_checked = p?.date ?? null;
   }
   if (has(form, "notes")) out.notes = cleanText(form.notes, 4000);
+  if (has(form, "parent_venue_id")) {
+    const p = text("parent_venue_id");
+    if (p && !VENUE_ID_RE.test(p)) errors.parent_venue_id = "Choose a club.";
+    else out.parent_venue_id = p;
+  }
+  if (has(form, "site_label")) {
+    const l = text("site_label", 40);
+    out.site_label = l;
+  }
 
   return Object.keys(errors).length ? { ok: false, errors } : { ok: true, value: out };
 }

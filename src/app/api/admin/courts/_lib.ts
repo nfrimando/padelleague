@@ -21,6 +21,6 @@ export const dbError = (scope: string, err: { message?: string } | null) => {
 
 export const ADMIN_VENUE_COLS =
   "venue_id,name,status,city,province,region,confidence,opened_on,opened_precision,closed_on,closed_precision," +
-  "venue_type,access,operator,aliases,booking_url,latitude,longitude,google_place_id,last_checked,source_1,source_2,notes,updated_at";
+  "venue_type,access,operator,aliases,booking_url,latitude,longitude,google_place_id,last_checked,source_1,source_2,notes,updated_at,parent_venue_id,site_label";
 export const ADMIN_COURT_COLS =
   "court_id,venue_id,court_label,surface_color,color_basis,cover,glass,status,added_on,added_precision,removed_on,removed_precision,notes";

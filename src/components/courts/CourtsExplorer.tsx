@@ -1,10 +1,9 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { ChevronDown, List, Map as MapIcon, Plus, Search, SlidersHorizontal, X } from "lucide-react";
 import { Modal } from "@/components/Modal";
-import { colorHex } from "@/lib/courts/colors";
 import {
   COURTS_SORT_OPTIONS,
   DEFAULT_COURTS_SORT,
@@ -15,13 +14,12 @@ import {
   venueMatches,
   type CourtsFilter,
 } from "@/lib/courts/explore";
-import { COVERS, SURFACE_COLORS, VENUE_STATUSES, type CourtsData, type VenueStatus } from "@/lib/courts/types";
+import { COVERS, SURFACE_COLORS, VENUE_STATUSES, type CourtsData } from "@/lib/courts/types";
 import { replaceParams } from "@/lib/urlParams";
-import CourtsMap, { LEGEND_SIZES } from "./CourtsMap";
+import CourtsMap, { type MapSelection } from "./CourtsMap";
 import CourtsPassport from "./CourtsPassport";
 import SuggestEditForm from "./SuggestEditForm";
 import VenueTile from "./VenueTile";
-import { MarkerShape } from "./VenueMarker";
 
 const selectCls =
   "w-full cursor-pointer rounded-lg border border-[#22304a] bg-[#0B111C] px-2.5 py-2 text-xs text-white focus:border-[#00C8DC]/60 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#00C8DC]/40";
@@ -40,7 +38,7 @@ export default function CourtsExplorer({ data }: { data: CourtsData }) {
   // Old shared links (/courts?venue=x) open the venue's own page.
   const legacyVenue = searchParams.get("venue");
   useEffect(() => {
-    if (legacyVenue && data.venues.some((v) => v.venue_id === legacyVenue)) {
+    if (legacyVenue && data.venues.some((v) => v.venue_id === legacyVenue || v.sites.some((x) => x.venue_id === legacyVenue))) {
       router.replace(`/courts/${legacyVenue}`);
     }
   }, [legacyVenue, data.venues, router]);
@@ -70,7 +68,6 @@ function CourtsExplorerView({
   setParams: SetParams;
   interactive: boolean;
 }) {
-  const router = useRouter();
   const { venues, totals } = data;
   const filter = parseCourtsFilter(params);
   const sort = parseCourtsSort(params);
@@ -78,6 +75,30 @@ function CourtsExplorerView({
   const hasMap = totals.withLocation > 0;
   const view = hasMap && params.get("view") !== "list" ? "map" : "list";
   const [filtersOpen, setFiltersOpen] = useState(false);
+
+  // The club open on the map lives in the URL (?club=&site=), so it can be shared.
+  const clubParam = params.get("club");
+  const siteParam = params.get("site");
+  const selection: MapSelection = useMemo(() => {
+    const v = clubParam ? venues.find((x) => x.venue_id === clubParam) : undefined;
+    if (!v) return null;
+    const siteId = siteParam && v.sites.some((s) => s.venue_id === siteParam) ? siteParam : v.venue_id;
+    return { venueId: v.venue_id, siteId };
+  }, [clubParam, siteParam, venues]);
+  const select = useCallback(
+    (s: MapSelection) =>
+      setParams({ club: s?.venueId ?? null, site: s && s.siteId !== s.venueId ? s.siteId : null }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [params.toString()],
+  );
+  const mapRef = useRef<HTMLElement>(null);
+  // A tile focuses its club on the map (switching from the list view if needed); the map
+  // card is where the club page link lives.
+  const showOnMap = (venueId: string) => {
+    setParams({ view: null, club: venueId, site: null });
+    // On phones the map sits above the list; wait a frame in case the map just mounted.
+    requestAnimationFrame(() => mapRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }));
+  };
 
   const filterKey = JSON.stringify(filter);
   const shown = useMemo(
@@ -255,9 +276,9 @@ function CourtsExplorerView({
 
       <div className={`mt-3 ${view === "map" ? "flex flex-col gap-6 lg:grid lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)] lg:items-start" : ""}`}>
         {view === "map" && (
-          <section aria-label="Map" className="lg:sticky lg:top-20">
-            <CourtsMap venues={shown} totalVenues={venues.length} selectedId={null} onSelect={(id) => router.push(`/courts/${id}`)} />
-            <Legend colors={presentColors} />
+          <section ref={mapRef} aria-label="Map" className="scroll-mt-20 lg:sticky lg:top-20">
+            <CourtsMap venues={shown} selection={selection} onSelect={select} />
+            <MapLegend />
           </section>
         )}
         <section aria-label="Venues">
@@ -267,7 +288,12 @@ function CourtsExplorerView({
             <ul className={`grid gap-3 ${view === "map" ? "grid-cols-1 sm:grid-cols-2" : "grid-cols-1 sm:grid-cols-2 lg:grid-cols-3"}`}>
               {shown.map((v, i) => (
                 <li key={v.venue_id} className="flex">
-                  <VenueTile venue={v} index={i} />
+                  <VenueTile
+                    venue={v}
+                    index={i}
+                    selected={view === "map" && selection?.venueId === v.venue_id}
+                    onSelect={hasMap ? () => showOnMap(v.venue_id) : undefined}
+                  />
                 </li>
               ))}
             </ul>
@@ -365,39 +391,14 @@ function SearchPill({ value, onChange, disabled }: { value: string; onChange: (v
   );
 }
 
-function Legend({ colors }: { colors: readonly string[] }) {
-  const sw = (status: VenueStatus) => (
-    <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
-      <MarkerShape cx={8} cy={8} r={6} colors={[{ color: null, count: 1 }]} status={status} strokeScale={0.8} />
-    </svg>
-  );
+function MapLegend() {
+  const dot = "inline-block h-2.5 w-2.5 rounded-full";
   return (
-    <div className="mt-3 flex flex-wrap gap-x-6 gap-y-3 text-xs text-[#8A9BBA]" aria-label="Legend">
-      <div className="flex items-center gap-2">
-        <span className="font-bold uppercase tracking-[0.12em] text-[#687FA3]">Size</span>
-        {LEGEND_SIZES.map((s) => (
-          <span key={s.courts} className="inline-flex items-center gap-1">
-            <svg width={s.r * 2 + 2} height={s.r * 2 + 2} aria-hidden="true">
-              <circle cx={s.r + 1} cy={s.r + 1} r={s.r} fill="none" stroke="#8A9BBA" />
-            </svg>
-            {s.courts}
-          </span>
-        ))}
-        <span>courts</span>
-      </div>
-      <div className="flex flex-wrap items-center gap-3">
-        <span className="inline-flex items-center gap-1">{sw("Open")} Open</span>
-        <span className="inline-flex items-center gap-1">{sw("Unconfirmed")} Unconfirmed</span>
-        <span className="inline-flex items-center gap-1">{sw("Closed")} Closed</span>
-      </div>
-      <div className="flex flex-wrap items-center gap-2">
-        {colors.map((c) => (
-          <span key={c} className="inline-flex items-center gap-1">
-            <span className="inline-block h-2.5 w-2.5 rounded-full border border-white/20" style={{ background: colorHex(c === "Unknown" ? null : (c as never)) }} />
-            {c === "Unknown" ? "Colour not recorded" : c}
-          </span>
-        ))}
-      </div>
+    <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-[#8A9BBA]" aria-label="Legend">
+      <span className="inline-flex items-center gap-1.5"><span className={`${dot} bg-[#00C8DC]`} /> Open</span>
+      <span className="inline-flex items-center gap-1.5"><span className={`${dot} border-2 border-[#00C8DC]`} /> Unconfirmed or planned</span>
+      <span className="inline-flex items-center gap-1.5"><span className={`${dot} bg-[#4A5A78]`} /> Closed</span>
+      <span className="text-[#687FA3]">Tap a pin or a club below. Numbers are groups of clubs.</span>
     </div>
   );
 }

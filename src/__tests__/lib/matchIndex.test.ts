@@ -62,6 +62,9 @@ describe("filterIndex", () => {
   it("filters by venue id", () => {
     const withVenue = [...rows, m(13, { venue: "Court B", venue_id: "court-b" }), m(14, { venue: null, venue_id: null })];
     expect(filterIndex(withVenue, { event: null, type: null, playerIds: [], venue: "court-b" }, null).map((r) => r.match_id)).toEqual([13]);
+    // A club and its sites, comma-separated.
+    expect(filterIndex(withVenue, { event: null, type: null, playerIds: [], venue: "court-a,court-b" }, null).map((r) => r.match_id)).toContain(13);
+    expect(filterIndex(withVenue, { event: null, type: null, playerIds: [], venue: "court-a,court-b" }, null).map((r) => r.match_id)).not.toContain(14);
   });
 
   it("requires every selected player", () => {

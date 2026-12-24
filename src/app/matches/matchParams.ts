@@ -45,8 +45,9 @@ export function parseFilter(params: ParamsLike): MatchFilter {
   };
 }
 
+/** One venue id, or up to 5 joined by commas (a club and its sites). */
 function parseVenueId(value: string | null): string | null {
-  return value && /^[a-z0-9]+(-[a-z0-9]+)*$/.test(value) ? value : null;
+  return value && /^[a-z0-9]+(-[a-z0-9]+)*(,[a-z0-9]+(-[a-z0-9]+)*){0,4}$/.test(value) ? value : null;
 }
 
 export function parseMonth(params: ParamsLike): string | null {

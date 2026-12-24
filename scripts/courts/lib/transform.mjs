@@ -11,7 +11,7 @@ export const STATUSES = ["Open", "Unconfirmed", "Planned", "Temporarily closed",
 export const PRECISIONS = ["Exact", "Month", "Year", "No later than"];
 export const CONFIDENCE = ["High", "Medium", "Low"];
 export const COVERS = ["Indoor", "Roofed", "Outdoor", "Unknown"];
-export const COLORS = ["Blue", "Green", "Pink", "Red", "Grey", "Purple", "Orange", "Black", "Other"];
+export const COLORS = ["Blue", "Green", "Pink", "Red", "Grey", "Purple", "Orange", "Terracotta", "Black", "Other"];
 export const COLOR_BASIS = ["Published", "From court name", "From photo", "Seen in person"];
 export const HISTORY_EVENTS = [
   "Built", "Soft opened", "Opened", "Expanded", "Reduced",

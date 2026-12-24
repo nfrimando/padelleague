@@ -22,7 +22,7 @@ const venue = (o: Partial<VenueRow>): VenueRow => ({
   opened_on: null, opened_precision: null, closed_on: null, closed_precision: null,
   venue_type: null, access: null, operator: null, aliases: null, booking_url: null,
   latitude: null, longitude: null, google_place_id: null, last_checked: "2026-12-01",
-  source_1: null, source_2: null, ...o,
+  source_1: null, source_2: null, parent_venue_id: null, site_label: null, ...o,
 });
 const court = (o: Partial<CourtRow>): CourtRow => ({
   court_id: "c", venue_id: "v", court_label: null, surface_color: null, color_basis: null,

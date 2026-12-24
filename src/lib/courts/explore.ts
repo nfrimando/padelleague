@@ -29,7 +29,7 @@ export function venueMatches(v: Venue, f: CourtsFilter): boolean {
   if (f.color === "Unknown" && !v.colors.some((c) => c.color === null)) return false;
   if (f.color && f.color !== "Unknown" && !v.colors.some((c) => c.color === f.color)) return false;
   if (f.q.trim()) {
-    const hay = [v.name, ...v.aliases, ...v.pastNames.map((n) => n.name), v.city, v.province, v.region, v.operator]
+    const hay = [v.name, ...v.aliases, ...v.pastNames.map((n) => n.name), ...v.sites.flatMap((x) => [x.name, x.label]), v.city, v.province, v.region, v.operator]
       .filter(Boolean)
       .join(" ")
       .toLowerCase();
@@ -106,3 +106,4 @@ export function hostOf(url: string): string | null {
     return null;
   }
 }
+

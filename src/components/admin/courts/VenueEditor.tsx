@@ -31,7 +31,7 @@ const EMPTY_FORM: FormState = venueToForm({
   name: "", status: "Open", city: null, province: null, region: null, opened_on: null, opened_precision: null,
   closed_on: null, closed_precision: null, venue_type: null, access: null, operator: null, aliases: [],
   booking_url: null, latitude: null, longitude: null, google_place_id: null, source_1: null, source_2: null,
-  last_checked: null, notes: null,
+  last_checked: null, notes: null, parent_venue_id: null, site_label: null,
 });
 
 function toRow(c: AdminCourt): CourtRow {
@@ -76,6 +76,12 @@ export default function VenueEditor({
   const set = (k: keyof FormState) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) =>
     setForm((f) => ({ ...f, [k]: e.target.value }));
   const coords = parseCoordinates(form.location);
+  // Clubs this venue can be a site of: top-level venues other than itself, and only if it has no sites.
+  const hasSites = !!venue && data.venues.some((v) => v.parent_venue_id === venue.venue_id);
+  const parentOptions = useMemo(
+    () => data.venues.filter((v) => !v.parent_venue_id && v.venue_id !== venueId).sort((a, b) => a.name.localeCompare(b.name)),
+    [data.venues, venueId],
+  );
   const regions = useMemo(
     () => [...new Set(data.venues.map((v) => v.region).filter((r): r is string => !!r))].sort(),
     [data.venues],
@@ -169,6 +175,22 @@ export default function VenueEditor({
             </select>
           </div>
           {field("operator", "Operator")}
+          <div>
+            <label className={labelCls} htmlFor="venue-parent_venue_id">Site of (same club, other location)</label>
+            <select id="venue-parent_venue_id" value={form.parent_venue_id} onChange={set("parent_venue_id")}
+              disabled={hasSites} className={`${inputCls} disabled:cursor-not-allowed disabled:opacity-60`}>
+              <option value="">— Its own club —</option>
+              {parentOptions.map((p) => <option key={p.venue_id} value={p.venue_id}>{p.name}</option>)}
+            </select>
+            <p className="mt-1 text-[11px] text-slate-500">
+              {hasSites ? "This club has sites, so it can't be a site itself." : "A site keeps its own pin, courts and matches; the public page shows one club."}
+            </p>
+            {errors.parent_venue_id && <p className="mt-1 text-xs text-rose-400">{errors.parent_venue_id}</p>}
+          </div>
+          <div>
+            {field("site_label", "Site name", { placeholder: "e.g. Pavilion", maxLength: 40 })}
+            <p className="mt-1 text-[11px] text-slate-500">Shown on the map and club page when the club has more than one location.</p>
+          </div>
           <div>
             {field("opened", "Opened", { placeholder: "2025-07" })}
             <p className="mt-1 text-[11px] text-slate-500">{dateHint("opened")}</p>

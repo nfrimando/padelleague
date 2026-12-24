@@ -52,3 +52,39 @@ button {
 button:disabled {
   cursor: not-allowed;
 }
+
+/* /courts map: dark hover label and controls (MapLibre ships light defaults). */
+.courts-map-popup .maplibregl-popup-content {
+  background: #0e1523;
+  color: #fff;
+  font-size: 12px;
+  font-weight: 700;
+  padding: 4px 10px;
+  border-radius: 9999px;
+  border: 1px solid rgba(0, 200, 220, 0.35);
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.4);
+}
+.courts-map-popup .maplibregl-popup-tip {
+  display: none;
+}
+.courts-map .maplibregl-ctrl-group {
+  background: #162032;
+  border: 1px solid rgba(104, 127, 163, 0.25);
+  box-shadow: none;
+}
+.courts-map .maplibregl-ctrl-group button + button {
+  border-top-color: rgba(104, 127, 163, 0.25);
+}
+.courts-map .maplibregl-ctrl-group button .maplibregl-ctrl-icon {
+  filter: invert(1) brightness(0.8);
+}
+.courts-map .maplibregl-ctrl-attrib {
+  background: rgba(14, 21, 35, 0.8);
+  color: #8a9bba;
+}
+.courts-map .maplibregl-ctrl-attrib a {
+  color: #8a9bba;
+}
+.courts-map .maplibregl-ctrl-attrib-button {
+  filter: invert(1);
+}

@@ -31,10 +31,13 @@ function Stat({ value, label }: { value: string | number; label: string }) {
 /** League history at one venue: stats, best records, the viewer's record and the latest matches. */
 export default function VenueLeague({
   venueId,
+  siteIds,
   league,
   players,
 }: {
   venueId: string;
+  /** Every venue id of the club: itself and its sites (matches are linked per site). */
+  siteIds: string[];
   league: VenueLeagueStats | null;
   players: VenueLeaguePlayer[];
 }) {
@@ -49,15 +52,17 @@ export default function VenueLeague({
       </section>
     );
   }
-  return <LeagueDetail venueId={venueId} league={league} players={players} />;
+  return <LeagueDetail venueId={venueId} siteIds={siteIds} league={league} players={players} />;
 }
 
 function LeagueDetail({
   venueId,
+  siteIds,
   league,
   players,
 }: {
   venueId: string;
+  siteIds: string[];
   league: VenueLeagueStats;
   players: VenueLeaguePlayer[];
 }) {
@@ -67,18 +72,20 @@ function LeagueDetail({
     () => new Map<string, Player>(directory.map((p) => [String(p.player_id), p])),
     [directory],
   );
-  const { records, playerId } = usePlayerVenueRecords();
+  const siteKey = siteIds.join(",");
+  const clubOf = useMemo(() => new Map(siteKey.split(",").map((id) => [id, venueId])), [siteKey, venueId]);
+  const { records, playerId } = usePlayerVenueRecords(clubOf);
   const mine = playerId ? records.find((r) => r.venueId === venueId) ?? null : null;
 
   const { matches: index } = useMatchIndex();
   const latestIds = useMemo(
     () =>
       index
-        .filter((m) => m.venue_id === venueId && m.status === "completed")
+        .filter((m) => m.venue_id !== null && clubOf.has(m.venue_id) && m.status === "completed")
         .sort(compareMatchesDesc)
         .slice(0, LATEST)
         .map((m) => m.match_id),
-    [index, venueId],
+    [index, clubOf],
   );
   const { matches: latest, loading: latestLoading } = useMatchDetails(latestIds);
   const { eventMap } = useEventMap();
@@ -172,7 +179,7 @@ function LeagueDetail({
         <div className="flex items-baseline justify-between gap-3">
           <h2 className={sectionTitle}>Latest matches here</h2>
           <Link
-            href={`/matches?venue=${venueId}&view=feed`}
+            href={`/matches?venue=${siteKey}&view=feed`}
             className="inline-flex items-center gap-1 text-xs font-bold text-[#00C8DC] transition-colors hover:text-white"
           >
             All matches <ArrowRight size={13} />

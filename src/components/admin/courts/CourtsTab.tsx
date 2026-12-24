@@ -128,7 +128,11 @@ export function CourtsTab({ enabled }: { enabled: boolean }) {
                     }`}>
                     <span className="min-w-0">
                       <span className="block truncate font-medium">{v.name}</span>
-                      <span className="block truncate text-[11px] text-slate-500">{v.city ?? "—"} · {v.status}</span>
+                      <span className="block truncate text-[11px] text-slate-500">
+                        {v.parent_venue_id
+                          ? `Site of ${data.venues.find((p) => p.venue_id === v.parent_venue_id)?.name ?? v.parent_venue_id}`
+                          : `${v.city ?? "—"} · ${v.status}`}
+                      </span>
                     </span>
                     {v.latitude == null && <MapPin className="h-3.5 w-3.5 shrink-0 text-amber-400/80" aria-label="No location" />}
                   </button>

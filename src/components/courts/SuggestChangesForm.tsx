@@ -21,7 +21,6 @@ const HINTS: Partial<Record<SuggestableField, string>> = {
   opened: "2025, 2025-07 or 2025-07-14",
   closed: "Leave empty if it's still open",
   location: "Paste the Google Maps link of the club",
-  booking_url: "https://playtomic.com/clubs/…",
 };
 
 /**
@@ -117,7 +116,7 @@ export default function SuggestChangesForm({ venue, onDone }: { venue: Venue; on
     else if (k === "venue_type") control = <select {...common}><option value="">Not sure</option>{VENUE_TYPE_OPTIONS.map((s) => <option key={s}>{s}</option>)}</select>;
     else control = <input {...common} placeholder={HINTS[k]} />;
     return (
-      <div key={k} className={k === "location" || k === "booking_url" ? "sm:col-span-2" : ""}>
+      <div key={k} className={k === "location" ? "sm:col-span-2" : ""}>
         <label htmlFor={`sg-${k}`} className={labelCls}>
           {FIELD_LABELS[k]}
           {isChanged && <span className="ml-1.5 normal-case tracking-normal text-[#00C8DC]">changed</span>}

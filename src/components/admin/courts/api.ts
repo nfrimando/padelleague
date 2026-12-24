@@ -55,6 +55,8 @@ export type AdminVenue = {
   source_2: string | null;
   notes: string | null;
   updated_at: string;
+  parent_venue_id: string | null;
+  site_label: string | null;
 };
 
 export type AdminCourt = {

@@ -3,7 +3,6 @@
 import { colorHex } from "@/lib/courts/colors";
 import { hostOf } from "@/lib/courts/explore";
 import type { ColorShare, VenueStatus } from "@/lib/courts/types";
-import { MarkerShape } from "./VenueMarker";
 
 const STATUS_CLASS: Record<VenueStatus, string> = {
   Open: "text-emerald-300 border-emerald-400/30 bg-emerald-400/10",
@@ -13,13 +12,14 @@ const STATUS_CLASS: Record<VenueStatus, string> = {
   Closed: "text-slate-400 border-slate-500/30 bg-slate-500/10",
 };
 
-/** Status as text plus the same shape used on the map, so colour is never the only cue. */
-export function StatusPill({ status, colors }: { status: VenueStatus; colors?: ColorShare[] }) {
+/** Status as text with a small dot (the text carries the meaning; the dot is decoration). */
+export function StatusPill({ status }: { status: VenueStatus }) {
   return (
     <span className={`inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-[10px] font-bold uppercase tracking-[0.12em] ${STATUS_CLASS[status]}`}>
-      <svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true">
-        <MarkerShape cx={5} cy={5} r={4.2} colors={colors ?? [{ color: null, count: 1 }]} status={status} strokeScale={0.6} />
-      </svg>
+      <span
+        className={`inline-block h-1.5 w-1.5 rounded-full ${status === "Unconfirmed" || status === "Planned" ? "ring-1 ring-current" : "bg-current"}`}
+        aria-hidden="true"
+      />
       {status}
     </span>
   );

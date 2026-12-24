@@ -25,6 +25,8 @@ export default function VenueFacts({ venue: v }: { venue: Venue }) {
   const lastChecked = formatExactDate(v.last_checked);
   const knownColors = v.colors.filter((c) => c.color);
   const sources = [v.source_1, v.source_2].filter((s): s is string => !!s);
+  // Clubs with sites label each court with its site.
+  const siteLabel = new Map(v.sites.map((s) => [s.venue_id, s.label]));
 
   return (
     <div className="space-y-5">
@@ -82,7 +84,10 @@ export default function VenueFacts({ venue: v }: { venue: Venue }) {
           <ul className="divide-y divide-[#162032] border-t border-[#22304a] text-xs">
             {v.courts.map((c) => (
               <li key={c.court_id} className="flex flex-wrap items-center justify-between gap-2 px-3 py-2">
-                <span className="text-[#D5DEEE]">{c.court_label ?? c.court_id}</span>
+                <span className="text-[#D5DEEE]">
+                  {c.court_label ?? c.court_id}
+                  {siteLabel.size > 0 && <span className="text-[#687FA3]"> · {siteLabel.get(c.venue_id) ?? ""}</span>}
+                </span>
                 <span className="text-[#8A9BBA]">
                   {[
                     c.surface_color ? `${c.surface_color}${c.color_basis ? ` (${c.color_basis.toLowerCase()})` : ""}` : "Colour unknown",

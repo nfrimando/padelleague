@@ -2,28 +2,41 @@
 
 import Link from "next/link";
 import { Lock, MapPin, Trophy } from "lucide-react";
-import { venueGradient } from "@/lib/courts/colors";
+import { VENUE_BACKDROP } from "@/lib/courts/colors";
 import { photoUrl } from "@/lib/courts/photos";
 import { accessBadge, courtsCountText } from "@/lib/courts/explore";
 import type { Venue } from "@/lib/courts/types";
 import { ColorSwatches, StatusPill } from "./bits";
 import { Stars } from "./community";
 
-/** One venue in the /courts grid. The whole card links to its page. */
-export default function VenueTile({ venue: v, index = 0 }: { venue: Venue; index?: number }) {
+/**
+ * One club in the /courts grid. With `onSelect` the whole card focuses the club on the map
+ * (whose card links to the club page); without it (no coordinates yet) it links to the page.
+ */
+export default function VenueTile({
+  venue: v,
+  index = 0,
+  selected = false,
+  onSelect,
+}: {
+  venue: Venue;
+  index?: number;
+  selected?: boolean;
+  onSelect?: () => void;
+}) {
   const where = [v.city, v.province].filter(Boolean).join(", ") || v.region || "Location unknown";
   const access = accessBadge(v.access);
   const league = v.league && v.league.matches > 0 ? v.league : null;
 
-  return (
-    <Link
-      href={`/courts/${v.venue_id}`}
-      style={{ animationDelay: `${Math.min(index, 12) * 30}ms` }}
-      className={`group flex w-full flex-col overflow-hidden rounded-2xl border border-[#687FA3]/15 bg-[#121b2c] transition-[border-color,transform] duration-200 hover:-translate-y-0.5 hover:border-[#00C8DC]/40 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#00C8DC]/60 motion-safe:animate-card-in ${
-        v.status === "Closed" ? "opacity-60" : ""
-      }`}
-    >
-      <div className="relative h-20 shrink-0 overflow-hidden" style={{ background: venueGradient(v.colors) }}>
+  const className = `group flex w-full flex-col overflow-hidden rounded-2xl border bg-[#121b2c] text-left ${
+    selected ? "border-[#00C8DC]/70 ring-1 ring-[#00C8DC]/40" : "border-[#687FA3]/15"
+  } transition-[border-color,transform] duration-200 hover:-translate-y-0.5 hover:border-[#00C8DC]/40 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#00C8DC]/60 motion-safe:animate-card-in ${
+    v.status === "Closed" ? "opacity-60" : ""
+  }`;
+  const style = { animationDelay: `${Math.min(index, 12) * 30}ms` };
+  const body = (
+    <>
+      <div className="relative h-20 shrink-0 overflow-hidden" style={{ background: VENUE_BACKDROP }}>
         {v.coverPhoto ? (
           <>
             {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -35,7 +48,7 @@ export default function VenueTile({ venue: v, index = 0 }: { venue: Venue; index
           <div className="absolute inset-0 bg-[repeating-linear-gradient(90deg,transparent_0_31px,rgba(255,255,255,0.05)_31px_32px)]" />
         )}
         <div className="absolute bottom-2 left-3 right-3 flex items-center justify-between gap-2">
-          <StatusPill status={v.status} colors={v.colors} />
+          <StatusPill status={v.status} />
           {access && (
             <span className="inline-flex items-center gap-1 rounded-full bg-[#0E1523]/70 px-2 py-0.5 text-[10px] font-bold uppercase tracking-[0.12em] text-[#C8D3E6]">
               <Lock className="h-2.5 w-2.5" /> {access}
@@ -64,6 +77,7 @@ export default function VenueTile({ venue: v, index = 0 }: { venue: Venue; index
             {courtsCountText(v)}
             <ColorSwatches colors={v.colors} showUnknown={false} />
           </span>
+          {v.sites.length > 1 && <span className="text-[11px] text-[#687FA3]">{v.sites.length} locations</span>}
           {league && (
             <span
               className="inline-flex items-center gap-1 rounded-full border border-[#00C8DC]/25 bg-[#00C8DC]/10 px-2 py-0.5 text-[11px] font-bold text-[#00C8DC]"
@@ -75,6 +89,17 @@ export default function VenueTile({ venue: v, index = 0 }: { venue: Venue; index
           )}
         </div>
       </div>
+    </>
+  );
+
+  return onSelect ? (
+    <button type="button" onClick={onSelect} aria-pressed={selected} style={style} className={className}>
+      {body}
+      <span className="sr-only">Show on the map</span>
+    </button>
+  ) : (
+    <Link href={`/courts/${v.venue_id}`} style={style} className={className}>
+      {body}
     </Link>
   );
 }

@@ -6,7 +6,7 @@ export type VenueStatus = (typeof VENUE_STATUSES)[number];
 
 export type DatePrecision = "Exact" | "Month" | "Year" | "No later than";
 
-export const SURFACE_COLORS = ["Blue", "Green", "Pink", "Red", "Grey", "Purple", "Orange", "Black", "Other"] as const;
+export const SURFACE_COLORS = ["Blue", "Green", "Pink", "Red", "Grey", "Purple", "Orange", "Terracotta", "Black", "Other"] as const;
 export type SurfaceColor = (typeof SURFACE_COLORS)[number];
 
 export const COVERS = ["Indoor", "Roofed", "Outdoor", "Unknown"] as const;
@@ -37,6 +37,10 @@ export type VenueRow = {
   last_checked: string | null;
   source_1: string | null;
   source_2: string | null;
+  /** Set when this row is a site of another club (a second location with its own coordinates). */
+  parent_venue_id: string | null;
+  /** Short name of the location within its club, e.g. "Pavilion". */
+  site_label: string | null;
 };
 
 export type CourtRow = {
@@ -97,6 +101,20 @@ export type VenueLeaguePlayer = {
   lastMatch: string | null;
 };
 
+/** One location of a club. A club with sites lists itself first, then its sites. */
+export type VenueSite = {
+  venue_id: string;
+  name: string;
+  label: string;
+  status: VenueStatus;
+  latitude: number | null;
+  longitude: number | null;
+  courtsRecorded: number;
+  courtsOpen: number;
+  /** Completed league matches at this location only. */
+  leagueMatches: number;
+};
+
 export type Venue = VenueRow & {
   aliases: string[];
   courts: CourtRow[];
@@ -114,6 +132,11 @@ export type Venue = VenueRow & {
   rating: { count: number; average: number } | null;
   /** Approved cover photo path in the venue-photos bucket. */
   coverPhoto: string | null;
+  /**
+   * The club's locations when it has more than one (itself + its sites), else empty.
+   * Courts, colours and league stats above already include every site.
+   */
+  sites: VenueSite[];
   /** Dev only: coordinates are fake fixtures, never real data. */
   fakeLocation?: boolean;
 };

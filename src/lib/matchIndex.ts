@@ -35,7 +35,7 @@ export type MatchFilter = {
   event: number | null;
   type: string | null;
   playerIds: string[];
-  /** `venues.venue_id` (set from /courts links). */
+  /** `venues.venue_id`, or several joined by commas (a club and its sites). Set from /courts links. */
   venue: string | null;
 };
 
@@ -92,6 +92,7 @@ export function filterIndex(
   filter: MatchFilter,
   playerIndex: PlayerMatchIndex | null,
 ): IndexedMatch[] {
+  const venues = filter.venue !== null ? new Set(filter.venue.split(",")) : null;
   const playerSets =
     filter.playerIds.length > 0 && playerIndex
       ? filter.playerIds.map((id) => playerIndex.get(id) ?? new Map())
@@ -101,7 +102,7 @@ export function filterIndex(
     .filter((m) => {
       if (filter.event !== null && m.event_id !== filter.event) return false;
       if (filter.type !== null && m.type !== filter.type) return false;
-      if (filter.venue !== null && m.venue_id !== filter.venue) return false;
+      if (venues && !(m.venue_id && venues.has(m.venue_id))) return false;
       if (playerSets && !playerSets.every((s) => s.has(m.match_id))) return false;
       return true;
     })

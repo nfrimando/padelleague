@@ -1,5 +1,5 @@
 import type {
-  ColorShare, CourtRow, CourtsTotals, Cover, HistoryRow, Venue, VenueLeague, VenueNameRow, VenueRow, VenueStatus,
+  ColorShare, CourtRow, CourtsTotals, Cover, HistoryRow, Venue, VenueLeague, VenueNameRow, VenueRow, VenueSite, VenueStatus,
 } from "./types";
 import { VENUE_STATUSES } from "./types";
 
@@ -7,7 +7,23 @@ const STATUS_ORDER: Record<VenueStatus, number> = {
   Open: 0, "Temporarily closed": 1, Planned: 2, Unconfirmed: 3, Closed: 4,
 };
 
-/** Join the four public tables into venue objects. Counts are always calculated, never stored. */
+function colorShares(courts: CourtRow[]): ColorShare[] {
+  const counts = new Map<string, ColorShare>();
+  for (const c of courts) {
+    const k = c.surface_color ?? "";
+    const cur = counts.get(k) ?? { color: c.surface_color ?? null, count: 0 };
+    cur.count += 1;
+    counts.set(k, cur);
+  }
+  return [...counts.values()].sort(
+    (a, b) => (a.color === null ? 1 : 0) - (b.color === null ? 1 : 0) || b.count - a.count,
+  );
+}
+
+/**
+ * Join the four public tables into clubs. Counts are always calculated, never stored.
+ * Sites (rows with `parent_venue_id`) are folded into their club; see `foldSites`.
+ */
 export function assembleVenues(
   venues: VenueRow[],
   courts: CourtRow[],
@@ -28,21 +44,12 @@ export function assembleVenues(
   const namesBy = by(names);
   const historyBy = by(history);
 
-  return venues
+  const all = venues
     .map((v): Venue => {
       const cs = (courtsBy.get(v.venue_id) ?? []).slice().sort((a, b) =>
         a.court_id.localeCompare(b.court_id, undefined, { numeric: true }),
       );
-      const colorCounts = new Map<string, ColorShare>();
-      for (const c of cs) {
-        const k = c.surface_color ?? "";
-        const cur = colorCounts.get(k) ?? { color: c.surface_color ?? null, count: 0 };
-        cur.count += 1;
-        colorCounts.set(k, cur);
-      }
-      const colors = [...colorCounts.values()].sort(
-        (a, b) => (a.color === null ? 1 : 0) - (b.color === null ? 1 : 0) || b.count - a.count,
-      );
+      const colors = colorShares(cs);
       const covers = [...new Set(cs.map((c) => c.cover).filter((c): c is Cover => !!c))];
       const hasLocation = v.latitude != null && v.longitude != null;
       return {
@@ -67,9 +74,83 @@ export function assembleVenues(
         league: league.get(v.venue_id) ?? null,
         rating: extras.ratings?.get(v.venue_id) ?? null,
         coverPhoto: extras.covers?.get(v.venue_id) ?? null,
+        sites: [],
       };
-    })
+    });
+
+  return foldSites(all)
     .sort((a, b) => STATUS_ORDER[a.status] - STATUS_ORDER[b.status] || a.name.localeCompare(b.name));
+}
+
+/**
+ * A club with sites becomes one entry: courts, colours and covers cover every site, and
+ * `sites` lists each location (the club first). League stats already roll up in the RPC,
+ * so a site's own match count is read from its own row and the club's is the remainder.
+ * A site whose club is missing stays on its own.
+ */
+export function foldSites(all: Venue[]): Venue[] {
+  const ids = new Set(all.map((v) => v.venue_id));
+  const sitesOf = new Map<string, Venue[]>();
+  for (const v of all) {
+    if (v.parent_venue_id && ids.has(v.parent_venue_id)) {
+      sitesOf.set(v.parent_venue_id, [...(sitesOf.get(v.parent_venue_id) ?? []), v]);
+    }
+  }
+  return all
+    .filter((v) => !(v.parent_venue_id && ids.has(v.parent_venue_id)))
+    .map((club) => {
+      const kids = (sitesOf.get(club.venue_id) ?? []).sort((a, b) => a.name.localeCompare(b.name));
+      if (kids.length === 0) return club;
+      const members = [club, ...kids];
+      const courts = members.flatMap((m) => m.courts);
+      const kidMatches = kids.reduce((n, k) => n + (k.league?.matches ?? 0), 0);
+      const sites: VenueSite[] = members.map((m) => ({
+        venue_id: m.venue_id,
+        name: m.name,
+        label: m.site_label ?? m.name,
+        status: m.status,
+        latitude: m.latitude,
+        longitude: m.longitude,
+        courtsRecorded: m.courtsRecorded,
+        courtsOpen: m.courtsOpen,
+        leagueMatches: m === club ? Math.max(0, (club.league?.matches ?? 0) - kidMatches) : (m.league?.matches ?? 0),
+      }));
+      return {
+        ...club,
+        courts,
+        courtsRecorded: courts.length,
+        courtsOpen: courts.filter((c) => c.status === "Open").length,
+        colors: colorShares(courts),
+        covers: [...new Set(courts.map((c) => c.cover).filter((c): c is Cover => !!c))],
+        hasLocation: members.some((m) => m.hasLocation),
+        sites,
+      };
+    });
+}
+
+/** Every mapped location: a club's sites, or the club itself. Only ones with coordinates. */
+export function venuePins(v: Venue): { venueId: string; siteId: string; label: string | null; latitude: number; longitude: number }[] {
+  const locs = v.sites.length > 0
+    ? v.sites.map((s) => ({ siteId: s.venue_id, label: s.label, latitude: s.latitude, longitude: s.longitude }))
+    : [{ siteId: v.venue_id, label: null, latitude: v.latitude, longitude: v.longitude }];
+  return locs
+    .filter((l): l is typeof l & { latitude: number; longitude: number } => l.latitude != null && l.longitude != null)
+    .map((l) => ({ venueId: v.venue_id, ...l }));
+}
+
+/** Club id for any venue id (a site maps to its club). */
+export function clubIdIndex(clubs: Venue[]): Map<string, string> {
+  const m = new Map<string, string>();
+  for (const c of clubs) {
+    m.set(c.venue_id, c.venue_id);
+    for (const s of c.sites) m.set(s.venue_id, c.venue_id);
+  }
+  return m;
+}
+
+/** Every venue id that belongs to a club: itself and its sites. */
+export function clubVenueIds(v: Pick<Venue, "venue_id" | "sites">): string[] {
+  return v.sites.length > 0 ? v.sites.map((s) => s.venue_id) : [v.venue_id];
 }
 
 export function computeTotals(venues: Venue[]): CourtsTotals {

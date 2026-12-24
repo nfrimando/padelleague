@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { assembleVenues } from "@/lib/courts/assemble";
+import { assembleVenues, clubIdIndex, clubVenueIds, venuePins } from "@/lib/courts/assemble";
 import {
   accessBadge, activeCourtsFilterCount, parseCourtsFilter, parseCourtsSort, sortVenues, venueMatches,
 } from "@/lib/courts/explore";
@@ -12,7 +12,7 @@ const row = (o: Partial<VenueRow>): VenueRow => ({
   opened_on: null, opened_precision: null, closed_on: null, closed_precision: null,
   venue_type: null, access: null, operator: null, aliases: null, booking_url: null,
   latitude: null, longitude: null, google_place_id: null, last_checked: null,
-  source_1: null, source_2: null, ...o,
+  source_1: null, source_2: null, parent_venue_id: null, site_label: null, ...o,
 });
 const league = (matches: number): VenueLeague => ({
   matches, upcoming: 0, firstMatch: null, lastMatch: null, players: 0, sets: 0, games: 0, bagels: 0,
@@ -97,5 +97,52 @@ describe("playerVenueRecords", () => {
       { venueId: "b", matches: 1, wins: 1, losses: 0, lastMatch: "2026-01-03" },
     ]);
     expect(playerVenueRecords("99", [m(1, "a", 1)], idx)).toEqual([]);
+  });
+});
+
+describe("club sites", () => {
+  const court = (id: string, venue_id: string, surface_color: "Blue" | "Terracotta") => ({
+    court_id: id, venue_id, court_label: null, surface_color, color_basis: null, cover: null, glass: null,
+    status: "Open" as const, added_on: null, added_precision: null, removed_on: null, removed_precision: null,
+  });
+  const clubs = assembleVenues(
+    [
+      row({ venue_id: "main", name: "Play Main", site_label: "Greenfield", latitude: 14.575, longitude: 121.051 }),
+      row({ venue_id: "annex", name: "Play Annex", parent_venue_id: "main", site_label: "Pavilion", latitude: 14.578, longitude: 121.053 }),
+      row({ venue_id: "solo", name: "Solo", latitude: 10.3, longitude: 123.9 }),
+      row({ venue_id: "orphan", name: "Orphan", parent_venue_id: "gone" }),
+    ],
+    [court("m-1", "main", "Blue"), court("m-2", "main", "Blue"), court("a-1", "annex", "Terracotta")],
+    [],
+    [],
+    // The RPC rolls a club's sites into its own row.
+    new Map([["main", league(421)], ["annex", league(96)]]),
+  );
+  const main = clubs.find((v) => v.venue_id === "main")!;
+
+  it("folds a site into its club: one entry, courts and colours from every site", () => {
+    expect(clubs.map((v) => v.venue_id).sort()).toEqual(["main", "orphan", "solo"]);
+    expect(main.courtsRecorded).toBe(3);
+    expect(main.colors.map((c) => c.color)).toEqual(["Blue", "Terracotta"]);
+    expect(main.league?.matches).toBe(421);
+  });
+  it("lists each location with its own courts and league matches", () => {
+    expect(main.sites.map((s) => [s.venue_id, s.label, s.courtsRecorded, s.leagueMatches])).toEqual([
+      ["main", "Greenfield", 2, 325],
+      ["annex", "Pavilion", 1, 96],
+    ]);
+    expect(clubs.find((v) => v.venue_id === "solo")!.sites).toEqual([]);
+  });
+  it("gives a pin per located site, all opening the club", () => {
+    expect(venuePins(main).map((p) => [p.venueId, p.siteId])).toEqual([["main", "main"], ["main", "annex"]]);
+    expect(venuePins(clubs.find((v) => v.venue_id === "solo")!)).toHaveLength(1);
+    expect(venuePins(clubs.find((v) => v.venue_id === "orphan")!)).toHaveLength(0);
+  });
+  it("maps site ids to the club, for match links and the passport", () => {
+    expect(clubVenueIds(main)).toEqual(["main", "annex"]);
+    expect(clubIdIndex(clubs).get("annex")).toBe("main");
+  });
+  it("finds a club by its site's name", () => {
+    expect(venueMatches(main, { ...parseCourtsFilter(p("")), q: "pavilion" })).toBe(true);
   });
 });

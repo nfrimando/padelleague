@@ -15,6 +15,17 @@ After the first import, **Supabase is the master copy**. The workbook is only fo
 
 Court counts ("recorded", "open") are always calculated from `courts`; they are never stored.
 
+**Sites (one club, several locations):** a venue with `parent_venue_id` set is a *site* of that club: a second
+location with its own coordinates, courts and matches (e.g. Play Padel Pavilion is a site of Play Padel Greenfield).
+The site shows one tile and one page for the club, and a pin per site on the map. League stats for the club include its sites. `/courts/<site>` redirects to the club.
+`site_label` is the short name shown per location ("Pavilion"). Set both in **Admin › Courts › Venues** ("Site of" and "Site name").
+Only one level: a site can't have sites (a trigger enforces it). Reviews and photos belong to the club, not the site.
+
+**Surface colours:** Blue, Green, Pink, Red, Grey, Purple, Orange, Terracotta, Black, Other.
+
+**No booking or directions:** the league is independent of every club, so the site shows how the league has used each
+court, not how to book it. `booking_url` is still stored (admin only) but isn't shown or suggestable.
+
 **League link:** `matches.venue_id` points at `venues`. A trigger fills it from the free-text `matches.venue`
 (matching `venues.name` or any `venues.aliases`, ignoring case and extra spaces). If a new match label shows up
 unlinked, link it in **Admin › Courts › Match venues** (adds the alias and backfills). The SQL fallback:
@@ -192,9 +203,11 @@ Reviews and photos need sign-in: at most 10 review writes per user per hour, 12 
 - Admin: `src/components/admin/courts/` (tab UI) and `src/app/api/admin/courts/*` (all writes call `revalidateCourts`)
 - Public API: `src/app/api/courts/submissions/route.ts`, `src/app/api/courts/[venueId]/{reviews,photos}/route.ts`
 - Scripts: `scripts/courts/`
-- Schema: `supabase/migrations/20261223000000_add_venues_courts.sql`, league link `20261225000000_courts_league_link.sql`, community `20261225000001_courts_community.sql` + `20261225000002_review_summary_definer.sql`
+- Schema: `supabase/migrations/20261223000000_add_venues_courts.sql`, league link `20261225000000_courts_league_link.sql`, community `20261225000001_courts_community.sql` + `20261225000002_review_summary_definer.sql`, sites + Terracotta `20261225000003_courts_sites_terracotta.sql`
 
-**Boundary data** comes from geoBoundaries gbOpen PHL ADM1 + ADM3 (NAMRIA / PSA / OCHA Philippines, CC BY 3.0 IGO).
+**Map:** a MapLibre street map on the free OpenFreeMap dark style (OpenStreetMap data, no key, no usage limit; attribution is shown on the map). Every club is the same colour; nearby pins cluster when zoomed out. Clicking a pin or a club tile flies to it and opens a card with the league numbers and the club page link. The open club is in the URL (`?club=&site=`).
+
+**Boundary data** (used only by the `/courts` share image) comes from geoBoundaries gbOpen PHL ADM1 + ADM3 (NAMRIA / PSA / OCHA Philippines, CC BY 3.0 IGO).
 It is credited in the page footer. To regenerate, download the two `simplifiedGeometryGeoJSON` files and run
 `node scripts/courts/build-ph-map.mjs <ADM1.geojson> <ADM3.geojson>`.
 

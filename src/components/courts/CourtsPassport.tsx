@@ -1,13 +1,16 @@
 "use client";
 
+import { useMemo } from "react";
 import Link from "next/link";
 import { Stamp } from "lucide-react";
+import { clubIdIndex } from "@/lib/courts/assemble";
 import { usePlayerVenueRecords } from "@/lib/courts/usePlayerVenueRecords";
 import type { Venue } from "@/lib/courts/types";
 
 /** "Your courts passport": the clubs a signed-in member has played league matches at. */
 export default function CourtsPassport({ venues }: { venues: Venue[] }) {
-  const { records, playerId } = usePlayerVenueRecords();
+  const clubOf = useMemo(() => clubIdIndex(venues), [venues]);
+  const { records, playerId } = usePlayerVenueRecords(clubOf);
   if (!playerId || records.length === 0) return null;
   const names = new Map(venues.map((v) => [v.venue_id, v.name]));
   const leagueVenues = venues.filter((v) => (v.league?.matches ?? 0) > 0).length;

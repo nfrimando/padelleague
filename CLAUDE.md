@@ -17,6 +17,7 @@ Core tables: `players`, `matches`, `match_teams`, `match_sets`, `match_player_ra
 - Per-match rating calc is stored in `match_player_ratings` with `formula_name` (prefer `v3` > `v2` when multiple exist). This is the historical record of *each match's* `rating_pre`/`rating_post`.
 - Events are stored in `events` table. "Seasons" are main events, but other types exist.
 - `matches.venue` is the free-text label admins type; `matches.venue_id` links it to the court map (`venues`). A DB trigger resolves the label to a venue by name or `venues.aliases`, so never set `venue_id` by hand unless overriding. Add an alias to link a new label (or use Admin › Courts › Match venues).
+- Court map sites: `venues.parent_venue_id` makes a venue a *site* (second location) of a club: one tile/page per club, a map pin per site, league stats roll up (`get_venue_league_stats`). Never show booking or directions: the league is independent of the clubs.
 - Court map community: `venue_reviews` (one per user per venue, live, admins hide), `venue_photos` (pending until approved; files in storage bucket `venue-photos`), `venue_submissions.proposed` (structured field changes). Public writes go through `/api/courts/*` server routes; `user_id` is never exposed.
 - Admin access is checked against the `admin_users` table
 
@@ -65,7 +66,7 @@ This rewards dominant wins (6-0 6-0) over squeaky wins (7-6 7-6).
 - `/players/[id]` — player profile: hero, full rating chart, partners, rivalries, match history
 - `/matches` — every match as a month heat calendar (default; `?month=&day=`) or a day-grouped feed (`?view=feed`, Upcoming pinned on top), with event / type / player filters (`?event=&type=&players=`; 2 players show head to head)
 - `/events` — open/live/upcoming events as featured cards, then every past event by year (matches, players, most-wins leader). `/events/[event_id]`: hero, signup + payment while open, stats, per-event standings, latest matches, roster. Events are created in Admin › Events (no member proposals)
-- `/courts` — every padel venue in the PH: tiles (league favourites first), collapsed filters (`?q=&region=&status=&cover=&color=&sort=`), map once venues have coordinates. `/courts/[venue_id]`: venue page with league stats at the club, best records, latest matches, photos, reviews, facts and suggest-an-edit. Admins edit everything in Admin › Courts. Runbook: `docs/courts.md`
+- `/courts` — every padel club in the PH: a MapLibre street map (OpenFreeMap) beside club tiles (league favourites first); clicking a tile or pin focuses the club on the map and opens a card linking to its page (`?club=&site=`); collapsed filters (`?q=&region=&status=&cover=&color=&sort=`). `/courts/[venue_id]`: venue page with league stats at the club, best records, latest matches, photos, reviews, facts and suggest-an-edit. Admins edit everything in Admin › Courts. Runbook: `docs/courts.md`
 - `/dashboard` — authenticated player dashboard
 - `/join` — new member application or profile claim
 - `/admin` — admin panel (gated by `admin_users` table)

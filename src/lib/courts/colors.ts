@@ -9,6 +9,7 @@ export const SURFACE_HEX: Record<SurfaceColor, string> = {
   Grey: "#A1A1AA",
   Purple: "#A855F7",
   Orange: "#F97316",
+  Terracotta: "#C4623F",
   Black: "#0A0A0A",
   Other: "#EAB308",
 };
@@ -18,14 +19,5 @@ export function colorHex(c: SurfaceColor | null): string {
   return c ? SURFACE_HEX[c] : UNKNOWN_HEX;
 }
 
-/**
- * A soft gradient in the venue's court colours, used where a photo would go.
- * Unknown colours fall back to the brand slate/cyan.
- */
-export function venueGradient(colors: { color: SurfaceColor | null }[]): string {
-  const known = colors.map((c) => c.color).filter((c): c is SurfaceColor => !!c && c !== "Black");
-  const stops = known.length ? known.slice(0, 3).map((c) => SURFACE_HEX[c]) : ["#00C8DC", "#26375A"];
-  if (stops.length === 1) stops.push("#26375A");
-  const list = stops.map((hex, i) => `${hex}${i === 0 ? "55" : "33"} ${Math.round((i / (stops.length - 1)) * 100)}%`).join(", ");
-  return `linear-gradient(135deg, ${list})`;
-}
+/** The header backdrop for a club without a cover photo: the same brand gradient for every club. */
+export const VENUE_BACKDROP = "linear-gradient(135deg, rgba(0,200,220,0.22) 0%, rgba(38,55,90,0.35) 60%, rgba(18,27,44,0.2) 100%)";
