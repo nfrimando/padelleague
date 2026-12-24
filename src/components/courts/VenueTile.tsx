@@ -4,7 +4,7 @@ import Link from "next/link";
 import { Lock, MapPin, Trophy } from "lucide-react";
 import { VENUE_BACKDROP } from "@/lib/courts/colors";
 import { photoUrl } from "@/lib/courts/photos";
-import { accessBadge, courtsCountText } from "@/lib/courts/explore";
+import { accessBadge, courtsCountText, venueTypeTag } from "@/lib/courts/explore";
 import type { Venue } from "@/lib/courts/types";
 import { ColorSwatches, StatusPill } from "./bits";
 
@@ -23,7 +23,8 @@ export default function VenueTile({
   selected?: boolean;
   onSelect?: () => void;
 }) {
-  const where = [v.city, v.province].filter(Boolean).join(", ") || v.region || "Location unknown";
+  const place = [v.city, v.province].filter(Boolean).join(", ") || v.region || "Location unknown";
+  const where = [venueTypeTag(v.venue_type), place].filter(Boolean).join(" · ");
   const access = accessBadge(v.access);
   const league = v.league && v.league.matches > 0 ? v.league : null;
 

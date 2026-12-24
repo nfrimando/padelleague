@@ -4,7 +4,7 @@ import Link from "next/link";
 import { ArrowRight, CalendarDays, Lock, MapPin, MapPinOff, Trophy, Users, X } from "lucide-react";
 import { VENUE_BACKDROP } from "@/lib/courts/colors";
 import { formatExactDate } from "@/lib/courts/dates";
-import { accessBadge, courtsCountText } from "@/lib/courts/explore";
+import { accessBadge, courtsCountText, hasApproximateLocation, venueTypeTag } from "@/lib/courts/explore";
 import { photoUrl } from "@/lib/courts/photos";
 import type { Venue } from "@/lib/courts/types";
 import { ColorSwatches, StatusPill } from "./bits";
@@ -24,7 +24,10 @@ export default function ClubMapCard({
   onClose: () => void;
 }) {
   const site = v.sites.find((s) => s.venue_id === siteId) ?? null;
-  const where = [v.city, v.province].filter(Boolean).join(", ") || v.region || "Location unknown";
+  const place = [v.city, v.province].filter(Boolean).join(", ") || v.region || "Location unknown";
+  const where = [venueTypeTag(v.venue_type), place, hasApproximateLocation(v.venue_type) ? "approximate pin" : null]
+    .filter(Boolean)
+    .join(" · ");
   const access = accessBadge(v.access);
   const league = v.league && v.league.matches > 0 ? v.league : null;
   const lastPlayed = formatExactDate(league?.lastMatch ?? null);

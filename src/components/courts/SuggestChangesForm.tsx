@@ -9,6 +9,7 @@ import {
 import { validateProposed } from "@/lib/courts/submission";
 import { VENUE_STATUSES, type Venue } from "@/lib/courts/types";
 import { courtsAuthHeaders } from "./community";
+import { accessBadge, venueTypeLabel } from "@/lib/courts/explore";
 
 const inputCls =
   "w-full rounded-lg border border-[#22304a] bg-[#0B111C] px-3 py-2 text-sm text-white placeholder:text-[#4A5A78] focus:border-[#00C8DC]/60 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#00C8DC]/40";
@@ -112,8 +113,8 @@ export default function SuggestChangesForm({ venue, onDone }: { venue: Venue; on
     };
     let control: React.ReactNode;
     if (k === "status") control = <select {...common}>{VENUE_STATUSES.map((s) => <option key={s}>{s}</option>)}</select>;
-    else if (k === "access") control = <select {...common}><option value="">Not sure</option>{ACCESS_OPTIONS.map((s) => <option key={s}>{s}</option>)}</select>;
-    else if (k === "venue_type") control = <select {...common}><option value="">Not sure</option>{VENUE_TYPE_OPTIONS.map((s) => <option key={s}>{s}</option>)}</select>;
+    else if (k === "access") control = <select {...common}><option value="">Not sure</option>{ACCESS_OPTIONS.map((s) => <option key={s} value={s}>{accessBadge(s) ?? s}</option>)}</select>;
+    else if (k === "venue_type") control = <select {...common}><option value="">Not sure</option>{VENUE_TYPE_OPTIONS.map((s) => <option key={s} value={s}>{venueTypeLabel(s) ?? s}</option>)}</select>;
     else control = <input {...common} placeholder={HINTS[k]} />;
     return (
       <div key={k} className={k === "location" ? "sm:col-span-2" : ""}>

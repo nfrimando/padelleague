@@ -1,6 +1,15 @@
 import { formatExactDate, formatPartialDate } from "@/lib/courts/dates";
 import type { Venue } from "@/lib/courts/types";
 import { ColorSwatches, SourceLink } from "./bits";
+import { hasApproximateLocation, venueTypeLabel } from "@/lib/courts/explore";
+
+const ACCESS_TEXT: Record<string, string> = {
+  Public: "Anyone can book",
+  Members: "Club members",
+  Residents: "Residents and their guests",
+  Guests: "Staying guests",
+  Private: "By invitation only",
+};
 
 function Row({ label, children }: { label: string; children: React.ReactNode }) {
   return (
@@ -70,8 +79,10 @@ export default function VenueFacts({ venue: v }: { venue: Venue }) {
         {v.courts.some((c) => c.glass) && <Row label="Glass">{countBy(v.courts.map((c) => c.glass))}</Row>}
         <Row label="Opened">{opened ?? "Date unknown"}</Row>
         {(v.status === "Closed" || v.closed_on) && <Row label="Closed">{closed ?? "Closing date unknown"}</Row>}
-        {(v.venue_type || v.access) && (
-          <Row label="Type">{[v.venue_type, v.access && `${v.access} access`].filter(Boolean).join(" · ")}</Row>
+        {v.venue_type && <Row label="Type">{venueTypeLabel(v.venue_type)}</Row>}
+        {v.access && v.access !== "Unknown" && <Row label="Who can play">{ACCESS_TEXT[v.access] ?? v.access}</Row>}
+        {hasApproximateLocation(v.venue_type) && (
+          <Row label="Location">Approximate (within about 1 km), to protect the residents&apos; privacy</Row>
         )}
         {v.operator && <Row label="Operator">{v.operator}</Row>}
       </dl>

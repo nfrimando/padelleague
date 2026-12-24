@@ -36,7 +36,14 @@ update matches set venue_id = resolve_venue_id(venue) where venue = 'New label';
 ```
 
 League stats per venue come from `get_venue_league_stats()` and `get_venue_league_players(venue_id)`.
-`venues.access` is the public/private flag: `Public`, `Members`, `Private` or `Unknown`.
+Two fixed lists (check constraints, migration `20261226000001`):
+
+- `venues.venue_type`, **what the place is**: `Club`, `Resort`, `Multi-sport`, `Public court`, `Residential` (condo, village or subdivision amenity), `Rental` (Airbnb-style house or villa), `Private home`, `Institution` (shown as "Company / school", e.g. Unilab). The legacy `Private club` is still accepted until a contract drop; the site shows it as Club.
+- `venues.access`, **who can play**: `Public`, `Members`, `Residents`, `Guests` (resort, hotel or rental guests), `Private` (by invitation) or `Unknown`.
+
+Tiles, the map card and the venue hero show the type next to the place (except a plain Club) and an access badge ("Members only", "Residents only", "Guests only", "Private"). `/courts` filters by type (`?type=`).
+
+**Homes keep only an approximate location.** For `Residential`, `Rental` and `Private home`, the trigger `venues_protect_homes` rounds the pin to 2 decimals (about 1 km) and clears `google_place_id` and `booking_url` on every write, because anon can read `venues` directly. The venue page says the location is approximate. Don't work around it by putting exact coordinates or listing links in other public columns (sources, aliases, photos' captions).
 Edits made in **Admin › Courts** show on the site at once. A direct dashboard/SQL edit appears within **5 minutes** and needs no deploy.
 
 **Day to day, use Admin › Courts** (`/admin?tab=COURTS`, or the Edit link on a venue page). The SQL recipes below remain as a fallback.

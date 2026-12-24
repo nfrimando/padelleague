@@ -90,3 +90,15 @@ describe("structured suggestions", () => {
   });
 });
 
+describe("venue type and access", () => {
+  it("accepts the new lists and the legacy type", () => {
+    expect(validateVenueForm({ venue_type: "Rental", access: "Guests" }).ok).toBe(true);
+    expect(validateVenueForm({ venue_type: "Residential", access: "Residents" }).ok).toBe(true);
+    expect(validateVenueForm({ venue_type: "Private club" }).ok).toBe(true);
+  });
+  it("rejects unknown values", () => {
+    const r = validateVenueForm({ venue_type: "Spaceport", access: "Friends" });
+    expect(r.ok).toBe(false);
+    if (!r.ok) expect(Object.keys(r.errors).sort()).toEqual(["access", "venue_type"]);
+  });
+});

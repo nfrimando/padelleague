@@ -3,8 +3,12 @@
 import { useMemo, useState, type ReactNode } from "react";
 import { Check, ExternalLink } from "lucide-react";
 import {
-  ACCESS_OPTIONS, VENUE_TYPE_OPTIONS, parseCoordinates, parsePartialDate, slugify, venueToForm, type VenueForm,
+  ACCESS_OPTIONS, VENUE_TYPE_OPTIONS, isHomeVenueType, parseCoordinates, parsePartialDate, slugify, venueToForm, type VenueForm,
 } from "@/lib/courts/inputs";
+import { accessBadge, venueTypeLabel } from "@/lib/courts/explore";
+
+const HOME_NOTE =
+  "Homes, rentals and residential courts keep only an approximate pin (about 1 km), with no Google place or booking link. The database rounds it on save.";
 import { formatPartialDate } from "@/lib/courts/dates";
 import { VENUE_STATUSES } from "@/lib/courts/types";
 import { StepActions, StepNav, StepPanel, nextStep, useStep } from "../steps";
@@ -206,16 +210,18 @@ function VenueSteps({ venueId, data, onSaved, onDeleted }: { venueId: string; da
             <Segmented ariaLabel="Status" value={form.status} options={VENUE_STATUSES.map((s) => ({ value: s, label: s }))} onChange={(v) => setValue("status", v)} />
           </F>
           <F label="Who can play" error={errors.access}>
-            <Segmented ariaLabel="Access" value={form.access} options={ACCESS_OPTIONS.map((s) => ({ value: s, label: s === "Members" ? "Members only" : s }))} onChange={(v) => setValue("access", v)} />
+            <Segmented ariaLabel="Access" value={form.access} options={ACCESS_OPTIONS.map((s) => ({ value: s, label: accessBadge(s) ?? s }))} onChange={(v) => setValue("access", v)} />
           </F>
           <F label="Type" error={errors.venue_type}>
-            <Segmented ariaLabel="Venue type" value={form.venue_type} options={VENUE_TYPE_OPTIONS.map((s) => ({ value: s, label: s }))} onChange={(v) => setValue("venue_type", v)} />
+            <Segmented ariaLabel="Venue type" value={form.venue_type} options={VENUE_TYPE_OPTIONS.map((s) => ({ value: s, label: venueTypeLabel(s) ?? s }))} onChange={(v) => setValue("venue_type", v)} />
           </F>
+          {isHomeVenueType(form.venue_type) && <Notice tone="info">{HOME_NOTE}</Notice>}
         </StepPanel>
       )}
 
       {active === "location" && (
         <StepPanel title="Location" intro="Paste the club's Google Maps link to put it on the map." actions={formActions}>
+          {isHomeVenueType(form.venue_type) && <Notice tone="warning">{HOME_NOTE}</Notice>}
           <F label="Google Maps link or “lat, lng”" error={errors.location}
             hint={!form.location.trim() ? (
               <span className="text-amber-300/90">No location: the venue isn&apos;t on the map.</span>

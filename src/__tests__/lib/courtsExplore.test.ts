@@ -1,7 +1,8 @@
 import { describe, it, expect } from "vitest";
 import { assembleVenues, clubIdIndex, clubVenueIds, venuePins } from "@/lib/courts/assemble";
 import {
-  accessBadge, activeCourtsFilterCount, parseCourtsFilter, parseCourtsSort, sortVenues, venueMatches,
+  accessBadge, activeCourtsFilterCount, hasApproximateLocation, parseCourtsFilter, parseCourtsSort, sortVenues, venueMatches,
+  venueTypeLabel, venueTypeTag,
 } from "@/lib/courts/explore";
 import { playerVenueRecords } from "@/lib/courts/passport";
 import { buildPlayerMatchIndex, type IndexedMatch } from "@/lib/matchIndex";
@@ -66,6 +67,8 @@ describe("accessBadge", () => {
   it("flags private and members-only courts", () => {
     expect(accessBadge("Private")).toBe("Private");
     expect(accessBadge("Members")).toBe("Members only");
+    expect(accessBadge("Residents")).toBe("Residents only");
+    expect(accessBadge("Guests")).toBe("Guests only");
     expect(accessBadge("Public")).toBeNull();
     expect(accessBadge(null)).toBeNull();
   });
@@ -137,5 +140,32 @@ describe("club sites", () => {
   });
   it("finds a club by its site's name", () => {
     expect(venueMatches(main, { ...parseCourtsFilter(p("")), q: "pavilion" })).toBe(true);
+  });
+});
+
+describe("venue types", () => {
+  it("labels types, folding the legacy Private club into Club", () => {
+    expect(venueTypeLabel("Institution")).toBe("Company / school");
+    expect(venueTypeLabel("Private club")).toBe("Club");
+    expect(venueTypeLabel(null)).toBeNull();
+    expect(venueTypeTag("Club")).toBeNull();
+    expect(venueTypeTag("Private club")).toBeNull();
+    expect(venueTypeTag("Rental")).toBe("Rental");
+  });
+
+  it("marks homes, rentals and residential courts as approximate", () => {
+    expect(["Residential", "Rental", "Private home"].every(hasApproximateLocation)).toBe(true);
+    expect(["Club", "Resort", "Institution", "Private club", null].some(hasApproximateLocation)).toBe(false);
+  });
+
+  it("filters by type", () => {
+    const typed = assembleVenues(
+      [row({ venue_id: "c", venue_type: "Private club" }), row({ venue_id: "r", venue_type: "Rental" }), row({ venue_id: "n" })],
+      [], [], [],
+    );
+    const f = (type: string) => typed.filter((v) => venueMatches(v, { ...parseCourtsFilter(p("")), type })).map((v) => v.venue_id);
+    expect(f("Club")).toEqual(["c"]);
+    expect(f("Rental")).toEqual(["r"]);
+    expect(activeCourtsFilterCount(parseCourtsFilter(p("type=Rental")))).toBe(1);
   });
 });

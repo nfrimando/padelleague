@@ -123,8 +123,20 @@ export function slugify(name: string): string {
     .replace(/-+$/g, "");
 }
 
-export const ACCESS_OPTIONS = ["Public", "Members", "Private", "Unknown"] as const;
-export const VENUE_TYPE_OPTIONS = ["Club", "Multi-sport", "Private club", "Public court", "Resort"] as const;
+/** Who can play. Residents = condo/village amenity; Guests = resort, hotel or rental guests. */
+export const ACCESS_OPTIONS = ["Public", "Members", "Residents", "Guests", "Private", "Unknown"] as const;
+/** What the place is (DB check `venues_venue_type_check`). Labels in `venueTypeLabel`. */
+export const VENUE_TYPE_OPTIONS = [
+  "Club", "Resort", "Multi-sport", "Public court", "Residential", "Rental", "Private home", "Institution",
+] as const;
+/** Types that point at where people live: the DB keeps only an approximate pin (~1 km) and no place or booking link. */
+export const HOME_VENUE_TYPES = ["Residential", "Rental", "Private home"] as const;
+/** Still stored on old rows; accepted but no longer offered. */
+const LEGACY_VENUE_TYPES = ["Private club"];
+
+export function isHomeVenueType(type: string | null | undefined): boolean {
+  return !!type && (HOME_VENUE_TYPES as readonly string[]).includes(type);
+}
 export const COLOR_BASES = ["Published", "From court name", "From photo", "Seen in person"] as const;
 export const HISTORY_EVENTS = [
   "Built", "Soft opened", "Opened", "Expanded", "Reduced",
@@ -264,10 +276,14 @@ export function validateVenueForm(form: Record<string, unknown>, opts: { require
   for (const k of ["city", "province", "region", "operator", "google_place_id"] as const) {
     if (has(form, k)) out[k] = text(k);
   }
-  if (has(form, "venue_type")) out.venue_type = text("venue_type");
+  if (has(form, "venue_type")) {
+    const t = text("venue_type");
+    if (t && ![...VENUE_TYPE_OPTIONS, ...LEGACY_VENUE_TYPES].includes(t)) errors.venue_type = "Choose a type.";
+    else out.venue_type = t;
+  }
   if (has(form, "access")) {
     const a = text("access");
-    if (a && !(ACCESS_OPTIONS as readonly string[]).includes(a)) errors.access = "Choose Public, Members, Private or Unknown.";
+    if (a && !(ACCESS_OPTIONS as readonly string[]).includes(a)) errors.access = "Choose who can play.";
     else out.access = a;
   }
   for (const [k, on, prec] of [["opened", "opened_on", "opened_precision"], ["closed", "closed_on", "closed_precision"]] as const) {

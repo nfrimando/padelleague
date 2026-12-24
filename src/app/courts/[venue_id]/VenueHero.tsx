@@ -2,7 +2,7 @@ import { CalendarDays, Lock, MapPin } from "lucide-react";
 import { ColorSwatches, StatusPill } from "@/components/courts/bits";
 import { VENUE_BACKDROP } from "@/lib/courts/colors";
 import { formatPartialDate } from "@/lib/courts/dates";
-import { accessBadge, courtsCountText } from "@/lib/courts/explore";
+import { accessBadge, courtsCountText, venueTypeTag } from "@/lib/courts/explore";
 import { photoUrl } from "@/lib/courts/photos";
 import type { Venue } from "@/lib/courts/types";
 import VenueAdminLink from "./VenueAdminLink";
@@ -10,6 +10,7 @@ import VenueAdminLink from "./VenueAdminLink";
 /** Name, place and status over the club backdrop (or its cover photo). */
 export default function VenueHero({ venue: v }: { venue: Venue }) {
   const where = [v.city, v.province, v.region].filter(Boolean).join(", ");
+  const typeTag = venueTypeTag(v.venue_type);
   const access = accessBadge(v.access);
   const opened = formatPartialDate(v.opened_on, v.opened_precision);
 
@@ -33,6 +34,11 @@ export default function VenueHero({ venue: v }: { venue: Venue }) {
       <div className="relative flex flex-col gap-4 p-5 pt-16 sm:p-7 sm:pt-24">
         <div className="flex flex-wrap items-center gap-2">
           <StatusPill status={v.status} />
+          {typeTag && (
+            <span className="rounded-full bg-[#0E1523]/70 px-2 py-0.5 text-[10px] font-bold uppercase tracking-[0.12em] text-[#C8D3E6]">
+              {typeTag}
+            </span>
+          )}
           {access && (
             <span className="inline-flex items-center gap-1 rounded-full bg-[#0E1523]/70 px-2 py-0.5 text-[10px] font-bold uppercase tracking-[0.12em] text-[#C8D3E6]">
               <Lock className="h-2.5 w-2.5" aria-hidden="true" /> {access}

@@ -12,8 +12,11 @@ import {
   parseCourtsSort,
   sortVenues,
   venueMatches,
+  venueTypeKey,
+  venueTypeLabel,
   type CourtsFilter,
 } from "@/lib/courts/explore";
+import { VENUE_TYPE_OPTIONS } from "@/lib/courts/inputs";
 import { COVERS, SURFACE_COLORS, VENUE_STATUSES, type CourtsData } from "@/lib/courts/types";
 import { replaceParams } from "@/lib/urlParams";
 import CourtsMap, { type MapSelection } from "./CourtsMap";
@@ -125,10 +128,15 @@ function CourtsExplorerView({
     return [...SURFACE_COLORS.filter((c) => s.has(c)), ...(s.has(null) ? (["Unknown"] as const) : [])];
   }, [venues]);
 
+  const presentTypes = useMemo(() => {
+    const s = new Set(venues.map((v) => venueTypeKey(v.venue_type)));
+    return VENUE_TYPE_OPTIONS.filter((t) => s.has(t));
+  }, [venues]);
+
   const panelCount = activeCourtsFilterCount(filter) + (sort !== DEFAULT_COURTS_SORT ? 1 : 0);
   const setFilter = (patch: Partial<CourtsFilter>) =>
     setParams(Object.fromEntries(Object.entries(patch).map(([k, v]) => [k, v || null])));
-  const clearAll = () => setParams({ region: null, status: null, cover: null, color: null, q: null, sort: null });
+  const clearAll = () => setParams({ region: null, status: null, type: null, cover: null, color: null, q: null, sort: null });
 
   if (data.error) {
     return (
@@ -144,6 +152,7 @@ function CourtsExplorerView({
   const chips: Chip[] = [];
   if (filter.region) chips.push({ key: "region", label: filter.region });
   if (filter.status) chips.push({ key: "status", label: filter.status });
+  if (filter.type) chips.push({ key: "type", label: venueTypeLabel(filter.type) ?? filter.type });
   if (filter.cover) chips.push({ key: "cover", label: filter.cover });
   if (filter.color) chips.push({ key: "color", label: filter.color === "Unknown" ? "Colour not recorded" : `${filter.color} courts` });
   if (sort !== DEFAULT_COURTS_SORT) {
@@ -222,7 +231,7 @@ function CourtsExplorerView({
         hidden={!filtersOpen}
         className="mt-3 rounded-2xl border border-[#687FA3]/15 bg-[#121b2c] p-4 motion-safe:animate-card-in"
       >
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
           <div>
             <label htmlFor="courts-sort" className={filterLabel}>Sort</label>
             <select id="courts-sort" value={sort} onChange={(e) => setParams({ sort: e.target.value === DEFAULT_COURTS_SORT ? null : e.target.value })} className={selectCls}>
@@ -241,6 +250,13 @@ function CourtsExplorerView({
             <select id="courts-status" value={filter.status} onChange={(e) => setFilter({ status: e.target.value })} className={selectCls}>
               <option value="">Any status</option>
               {VENUE_STATUSES.filter((s) => totals.venuesByStatus[s] > 0).map((s) => <option key={s} value={s}>{s}</option>)}
+            </select>
+          </div>
+          <div>
+            <label htmlFor="courts-type" className={filterLabel}>Type</label>
+            <select id="courts-type" value={filter.type} onChange={(e) => setFilter({ type: e.target.value })} className={selectCls}>
+              <option value="">Any type</option>
+              {presentTypes.map((t) => <option key={t} value={t}>{venueTypeLabel(t)}</option>)}
             </select>
           </div>
           <div>

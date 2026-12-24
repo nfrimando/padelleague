@@ -1,9 +1,10 @@
 // Pure helpers for the /courts list: URL filters, search and sorting.
+import { isHomeVenueType } from "./inputs";
 import type { Venue, VenueStatus } from "./types";
 
-export type CourtsFilter = { region: string; status: string; cover: string; color: string; q: string };
+export type CourtsFilter = { region: string; status: string; type: string; cover: string; color: string; q: string };
 
-export const EMPTY_COURTS_FILTER: CourtsFilter = { region: "", status: "", cover: "", color: "", q: "" };
+export const EMPTY_COURTS_FILTER: CourtsFilter = { region: "", status: "", type: "", cover: "", color: "", q: "" };
 
 type ParamsLike = { get(name: string): string | null };
 
@@ -11,6 +12,7 @@ export function parseCourtsFilter(params: ParamsLike): CourtsFilter {
   return {
     region: params.get("region") ?? "",
     status: params.get("status") ?? "",
+    type: params.get("type") ?? "",
     cover: params.get("cover") ?? "",
     color: params.get("color") ?? "",
     q: params.get("q") ?? "",
@@ -19,12 +21,13 @@ export function parseCourtsFilter(params: ParamsLike): CourtsFilter {
 
 /** Filters set in the panel (search is shown separately, so it's not counted). */
 export function activeCourtsFilterCount(f: CourtsFilter): number {
-  return [f.region, f.status, f.cover, f.color].filter(Boolean).length;
+  return [f.region, f.status, f.type, f.cover, f.color].filter(Boolean).length;
 }
 
 export function venueMatches(v: Venue, f: CourtsFilter): boolean {
   if (f.region && v.region !== f.region) return false;
   if (f.status && v.status !== f.status) return false;
+  if (f.type && venueTypeKey(v.venue_type) !== f.type) return false;
   if (f.cover && !v.courts.some((c) => (c.cover ?? "Unknown") === f.cover)) return false;
   if (f.color === "Unknown" && !v.colors.some((c) => c.color === null)) return false;
   if (f.color && f.color !== "Unknown" && !v.colors.some((c) => c.color === f.color)) return false;
@@ -76,13 +79,44 @@ export function sortVenues(venues: Venue[], key: CourtsSortKey): Venue[] {
 
 // ─── Labels ──────────────────────────────────────────────────────────────────
 
-/** "Private" / "Members only" for courts the public can't book; null for public or unknown. */
+/** Who can play, for courts the public can't just book; null for public or unknown. */
 export function accessBadge(access: string | null): string | null {
   if (!access) return null;
   const a = access.trim().toLowerCase();
   if (a === "private") return "Private";
   if (a === "members") return "Members only";
+  if (a === "residents") return "Residents only";
+  if (a === "guests") return "Guests only";
   return null;
+}
+
+/** The stored type with legacy values folded in ("Private club" is a Club; its access says the rest). */
+export function venueTypeKey(type: string | null | undefined): string | null {
+  if (!type) return null;
+  return type === "Private club" ? "Club" : type;
+}
+
+const TYPE_LABELS: Record<string, string> = {
+  Institution: "Company / school",
+  "Public court": "Public court",
+  "Private home": "Private home",
+};
+
+/** Display label for a venue type ("Company / school" for Institution). */
+export function venueTypeLabel(type: string | null | undefined): string | null {
+  const key = venueTypeKey(type);
+  return key ? (TYPE_LABELS[key] ?? key) : null;
+}
+
+/** The type worth showing next to the location: anything but a plain club. */
+export function venueTypeTag(type: string | null | undefined): string | null {
+  const key = venueTypeKey(type);
+  return key && key !== "Club" ? venueTypeLabel(key) : null;
+}
+
+/** Homes, rentals and residential courts: the pin is approximate (~1 km) by design. */
+export function hasApproximateLocation(type: string | null | undefined): boolean {
+  return isHomeVenueType(venueTypeKey(type));
 }
 
 export function courtsCountText(v: Venue): string {
