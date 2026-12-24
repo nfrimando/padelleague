@@ -8,7 +8,7 @@ type RecruitInvitationData = {
   referrerEmail: string;
   referrerName: string | null;
   applicantName: string;
-  signupId: string;
+  assessmentId: number;
 };
 
 function buildEmailHtml({
@@ -38,8 +38,8 @@ function buildEmailHtml({
       </div>
 
       <p style="color: #374151;">
-        Click below to view their profile and submit your assessment. Only your rating is required —
-        notes are optional.
+        Click below to compare them with a few players you know. It takes about a minute, and the
+        rating it produces stays hidden from you.
       </p>
 
       <a
@@ -69,7 +69,7 @@ function buildEmailHtml({
 }
 
 export async function notifyRecruitInvitation(data: RecruitInvitationData): Promise<void> {
-  const { referrerPlayerId, referrerEmail, referrerName, applicantName, signupId } = data;
+  const { referrerPlayerId, referrerEmail, referrerName, applicantName, assessmentId } = data;
 
   const supabase = getServerServiceClient();
   const { data: player } = await supabase
@@ -90,7 +90,7 @@ export async function notifyRecruitInvitation(data: RecruitInvitationData): Prom
   if (prefRow?.subscribed === false) return;
 
   const displayName = referrerName ?? "Member";
-  const recruitUrl = `${SITE_URL}/recruit/${signupId}`;
+  const recruitUrl = `${SITE_URL}/assess/${assessmentId}`;
   const unsubscribeAllUrl = buildUnsubscribeUrl(referrerPlayerId, "all");
 
   const subject = `Padel League PH – Assess New Recruit: ${applicantName}`;

@@ -40,7 +40,7 @@ export default function VenueTile({
         {v.coverPhoto ? (
           <>
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={photoUrl(v.coverPhoto)} alt="" loading="lazy"
+            <img src={photoUrl(v.coverPhoto)} alt="" loading="lazy" style={{ objectPosition: v.coverFocus ?? undefined }}
               className="absolute inset-0 h-full w-full object-cover transition-transform duration-500 group-hover:scale-105" />
             <div className="absolute inset-0 bg-gradient-to-t from-[#0E1523]/80 to-transparent" />
           </>

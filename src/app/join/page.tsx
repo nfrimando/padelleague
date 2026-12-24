@@ -491,10 +491,10 @@ function JoinPageContent() {
                 membership.
               </p>
               <Link
-                href="/register"
+                href="/events"
                 className="inline-block text-[#00C8DC] text-sm font-bold hover:underline"
               >
-                Go to event registration →
+                See upcoming events →
               </Link>
             </div>
           ) : (

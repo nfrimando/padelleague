@@ -24,6 +24,7 @@ import { usePlayerRatingEvents } from "@/lib/usePlayerRatingEvents";
 import { useEventMap } from "@/lib/useEventMap";
 import { useDashboardStats } from "@/lib/useDashboardStats";
 import HeroSection from "./HeroSection";
+import RatingRequestsPrompt from "./RatingRequestsPrompt";
 import ProgressionSection from "./ProgressionSection";
 import SimilarPlayersSection from "./SimilarPlayersSection";
 import WinProbabilityCalculator, {
@@ -464,6 +465,7 @@ function DashboardPageContent() {
                   showEditProfile
                   onPlayerSaved={(updated) => setPlayer(updated)}
                 />
+                <RatingRequestsPrompt />
                   <ProgressionSection
                     chartData={stats.chartData}
                     currentRating={latestRating}

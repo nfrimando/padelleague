@@ -5,15 +5,17 @@ import { bad, dbError, readJson, revalidateCourts } from "../../_lib";
 
 type Ctx = { params: Promise<{ id: string }> };
 
-// Moderate a photo. Body: { action: "approve" | "reject" | "cover" | "uncover" }.
+// Moderate a photo. Body: { action: "approve" | "reject" | "cover" | "uncover" | "focus", x?, y? }.
 // Reject deletes the file and the row. Cover implies approve and replaces the venue's cover.
+// Focus sets the focal point (object-position percentages) used by every crop of the photo.
 export async function PATCH(request: Request, { params }: Ctx) {
   const auth = await getAuthorizedAdminClient(request);
   if (!auth.ok) return auth.response;
   const id = Number((await params).id);
   if (!Number.isInteger(id) || id <= 0) return bad("Bad id.");
-  const action = (await readJson(request))?.action;
-  if (!["approve", "reject", "cover", "uncover"].includes(String(action))) return bad("Unknown action.");
+  const body = await readJson(request);
+  const action = body?.action;
+  if (!["approve", "reject", "cover", "uncover", "focus"].includes(String(action))) return bad("Unknown action.");
 
   const db = auth.supabase;
   const { data: photo, error } = await db.from("venue_photos").select("id,venue_id,storage_path").eq("id", id).maybeSingle();
@@ -21,7 +23,17 @@ export async function PATCH(request: Request, { params }: Ctx) {
   if (!photo) return bad("Photo not found.", undefined, 404);
   const now = new Date().toISOString();
 
-  if (action === "reject") {
+  if (action === "focus") {
+    const pct = (v: unknown) => {
+      const n = Math.round(Number(v));
+      return Number.isFinite(n) && n >= 0 && n <= 100 ? n : null;
+    };
+    const x = pct(body?.x);
+    const y = pct(body?.y);
+    if (x === null || y === null) return bad("Focus must be two numbers from 0 to 100.");
+    const { error: upError } = await db.from("venue_photos").update({ focus_x: x, focus_y: y }).eq("id", id);
+    if (upError) return dbError("set focus", upError);
+  } else if (action === "reject") {
     const { error: rmError } = await db.storage.from(VENUE_PHOTOS_BUCKET).remove([photo.storage_path]);
     if (rmError) console.error("[admin/courts] remove photo file:", rmError);
     const { error: delError } = await db.from("venue_photos").delete().eq("id", id);

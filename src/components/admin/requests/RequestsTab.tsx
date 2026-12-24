@@ -1,36 +1,45 @@
 "use client";
 
 import { useState } from "react";
-import { ExternalLink } from "lucide-react";
+import { ChevronRight } from "lucide-react";
 import type { AdminPlayerClaim } from "@/lib/useAdminPlayerClaims";
-import type { AdminMembershipApplication } from "@/lib/useAdminMembershipApplications";
-import { Button, Chip, Field, Notice, SectionTitle, adminFetch, errorMessage, inputCls } from "../ui";
+import { MIN_APPLICANT_RATINGS } from "@/lib/assessment/resolve";
+import { Button, Chip, Notice, SectionTitle, adminFetch, errorMessage } from "../ui";
+import { AssessmentSheet } from "./AssessmentSheet";
+import type { AdminAssessment } from "./useAdminAssessments";
 
 function when(iso: string): string {
   return new Date(iso).toLocaleDateString("en-PH", { month: "short", day: "numeric", year: "numeric" });
 }
 
 /**
- * Admin › Requests: pending profile claims (someone says "that player is me") and membership
- * applications from /join. Only shown in the nav while something is waiting.
+ * Admin › Requests: pending profile claims (someone says "that player is me"), membership
+ * applications from /join and recalibration requests. Applications and recalibrations are peer
+ * assessments: raters compare the player on /assess/[id], and the admin decides in a sheet.
+ * Only shown in the nav while something is waiting.
  */
 export function RequestsTab({
   claims,
-  applications,
+  assessments,
   loading,
+  openAssessmentId,
+  onOpenAssessment,
   onChanged,
 }: {
   claims: AdminPlayerClaim[];
-  applications: AdminMembershipApplication[];
+  assessments: AdminAssessment[];
   loading: boolean;
+  openAssessmentId: number | null;
+  onOpenAssessment: (id: number | null) => void;
   onChanged: () => void;
 }) {
   const [flash, setFlash] = useState<string | null>(null);
   const pendingClaims = claims.filter((c) => c.status === "pending");
-  const pendingApps = applications.filter((a) => a.status === "registered");
+  const pendingApps = assessments.filter((a) => a.kind === "applicant");
+  const pendingRecals = assessments.filter((a) => a.kind === "recalibration");
 
-  const done = (message: string) => {
-    setFlash(message);
+  const done = (message?: string) => {
+    if (message) setFlash(message);
     onChanged();
   };
 
@@ -39,7 +48,7 @@ export function RequestsTab({
       <div>
         <h2 className="text-lg font-bold text-white">Requests</h2>
         <p className="text-xs text-slate-400">
-          {loading ? "Loading…" : `${pendingClaims.length + pendingApps.length} waiting for you`}
+          {loading ? "Loading…" : `${pendingClaims.length + assessments.length} waiting for you`}
         </p>
       </div>
       {flash && <Notice tone="success">{flash}</Notice>}
@@ -63,19 +72,37 @@ export function RequestsTab({
       <section className="space-y-2">
         <SectionTitle count={pendingApps.length}>New member applications</SectionTitle>
         <p className="text-xs text-slate-500">
-          Referrers rate each applicant on their review page. Approving creates the player with the
-          starting rating you set.
+          The members they named rate them by comparing them with players they know. Approve once{" "}
+          {MIN_APPLICANT_RATINGS} have rated, or set a rating yourself.
         </p>
         {pendingApps.length === 0 ? (
           <Empty>No applications waiting.</Empty>
         ) : (
           <ul className="space-y-2">
             {pendingApps.map((a) => (
-              <ApplicationCard key={a.id} app={a} onDone={done} />
+              <AssessmentRow key={a.id} item={a} onOpen={() => onOpenAssessment(a.id)} />
             ))}
           </ul>
         )}
       </section>
+
+      <section className="space-y-2">
+        <SectionTitle count={pendingRecals.length}>Recalibration requests</SectionTitle>
+        <p className="text-xs text-slate-500">
+          A member asked for their rating to be re-assessed. Add raters who know their level, then keep or update it.
+        </p>
+        {pendingRecals.length === 0 ? (
+          <Empty>No recalibrations waiting.</Empty>
+        ) : (
+          <ul className="space-y-2">
+            {pendingRecals.map((a) => (
+              <AssessmentRow key={a.id} item={a} onOpen={() => onOpenAssessment(a.id)} />
+            ))}
+          </ul>
+        )}
+      </section>
+
+      <AssessmentSheet assessmentId={openAssessmentId} onClose={() => onOpenAssessment(null)} onChanged={done} />
     </div>
   );
 }
@@ -128,109 +155,45 @@ function ClaimCard({ claim, onDone }: { claim: AdminPlayerClaim; onDone: (messag
   );
 }
 
-function ApplicationCard({ app, onDone }: { app: AdminMembershipApplication; onDone: (message: string) => void }) {
-  const [mode, setMode] = useState<"idle" | "approve">("idle");
-  const [rating, setRating] = useState("3.00");
-  const [busy, setBusy] = useState<"approve" | "decline" | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const name = app.applicant_name ?? "Applicant";
-  const ratingNum = Number(rating);
-  const ratingValid = rating.trim() !== "" && Number.isFinite(ratingNum) && ratingNum >= 0 && ratingNum <= 10;
-
-  const approve = async () => {
-    setBusy("approve");
-    setError(null);
-    try {
-      await adminFetch(`/api/admin/membership-applications/${app.id}`, "PATCH", {
-        approved: true,
-        initialRating: ratingNum,
-      });
-      onDone(`${name} approved and added as a player.`);
-    } catch (err) {
-      setError(errorMessage(err));
-    } finally {
-      setBusy(null);
-    }
-  };
-
-  const decline = async () => {
-    setBusy("decline");
-    setError(null);
-    try {
-      await adminFetch(`/api/admin/membership-applications/${app.id}`, "PATCH", { status: "cancelled" });
-      onDone(`${name}'s application declined.`);
-    } catch (err) {
-      setError(errorMessage(err));
-    } finally {
-      setBusy(null);
-    }
-  };
-
-  const assessed = app.rated_count >= 3;
+function AssessmentRow({ item, onOpen }: { item: AdminAssessment; onOpen: () => void }) {
+  const name = item.subject.nickname ?? item.subject.name ?? "Unknown";
+  const needed = item.kind === "applicant" ? MIN_APPLICANT_RATINGS : 1;
+  const ready = item.rated_count >= needed;
+  const detail =
+    item.kind === "applicant"
+      ? [item.subject.email, item.subject.contact].filter(Boolean).join(" · ")
+      : item.rating_at_request != null
+        ? `at ${Number(item.rating_at_request).toFixed(2)}`
+        : "";
 
   return (
-    <li className="space-y-3 rounded-xl border border-slate-800 p-3 sm:p-4">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div className="min-w-0 text-sm">
-          <p className="text-white">
+    <li>
+      <button
+        type="button"
+        onClick={onOpen}
+        className="flex w-full items-center justify-between gap-3 rounded-xl border border-slate-800 p-3 text-left transition-colors hover:border-slate-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00C8DC]/40 sm:p-4"
+      >
+        <span className="min-w-0 text-sm">
+          <span className="block truncate text-white">
             <span className="font-semibold">{name}</span>
-            {app.applicant_nickname && <span className="text-slate-400"> “{app.applicant_nickname}”</span>}
-          </p>
-          <p className="truncate text-xs text-slate-500">
-            {[app.applicant_email, app.applicant_contact, `applied ${when(app.created_at)}`].filter(Boolean).join(" · ")}
-          </p>
-          <p className="mt-1 flex items-center gap-2 text-xs">
-            <Chip tone={assessed ? "emerald" : "amber"}>
-              {app.rated_count}/{app.referrer_count} rated
-            </Chip>
-            <a
-              href={`/recruit/${app.id}`}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex items-center gap-1 text-slate-400 hover:text-[#00C8DC]"
-            >
-              Review page <ExternalLink className="h-3 w-3" />
-            </a>
-          </p>
-        </div>
-        {mode === "idle" && (
-          <div className="flex shrink-0 gap-2">
-            <Button variant="ghost" busy={busy === "decline"} disabled={!!busy} onClick={() => void decline()}>
-              Decline
-            </Button>
-            <Button variant="primary" onClick={() => setMode("approve")}>
-              Approve…
-            </Button>
-          </div>
-        )}
-      </div>
-
-      {mode === "approve" && (
-        <div className="flex flex-col gap-3 border-t border-slate-800 pt-3 sm:flex-row sm:items-end">
-          <Field
-            label="Starting rating"
-            hint="Use the referrers' average from the review page if they've rated."
-            className="flex-1"
-          >
-            <input
-              autoFocus
-              inputMode="decimal"
-              value={rating}
-              onChange={(e) => setRating(e.target.value)}
-              className={`${inputCls} font-mono sm:w-40`}
-            />
-          </Field>
-          <div className="flex gap-2">
-            <Button variant="ghost" onClick={() => setMode("idle")} disabled={!!busy}>
-              Back
-            </Button>
-            <Button variant="primary" busy={busy === "approve"} disabled={!ratingValid || !!busy} onClick={() => void approve()}>
-              Approve {name.split(" ")[0]}
-            </Button>
-          </div>
-        </div>
-      )}
-      {error && <Notice tone="error">{error}</Notice>}
+            {item.subject.name && item.subject.nickname && item.subject.name !== item.subject.nickname && (
+              <span className="text-slate-400"> · {item.subject.name}</span>
+            )}
+          </span>
+          <span className="block truncate text-xs text-slate-500">
+            {[detail, `since ${when(item.requested_at)}`].filter(Boolean).join(" · ")}
+          </span>
+        </span>
+        <span className="flex shrink-0 items-center gap-2">
+          <Chip tone={ready ? "emerald" : "amber"}>
+            {item.rated_count}/{item.rater_count} rated
+          </Chip>
+          {item.computed_average != null && (
+            <span className="hidden font-mono text-xs text-slate-300 sm:inline">{Number(item.computed_average).toFixed(2)}</span>
+          )}
+          <ChevronRight className="h-4 w-4 text-slate-500" />
+        </span>
+      </button>
     </li>
   );
 }

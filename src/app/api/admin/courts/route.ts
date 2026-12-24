@@ -1,6 +1,16 @@
 import { NextResponse } from "next/server";
-import { getAuthorizedAdminClient } from "@/app/api/admin/_lib/auth";
+import { getAuthorizedAdminClient, type AdminSupabaseClient } from "@/app/api/admin/_lib/auth";
 import { ADMIN_COURT_COLS, ADMIN_VENUE_COLS, dbError } from "./_lib";
+
+const PHOTO_COLS = "id,venue_id,storage_path,width,height,caption,credit_name,status,is_cover,created_at";
+
+/** Photos for review and editing; without the focus columns until migration 20261225000004 is applied. */
+async function selectPhotos(db: AdminSupabaseClient) {
+  const run = (cols: string) =>
+    db.from("venue_photos").select(cols).neq("status", "uploading").order("created_at", { ascending: false }).limit(1000);
+  const withFocus = await run(`${PHOTO_COLS},focus_x,focus_y`);
+  return withFocus.error ? run(PHOTO_COLS) : withFocus;
+}
 
 // Everything Admin › Courts needs in one request: venues and courts with internal columns,
 // history, the review queues and match labels not linked to a venue.
@@ -17,11 +27,7 @@ export async function GET(request: Request) {
       .select("id,submitted_at,venue_id,new_venue_name,change_type,details,source_url,contact_private,review_status,proposed,user_id,reviewed_at")
       .order("submitted_at", { ascending: false })
       .limit(200),
-    db.from("venue_photos")
-      .select("id,venue_id,storage_path,width,height,caption,credit_name,status,is_cover,created_at")
-      .neq("status", "uploading")
-      .order("created_at", { ascending: false })
-      .limit(300),
+    selectPhotos(db),
     db.from("venue_reviews")
       .select("id,venue_id,player_id,author_name,rating,body,hidden,created_at,updated_at")
       .order("updated_at", { ascending: false })

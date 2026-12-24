@@ -39,7 +39,7 @@ export default function ClubMapCard({
       <div className="relative h-20 overflow-hidden sm:h-24" style={{ background: VENUE_BACKDROP }}>
         {v.coverPhoto ? (
           // eslint-disable-next-line @next/next/no-img-element
-          <img src={photoUrl(v.coverPhoto)} alt="" className="absolute inset-0 h-full w-full object-cover" />
+          <img src={photoUrl(v.coverPhoto)} alt="" style={{ objectPosition: v.coverFocus ?? undefined }} className="absolute inset-0 h-full w-full object-cover" />
         ) : (
           <div className="absolute inset-0 bg-[repeating-linear-gradient(90deg,transparent_0_31px,rgba(255,255,255,0.05)_31px_32px)]" />
         )}

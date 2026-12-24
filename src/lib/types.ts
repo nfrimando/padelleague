@@ -1,5 +1,3 @@
-import type { SurveyState } from "@/lib/recalibration/survey";
-
 // ─── Notification preferences ─────────────────────────────────────────────────
 
 export type NotifType = "match_results" | "match_scheduled" | "predictions" | "recruit_invitation" | "signup_status" | "ladder_match_assigned" | "ladder_queue_updates" | "partner_invite" | "ladder_duo_updates";
@@ -161,25 +159,6 @@ export type MembershipApplication = {
   // Referrer stats — populated by admin list endpoint
   referrer_count?: number;
   rated_count?: number;
-};
-
-// Maps to rows in `signups_players_referrers`.
-export type SignupPlayersReferrer = {
-  id: string;
-  signup_id: string;
-  referrer_player_id: number;
-  submitted_by_player_id: number | null;
-  initial_rating: number | null;
-  notes: string | null;
-  is_named_referrer: boolean;
-  created_at: string;
-  updated_at: string;
-  referrer?: Pick<Player, "player_id" | "name" | "nickname" | "image_link">;
-  // Comparison-survey summary attached by the recruit API (never exposes numbers
-  // to the responding referrer). null/undefined = no survey taken yet.
-  survey?: { status: "in_progress" | "complete"; answeredCount: number } | null;
-  // Full comparison trail — admin-only; only present in the admin API response.
-  survey_answers?: SurveyState | null;
 };
 
 // Maps to the `player_claims` table.

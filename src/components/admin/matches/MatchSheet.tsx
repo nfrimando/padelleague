@@ -7,7 +7,8 @@ import { supabase } from "@/lib/supabase";
 import { invalidateMatchCaches, useMatchDetails } from "@/lib/useMatchIndex";
 import { invalidatePlayerCards } from "@/lib/usePlayerCards";
 import type { MatchWithTeams } from "@/lib/types";
-import { Button, Chip, ConfirmButton, MoreOptions, Notice, Segmented, Sheet, adminFetch, errorMessage } from "../ui";
+import { StepActions, StepNav, StepPanel, nextStep, useStep, type Step } from "../steps";
+import { Button, Chip, ConfirmButton, Notice, Segmented, Sheet, adminFetch, errorMessage } from "../ui";
 import { playerLabel, useEventOptions, usePlayerOptions, useVenueNames } from "../useAdminLookups";
 import { LineupPicker, isFull, type Slots } from "./LineupPicker";
 import { MatchDetailsFields, detailsPayload, type MatchDetails } from "./MatchDetailsFields";
@@ -16,6 +17,7 @@ import { EMPTY_SETS, matchTypeLabel, parseScore, scoreBlocker, todayLocal, type 
 import { formatMatchDate, statusTone } from "./matchDisplay";
 
 type Team = MatchWithTeams["teams"][number];
+type StepKey = "result" | "details" | "players" | "outcome";
 
 function teamOf(match: MatchWithTeams, n: 1 | 2): Team | undefined {
   return match.teams.find((t) => t.team_number === n);
@@ -153,6 +155,9 @@ function MatchEditor({ match, onDone }: { match: MatchWithTeams; onDone: (messag
     [isCompleted, recordedPre, ratingOf],
   );
 
+  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+
+  /** A final action (result, forfeit, cancel, delete): closes the sheet with a message. */
   const run = async (key: string, fn: () => Promise<string>) => {
     setBusy(key);
     setError(null);
@@ -162,6 +167,23 @@ function MatchEditor({ match, onDone }: { match: MatchWithTeams; onDone: (messag
       onDone(message);
     } catch (err) {
       setError(errorMessage(err));
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  /** A category save (details, players): stays open, reloads the match, optionally moves on. */
+  const runStep = async (key: string, thenNext: boolean, fn: () => Promise<string>) => {
+    setBusy(key);
+    setError(null);
+    setMsg(null);
+    try {
+      const message = await fn();
+      invalidateMatchCaches([matchId]);
+      setMsg({ ok: true, text: message });
+      if (thenNext && next) go(next.key);
+    } catch (err) {
+      setMsg({ ok: false, text: errorMessage(err) });
     } finally {
       setBusy(null);
     }
@@ -185,8 +207,8 @@ function MatchEditor({ match, onDone }: { match: MatchWithTeams; onDone: (messag
       return "Score corrected. Ratings recalculated and players emailed.";
     });
 
-  const saveDetails = () =>
-    run("details", async () => {
+  const saveDetails = (thenNext: boolean) =>
+    runStep("details", thenNext, async () => {
       await adminFetch(`/api/admin/matches/${matchId}/update`, "PATCH", {
         status: match.status,
         ...detailsPayload(details),
@@ -195,8 +217,8 @@ function MatchEditor({ match, onDone }: { match: MatchWithTeams; onDone: (messag
       return isCompleted ? "Details saved." : "Details saved. Players were emailed.";
     });
 
-  const savePlayers = () =>
-    run("players", async () => {
+  const savePlayers = (thenNext: boolean) =>
+    runStep("players", thenNext, async () => {
       if (!isFull(slots)) throw new Error("Pick all four players.");
       await adminFetch(`/api/admin/matches/${matchId}/teams`, "PATCH", {
         team1: { player1Id: Number(slots[0]), player2Id: Number(slots[1]) },
@@ -228,116 +250,154 @@ function MatchEditor({ match, onDone }: { match: MatchWithTeams; onDone: (messag
 
   const resultBlocker = scoreBlocker(score);
 
+  // ── Categories ──
+  const sets = (match.sets ?? []).slice().sort((a, b) => a.set_number - b.set_number);
+  const scoreText = sets.map((x) => `${x.team_1_games}–${x.team_2_games}`).join(" ");
+  const steps: Step<StepKey>[] = [
+    {
+      key: "result",
+      label: "Result",
+      hidden: match.status === "cancelled",
+      status: isScheduled ? (isPast ? "todo" : "optional") : "done",
+      note: isScheduled ? (isPast ? "needs the score" : "not played yet") : match.status === "forfeit" ? "forfeit" : scoreText,
+    },
+    {
+      key: "details",
+      label: "When & where",
+      status: original.date && original.venue.trim() ? "done" : "todo",
+      note: [formatMatchDate(match.date_local, match.time_local), match.venue].filter(Boolean).join(" · ") || "date and venue",
+      dirty: detailsChanged,
+    },
+    {
+      key: "players",
+      label: "Players",
+      // Once there's a result the lineup is fixed.
+      hidden: !(isScheduled || match.status === "cancelled"),
+      status: isFull(originalSlots) ? "done" : "todo",
+      note: isFull(originalSlots) ? "4 players" : "missing players",
+      dirty: slotsChanged,
+    },
+    {
+      key: "outcome",
+      label: match.status === "cancelled" ? "Cancelled" : "Didn't go ahead?",
+      hidden: !(isScheduled || match.status === "cancelled"),
+      status: "info",
+      note: match.status === "cancelled" ? "reschedule or delete" : "forfeit, cancel, delete",
+    },
+  ];
+  const [active, setActive] = useStep(steps);
+  const next = nextStep(steps, active);
+  function go(k: StepKey) {
+    setActive(k);
+    setMsg(null);
+  }
+
   return (
     <div className="space-y-5">
       {error && <Notice tone="error">{error}</Notice>}
+      <StepNav steps={steps} active={active} onSelect={go} />
 
-      {/* ── Result ── */}
-      {isScheduled && (
-        <section className="space-y-3">
-          <div className="flex items-baseline justify-between">
-            <h3 className="text-sm font-semibold text-white">Enter result</h3>
-            {!isPast && <span className="text-[11px] text-slate-500">This match is in the future</span>}
-          </div>
-          <ScoreGrid
-            drafts={drafts}
-            onChange={setDrafts}
-            teamNames={teamNames}
-            lineup={lineup}
-            ratingOf={preRatingOf}
-            byId={byId}
-            autoFocus={isPast}
-          />
-          <div className="flex items-center justify-end gap-3">
-            {resultBlocker && <span className="text-xs text-slate-500">{resultBlocker}</span>}
-            <Button variant="primary" busy={busy === "result"} disabled={!!resultBlocker || !!busy} onClick={() => void saveResult()}>
-              Save result
-            </Button>
-          </div>
-        </section>
-      )}
-
-      {(isCompleted || match.status === "forfeit") && !editingScore && <ScoreSummary match={match} names={teamNames} />}
-
-      {isCompleted && (
-        <section className="space-y-3">
-          {!editingScore ? (
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className="text-xs text-slate-500">
-                {revise === null
-                  ? "Checking whether the score can be edited…"
-                  : revise.eligible
-                    ? "This is the latest match for all four players, so the score can still be corrected."
-                    : revise.reason}
-              </span>
-              <Button disabled={!revise?.eligible} onClick={() => setEditingScore(true)}>
-                Edit score
-              </Button>
-            </div>
-          ) : (
+      {active === "result" && (
+        <StepPanel
+          title={isScheduled ? "Enter result" : "Result"}
+          intro={isScheduled && !isPast ? "This match is in the future. Enter the score once it's played." : undefined}
+        >
+          {isScheduled && (
             <>
-              <h3 className="text-sm font-semibold text-white">Correct the score</h3>
-              <ScoreGrid
-                drafts={drafts}
-                onChange={setDrafts}
-                teamNames={teamNames}
-                lineup={lineup}
-                ratingOf={preRatingOf}
-                byId={byId}
-                autoFocus
-              />
-              <div className="flex items-center justify-end gap-2">
-                <Button variant="ghost" onClick={() => { setEditingScore(false); setDrafts(draftsOf(match)); }}>
-                  Cancel
-                </Button>
-                <Button variant="primary" busy={busy === "revise"} disabled={!!resultBlocker || !!busy} onClick={() => void saveRevision()}>
-                  Save corrected score
+              <ScoreGrid drafts={drafts} onChange={setDrafts} teamNames={teamNames} lineup={lineup} ratingOf={preRatingOf} byId={byId} autoFocus={isPast} />
+              <div className="flex items-center justify-end gap-3">
+                {resultBlocker && <span className="text-xs text-slate-500">{resultBlocker}</span>}
+                <Button variant="primary" busy={busy === "result"} disabled={!!resultBlocker || !!busy} onClick={() => void saveResult()}>
+                  Save result
                 </Button>
               </div>
             </>
           )}
-        </section>
+
+          {(isCompleted || match.status === "forfeit") && !editingScore && <ScoreSummary match={match} names={teamNames} />}
+
+          {isCompleted &&
+            (!editingScore ? (
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="text-xs text-slate-500">
+                  {revise === null
+                    ? "Checking whether the score can be edited…"
+                    : revise.eligible
+                      ? "This is the latest match for all four players, so the score can still be corrected."
+                      : revise.reason}
+                </span>
+                <Button disabled={!revise?.eligible} onClick={() => setEditingScore(true)}>
+                  Edit score
+                </Button>
+              </div>
+            ) : (
+              <>
+                <h4 className="text-sm font-semibold text-white">Correct the score</h4>
+                <ScoreGrid drafts={drafts} onChange={setDrafts} teamNames={teamNames} lineup={lineup} ratingOf={preRatingOf} byId={byId} autoFocus />
+                <div className="flex items-center justify-end gap-2">
+                  <Button variant="ghost" onClick={() => { setEditingScore(false); setDrafts(draftsOf(match)); }}>
+                    Cancel
+                  </Button>
+                  <Button variant="primary" busy={busy === "revise"} disabled={!!resultBlocker || !!busy} onClick={() => void saveRevision()}>
+                    Save corrected score
+                  </Button>
+                </div>
+              </>
+            ))}
+        </StepPanel>
       )}
 
-      {/* ── Details ── */}
-      <MoreOptions
-        label="Details"
-        summary={[match.event_id ? eventOptions.find((e) => e.id === String(match.event_id))?.label : "No event", match.venue]
-          .filter(Boolean)
-          .join(" · ")}
-      >
-        <MatchDetailsFields value={details} onChange={setDetails} venueNames={venueNames} eventOptions={eventOptions} />
-        <div className="flex justify-end">
-          <Button variant="primary" busy={busy === "details"} disabled={!detailsChanged || !!busy} onClick={() => void saveDetails()}>
-            Save details
-          </Button>
-        </div>
-      </MoreOptions>
+      {active === "details" && (
+        <StepPanel
+          title="When & where"
+          intro={isScheduled ? "Players are emailed when the details change." : undefined}
+          actions={
+            <StepActions
+              dirty={detailsChanged}
+              busy={busy === "details"}
+              blocker={!details.date ? "Pick a date." : !details.venue.trim() ? "Pick a venue." : null}
+              message={msg}
+              next={next}
+              onSave={(n) => void saveDetails(n)}
+              onDiscard={() => setDetails(original)}
+              onNext={() => next && go(next.key)}
+              saveLabel="Save details"
+            />
+          }
+        >
+          <MatchDetailsFields value={details} onChange={setDetails} venueNames={venueNames} eventOptions={eventOptions} />
+          {!detailsChanged && match.event_id && (
+            <p className="text-[11px] text-slate-500">Event: {eventOptions.find((e) => e.id === String(match.event_id))?.label ?? match.event_id}</p>
+          )}
+        </StepPanel>
+      )}
 
-      {/* ── Players (only before a result exists) ── */}
-      {(isScheduled || match.status === "cancelled") && (
-        <MoreOptions label="Players" summary="change who plays">
-          <LineupPicker slots={slots} onChange={setSlots} options={players} ratingOf={ratingOf} />
-          <div className="flex justify-end">
-            <Button
-              variant="primary"
+      {active === "players" && (
+        <StepPanel
+          title="Players"
+          intro="Who plays. Fixed once a result is entered."
+          actions={
+            <StepActions
+              dirty={slotsChanged}
               busy={busy === "players"}
-              disabled={!slotsChanged || !isFull(slots) || !!busy}
-              onClick={() => void savePlayers()}
-            >
-              Save players
-            </Button>
-          </div>
-        </MoreOptions>
+              blocker={isFull(slots) ? null : "Pick all four players."}
+              message={msg}
+              next={next}
+              onSave={(n) => void savePlayers(n)}
+              onDiscard={() => setSlots(originalSlots)}
+              onNext={() => next && go(next.key)}
+              saveLabel="Save players"
+            />
+          }
+        >
+          <LineupPicker slots={slots} onChange={setSlots} options={players} ratingOf={ratingOf} />
+        </StepPanel>
       )}
 
-      {/* ── Other outcomes ── */}
-      {isScheduled && (
-        <MoreOptions label="Didn't go ahead?" summary="forfeit, cancel or delete">
+      {active === "outcome" && isScheduled && (
+        <StepPanel title="Didn't go ahead?">
           <div className="space-y-2">
-            <p className="text-xs text-slate-400">
-              Forfeit: the winners get 6–0 6–0 and nobody&apos;s rating changes.
-            </p>
+            <p className="text-xs text-slate-400">Forfeit: the winners get 6–0 6–0 and nobody&apos;s rating changes.</p>
             <div className="flex flex-wrap items-center gap-2">
               <Segmented
                 ariaLabel="Forfeit winner"
@@ -354,24 +414,21 @@ function MatchEditor({ match, onDone }: { match: MatchWithTeams; onDone: (messag
             </div>
           </div>
           <div className="flex flex-wrap gap-2 border-t border-slate-800 pt-3">
-            <ConfirmButton
-              label="Cancel match"
-              confirmLabel="Yes, cancel it"
-              busy={busy === "cancelled"}
-              onConfirm={() => void setStatus("cancelled")}
-            />
+            <ConfirmButton label="Cancel match" confirmLabel="Yes, cancel it" busy={busy === "cancelled"} onConfirm={() => void setStatus("cancelled")} />
             <ConfirmButton label="Delete match" confirmLabel="Delete for good" busy={busy === "delete"} onConfirm={() => void remove()} />
           </div>
-        </MoreOptions>
+        </StepPanel>
       )}
 
-      {match.status === "cancelled" && (
-        <div className="flex flex-wrap gap-2">
-          <Button busy={busy === "scheduled"} onClick={() => void setStatus("scheduled")}>
-            Schedule again
-          </Button>
-          <ConfirmButton label="Delete match" confirmLabel="Delete for good" busy={busy === "delete"} onConfirm={() => void remove()} />
-        </div>
+      {active === "outcome" && match.status === "cancelled" && (
+        <StepPanel title="Cancelled" intro="Put it back on the schedule, or delete it.">
+          <div className="flex flex-wrap gap-2">
+            <Button busy={busy === "scheduled"} onClick={() => void setStatus("scheduled")}>
+              Schedule again
+            </Button>
+            <ConfirmButton label="Delete match" confirmLabel="Delete for good" busy={busy === "delete"} onConfirm={() => void remove()} />
+          </div>
+        </StepPanel>
       )}
 
       <Link

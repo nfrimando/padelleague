@@ -132,6 +132,8 @@ export type Venue = VenueRow & {
   rating: { count: number; average: number } | null;
   /** Approved cover photo path in the venue-photos bucket. */
   coverPhoto: string | null;
+  /** CSS object-position for the cover (admin-set focal point); null = centred. */
+  coverFocus: string | null;
   /**
    * The club's locations when it has more than one (itself + its sites), else empty.
    * Courts, colours and league stats above already include every site.

@@ -407,8 +407,8 @@ export default function EditProfileModal({
                 <Toggle
                   checked={form.notif_recruit_invitation}
                   onChange={(v) => setForm((f) => ({ ...f, notif_recruit_invitation: v }))}
-                  label="Recruit Invitations"
-                  description="When you're named as a referrer for a new member application."
+                  label="Rating requests"
+                  description="When you're asked to rate a new applicant or help re-rate a member."
                 />
                 <Toggle
                   checked={form.notif_signup_status}

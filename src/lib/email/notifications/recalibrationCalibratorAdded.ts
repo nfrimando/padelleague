@@ -5,7 +5,7 @@ import { SITE_URL } from "@/lib/siteConfig";
 
 type RecalibrationCalibratorAdded = {
   calibratorPlayerId: number;
-  requestId: number;
+  assessmentId: number;
   requestorName: string | null;
   requestorNickname: string | null;
   ratingAtRequest: number;
@@ -69,7 +69,7 @@ function buildEmailHtml({
 export async function notifyRecalibrationCalibratorAdded(
   data: RecalibrationCalibratorAdded,
 ): Promise<void> {
-  const { calibratorPlayerId, requestId, requestorName, requestorNickname, ratingAtRequest } = data;
+  const { calibratorPlayerId, assessmentId, requestorName, requestorNickname, ratingAtRequest } = data;
 
   const supabase = getServerServiceClient();
   const { data: player } = await supabase
@@ -81,12 +81,20 @@ export async function notifyRecalibrationCalibratorAdded(
   if (!player?.email) return;
   if (player.is_notifications_subscribed === false) return;
 
+  const { data: prefRow } = await supabase
+    .from("player_notification_preferences")
+    .select("subscribed")
+    .eq("player_id", calibratorPlayerId)
+    .eq("notif_type", "recruit_invitation")
+    .maybeSingle();
+  if (prefRow?.subscribed === false) return;
+
   const calibratorName = (player.nickname as string | null) ?? (player.name as string | null) ?? "Member";
   const requestorDisplayName = requestorNickname ?? requestorName ?? "Unknown player";
-  const reviewUrl = `${SITE_URL}/recalibrate/${requestId}`;
+  const reviewUrl = `${SITE_URL}/assess/${assessmentId}`;
   const unsubscribeAllUrl = buildUnsubscribeUrl(calibratorPlayerId, "all");
 
-  const subject = `Help Recalibrate ${requestorDisplayName}'s Rating (#${requestId})`;
+  const subject = `Help Recalibrate ${requestorDisplayName}'s Rating (#${assessmentId})`;
   const html = buildEmailHtml({
     calibratorName,
     requestorDisplayName,

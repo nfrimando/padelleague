@@ -32,7 +32,7 @@ export function assembleVenues(
   league: Map<string, VenueLeague> = new Map(),
   extras: {
     ratings?: Map<string, { count: number; average: number }>;
-    covers?: Map<string, string>;
+    covers?: Map<string, { path: string; focus: string }>;
   } = {},
 ): Venue[] {
   const by = <T extends { venue_id: string }>(rows: T[]) => {
@@ -73,7 +73,8 @@ export function assembleVenues(
         hasLocation,
         league: league.get(v.venue_id) ?? null,
         rating: extras.ratings?.get(v.venue_id) ?? null,
-        coverPhoto: extras.covers?.get(v.venue_id) ?? null,
+        coverPhoto: extras.covers?.get(v.venue_id)?.path ?? null,
+        coverFocus: extras.covers?.get(v.venue_id)?.focus ?? null,
         sites: [],
       };
     });

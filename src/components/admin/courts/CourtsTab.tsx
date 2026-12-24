@@ -2,13 +2,23 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "next/navigation";
-import { ExternalLink, MapPin, Plus, RefreshCw, Search } from "lucide-react";
+import { Check, ChevronLeft, Plus, RefreshCw, Search } from "lucide-react";
 import { courtsAdmin, inputCls, type CourtsAdminData } from "./api";
 import VenueEditor from "./VenueEditor";
 import CourtsQueue from "./CourtsQueue";
 import MatchVenuesPanel from "./MatchVenuesPanel";
+import { venueTodos, type VenueStepKey } from "./venueChecklist";
 
 type Section = "venues" | "queue" | "matches";
+type Needs = "all" | VenueStepKey;
+
+const NEEDS: { value: Needs; label: string }[] = [
+  { value: "all", label: "All" },
+  { value: "photos", label: "Needs photo" },
+  { value: "location", label: "Needs location" },
+  { value: "courts", label: "Needs courts" },
+  { value: "basics", label: "Needs basics" },
+];
 
 /**
  * Admin › Courts: edit venues and courts (with Google Maps links for coordinates),
@@ -22,6 +32,7 @@ export function CourtsTab({ enabled }: { enabled: boolean }) {
   const [section, setSection] = useState<Section>("venues");
   const [selected, setSelected] = useState<string | null>(() => searchParams.get("venue"));
   const [query, setQuery] = useState("");
+  const [needs, setNeeds] = useState<Needs>("all");
 
   const reload = useCallback(async () => {
     setLoading(true);
@@ -41,14 +52,20 @@ export function CourtsTab({ enabled }: { enabled: boolean }) {
   }, [enabled, data, reload]);
 
   const venues = useMemo(() => data?.venues ?? [], [data]);
+  const todos = useMemo(
+    () => new Map(data ? data.venues.map((v) => [v.venue_id, venueTodos(v, data)]) : []),
+    [data],
+  );
   const shown = useMemo(() => {
     const q = query.trim().toLowerCase();
-    if (!q) return venues;
-    return venues.filter((v) =>
-      [v.name, v.venue_id, v.city, v.province, ...(v.aliases ?? [])].filter(Boolean).join(" ").toLowerCase().includes(q),
+    return venues.filter(
+      (v) =>
+        (needs === "all" || todos.get(v.venue_id)?.includes(needs)) &&
+        (!q || [v.name, v.venue_id, v.city, v.province, ...(v.aliases ?? [])].filter(Boolean).join(" ").toLowerCase().includes(q)),
     );
-  }, [venues, query]);
+  }, [venues, query, needs, todos]);
   const missingLocation = venues.filter((v) => v.latitude == null).length;
+  const complete = venues.filter((v) => (todos.get(v.venue_id) ?? []).length === 0).length;
   const queueCount =
     (data?.submissions.filter((s) => s.review_status === "New").length ?? 0) +
     (data?.photos.filter((p) => p.status === "pending").length ?? 0);
@@ -81,7 +98,7 @@ export function CourtsTab({ enabled }: { enabled: boolean }) {
         <div>
           <h2 className="text-lg font-bold text-white">Courts &amp; clubs</h2>
           <p className="text-xs text-slate-400">
-            {venues.length} venues · {missingLocation} without a location · changes show on{" "}
+            {venues.length} venues · {complete} complete · {missingLocation} without a location · changes show on{" "}
             <a href="/courts" target="_blank" className="text-[#00C8DC] hover:underline">/courts</a> at once
           </p>
         </div>
@@ -107,7 +124,8 @@ export function CourtsTab({ enabled }: { enabled: boolean }) {
 
       {section === "venues" && (
         <div className="flex flex-col gap-4 lg:grid lg:grid-cols-[18rem_minmax(0,1fr)] lg:items-start">
-          <aside className="space-y-2 lg:sticky lg:top-4">
+          {/* On phones the list and the editor take turns. */}
+          <aside className={`space-y-2 lg:sticky lg:top-4 ${selected ? "hidden lg:block" : ""}`}>
             <div className="flex gap-2">
               <div className="relative flex-1">
                 <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-500" />
@@ -119,29 +137,62 @@ export function CourtsTab({ enabled }: { enabled: boolean }) {
                 <Plus className="h-4 w-4" />
               </button>
             </div>
-            <ul className="max-h-[70vh] overflow-y-auto rounded-xl border border-slate-800">
-              {shown.map((v) => (
-                <li key={v.venue_id}>
-                  <button type="button" onClick={() => setSelected(v.venue_id)}
-                    className={`flex w-full items-center justify-between gap-2 border-b border-slate-800/70 px-3 py-2 text-left text-sm last:border-b-0 hover:bg-slate-800/50 ${
-                      selected === v.venue_id ? "bg-[#00C8DC]/10 text-white" : "text-slate-300"
+            <div role="radiogroup" aria-label="Show venues" className="flex flex-wrap gap-1">
+              {NEEDS.map((n) => {
+                const count = n.value === "all" ? venues.length : venues.filter((v) => todos.get(v.venue_id)?.includes(n.value as VenueStepKey)).length;
+                if (n.value !== "all" && count === 0) return null;
+                const on = needs === n.value;
+                return (
+                  <button key={n.value} type="button" role="radio" aria-checked={on} onClick={() => setNeeds(n.value)}
+                    className={`rounded-full border px-2 py-0.5 text-[11px] transition-colors ${
+                      on ? "border-[#00C8DC]/60 bg-[#00C8DC]/15 text-[#00C8DC]" : "border-slate-700 text-slate-400 hover:text-white"
                     }`}>
-                    <span className="min-w-0">
-                      <span className="block truncate font-medium">{v.name}</span>
-                      <span className="block truncate text-[11px] text-slate-500">
-                        {v.parent_venue_id
-                          ? `Site of ${data.venues.find((p) => p.venue_id === v.parent_venue_id)?.name ?? v.parent_venue_id}`
-                          : `${v.city ?? "—"} · ${v.status}`}
-                      </span>
-                    </span>
-                    {v.latitude == null && <MapPin className="h-3.5 w-3.5 shrink-0 text-amber-400/80" aria-label="No location" />}
+                    {n.label} <span className="text-slate-500">{count}</span>
                   </button>
-                </li>
-              ))}
+                );
+              })}
+            </div>
+            <ul className="max-h-[70vh] overflow-y-auto rounded-xl border border-slate-800">
+              {shown.map((v) => {
+                const missing = todos.get(v.venue_id) ?? [];
+                return (
+                  <li key={v.venue_id}>
+                    <button type="button" onClick={() => setSelected(v.venue_id)}
+                      className={`flex w-full items-center justify-between gap-2 border-b border-slate-800/70 px-3 py-2 text-left text-sm last:border-b-0 hover:bg-slate-800/50 ${
+                        selected === v.venue_id ? "bg-[#00C8DC]/10 text-white" : "text-slate-300"
+                      }`}>
+                      <span className="min-w-0">
+                        <span className="block truncate font-medium">{v.name}</span>
+                        <span className="block truncate text-[11px] text-slate-500">
+                          {v.parent_venue_id
+                            ? `Site of ${data.venues.find((p) => p.venue_id === v.parent_venue_id)?.name ?? v.parent_venue_id}`
+                            : `${v.city ?? "—"} · ${v.status}`}
+                        </span>
+                      </span>
+                      {missing.length === 0 ? (
+                        <span className="flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-emerald-400/90" title="Complete">
+                          <Check className="h-3 w-3 text-slate-950" strokeWidth={3} />
+                        </span>
+                      ) : (
+                        <span className="shrink-0 text-[10px] text-amber-300/90" title={`Missing: ${missing.join(", ")}`}>
+                          {missing.length} to fill
+                        </span>
+                      )}
+                    </button>
+                  </li>
+                );
+              })}
+              {shown.length === 0 && <li className="px-3 py-4 text-center text-xs text-slate-500">No venues match.</li>}
             </ul>
           </aside>
 
           <section className="min-w-0">
+            {selected && (
+              <button type="button" onClick={() => setSelected(null)}
+                className="mb-3 inline-flex items-center gap-1 text-xs text-slate-400 hover:text-white lg:hidden">
+                <ChevronLeft className="h-3.5 w-3.5" /> All venues
+              </button>
+            )}
             {selected ? (
               <VenueEditor
                 key={selected}
@@ -157,20 +208,12 @@ export function CourtsTab({ enabled }: { enabled: boolean }) {
                 }}
               />
             ) : (
-              <p className="rounded-xl border border-dashed border-slate-700 p-8 text-center text-sm text-slate-400">
-                Pick a venue to edit, or <button type="button" onClick={() => setSelected("new")} className="text-[#00C8DC] hover:underline">add a new one</button>.
-                {missingLocation > 0 && (
-                  <span className="mt-2 block text-xs text-slate-500">
-                    Venues with an amber pin have no location yet. Paste their Google Maps link to put them on the map.
-                  </span>
-                )}
+              <p className="hidden rounded-xl border border-dashed border-slate-700 p-8 text-center text-sm text-slate-400 lg:block">
+                Pick a venue to fill in, or <button type="button" onClick={() => setSelected("new")} className="text-[#00C8DC] hover:underline">add a new one</button>.
+                <span className="mt-2 block text-xs text-slate-500">
+                  {complete} of {venues.length} venues are complete. Use the filters to find what&apos;s missing a photo, a location or courts.
+                </span>
               </p>
-            )}
-            {selected && selected !== "new" && (
-              <a href={`/courts/${selected}`} target="_blank"
-                className="mt-3 inline-flex items-center gap-1 text-xs text-slate-400 hover:text-[#00C8DC]">
-                View public page <ExternalLink className="h-3 w-3" />
-              </a>
             )}
           </section>
         </div>

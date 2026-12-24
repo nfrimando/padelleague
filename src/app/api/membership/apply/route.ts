@@ -4,7 +4,7 @@ import {
   getServerUserClient,
 } from "@/app/api/_lib/supabase";
 import { notifyNewMemberApplication } from "@/lib/email/notifications/newMemberApplication";
-import { notifyRecruitInvitation } from "@/lib/email/notifications/recruitInvitation";
+import { inviteRaters } from "@/app/api/assessments/_lib/invite";
 
 function normalizeString(value: unknown): string | null {
   if (typeof value !== "string") return null;
@@ -107,48 +107,38 @@ export async function POST(request: Request) {
   }
 
   const signupId = data.id as string;
+  const uniqueReferrerIds = [...new Set(referrerIds)];
 
-  // Bulk-insert referrer rows
-  const { error: referrerError } = await serviceClient
-    .from("signups_players_referrers")
-    .insert(
-      referrerIds.map((referrerPlayerId) => ({
-        signup_id: signupId,
-        referrer_player_id: referrerPlayerId,
-        is_named_referrer: true,
+  // The application's peer assessment: its named referrers are the raters.
+  const { data: assessment, error: assessmentError } = await serviceClient
+    .from("assessments")
+    .insert({ kind: "applicant", application_id: signupId })
+    .select("id, kind, rating_at_request")
+    .single();
+
+  if (assessmentError || !assessment) {
+    console.error("Failed to create the application's assessment:", assessmentError?.message);
+  } else {
+    const { error: raterError } = await serviceClient.from("assessment_raters").insert(
+      uniqueReferrerIds.map((raterPlayerId) => ({
+        assessment_id: assessment.id,
+        rater_player_id: raterPlayerId,
+        invited: true,
       })),
     );
-
-  if (referrerError) {
-    console.error("Failed to insert referrer rows:", referrerError.message);
-    // Non-fatal: signup was created; log and continue
+    if (raterError) console.error("Failed to insert raters:", raterError.message);
   }
 
-  // Fetch referrer contact details for email notifications
-  const { data: referrerPlayers } = await serviceClient
-    .from("players")
-    .select("player_id, name, email")
-    .in("player_id", referrerIds);
-
-  // Send admin notification
   await notifyNewMemberApplication({ name, nickname, email, contact }).catch(
     (err) => console.error("[email] notifyNewMemberApplication failed:", err),
   );
 
-  // Send invitation emails to each referrer sequentially (rate-limit rules)
-  for (const referrer of referrerPlayers ?? []) {
-    if (!referrer.email) continue;
-    await notifyRecruitInvitation({
-      referrerPlayerId: referrer.player_id as number,
-      referrerEmail: referrer.email as string,
-      referrerName: referrer.name as string | null,
-      applicantName: name,
-      signupId,
-    }).catch((err) =>
-      console.error(
-        `[email] notifyRecruitInvitation failed for player_id=${referrer.player_id}:`,
-        err,
-      ),
+  if (assessment) {
+    await inviteRaters(
+      serviceClient,
+      { id: assessment.id as number, kind: "applicant", rating_at_request: null },
+      { name, nickname, image_link: applicantImageUrl, email, contact },
+      uniqueReferrerIds,
     );
   }
 

@@ -1,6 +1,9 @@
 "use client";
 
+import { useState } from "react";
 import Link from "next/link";
+import EmailAuthForm from "@/components/EmailAuthForm";
+import { supabase } from "@/lib/supabase";
 import PlayerCard from "@/components/PlayerCard";
 import PaymentNote from "@/components/PaymentNote";
 import {
@@ -48,6 +51,35 @@ const GHOST_BTN =
   "w-full sm:w-auto inline-flex items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold text-slate-300 bg-slate-800/60 border border-slate-700 hover:border-slate-500 hover:text-slate-100 disabled:opacity-50 disabled:cursor-not-allowed transition-colors cursor-pointer";
 
 /** Per-state border so the card reads at a glance before any text is parsed. */
+/** Sign in without leaving the event page: Google, or an email link back to it. */
+function InlineSignIn({ redirectTo, className }: { redirectTo: string; className: string }) {
+  const [open, setOpen] = useState(false);
+  if (!open) {
+    return (
+      <button type="button" onClick={() => setOpen(true)} className={className}>
+        Sign in to sign up
+      </button>
+    );
+  }
+  return (
+    <div className="space-y-3">
+      <button
+        type="button"
+        onClick={() =>
+          void supabase.auth.signInWithOAuth({
+            provider: "google",
+            options: { redirectTo: `${window.location.origin}${redirectTo}`, queryParams: { prompt: "select_account" } },
+          })
+        }
+        className="w-full rounded-xl bg-white px-4 py-2.5 text-sm font-semibold text-[#0E1523] transition-colors hover:bg-white/90"
+      >
+        Continue with Google
+      </button>
+      <EmailAuthForm redirectTo={redirectTo} />
+    </div>
+  );
+}
+
 function cardBorderClass(state: ViewerSignupState): string {
   switch (state.kind) {
     case "accepted":
@@ -336,12 +368,7 @@ export default function EventSignupCta({
       )}
 
       {state.kind === "not_signed_in" && !state.actionsSuppressed && (
-        <Link
-          href={`/register?eventId=${event.event_id}`}
-          className={PRIMARY_BTN}
-        >
-          Sign in to sign up
-        </Link>
+        <InlineSignIn redirectTo={`/events/${event.event_id}`} className={PRIMARY_BTN} />
       )}
 
       {state.kind === "no_profile" && (

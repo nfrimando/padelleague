@@ -4,7 +4,7 @@
  * Usage:
  *   npx playwright test src/__tests__/e2e/auth-setup.spec.ts --headed
  *
- * This will open a browser, navigate to /register, and pause so you can
+ * This will open a browser, navigate to /join, and pause so you can
  * sign in with Google manually. Once you're logged in, press Enter in the
  * terminal to save the session to .auth/session.json.
  * The authenticated E2E tests will then use this saved session automatically.
@@ -27,7 +27,7 @@ setup("Save authenticated session", async ({ page }) => {
     return;
   }
 
-  await page.goto("/register");
+  await page.goto("/join");
 
   console.log("\n─────────────────────────────────────────────────────────");
   console.log("🔑  Please sign in with Google in the browser window.");
@@ -37,8 +37,8 @@ setup("Save authenticated session", async ({ page }) => {
   // Pause execution and wait for the user to sign in manually
   await page.pause();
 
-  // Wait for the dashboard or register page to confirm login
-  await page.waitForURL(/\/(dashboard|register)/, { timeout: 120_000 });
+  // Wait for the dashboard or join page to confirm login
+  await page.waitForURL(/\/(dashboard|join)/, { timeout: 120_000 });
 
   // Save browser storage (cookies + localStorage) so tests can reuse the session
   await page.context().storageState({ path: SESSION_FILE });

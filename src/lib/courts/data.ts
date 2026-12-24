@@ -7,6 +7,7 @@ import type {
   CourtRow, CourtsData, HistoryRow, Venue, VenueLeague, VenueLeaguePlayer, VenueNameRow, VenueRow,
 } from "./types";
 import type { VenuePhoto, VenueReview } from "./community";
+import { photoFocus } from "./photos";
 
 // Explicit column lists: anon has column-level SELECT grants only, so `select=*` is refused.
 const VENUE_COLS =
@@ -31,6 +32,26 @@ type LeagueStatsRow = {
   bagels: number;
 };
 
+const PHOTO_COLS = "id,venue_id,storage_path,width,height,caption,credit_name,is_cover,created_at";
+
+/** Approved photos, cover first; without focus columns until migration 20261225000004 is applied. */
+async function selectVenuePhotos(sb: ReturnType<typeof anonClient>, venueId: string) {
+  const run = (cols: string) =>
+    sb.from("venue_photos").select(cols).eq("venue_id", venueId)
+      .order("is_cover", { ascending: false }).order("created_at", { ascending: false }).limit(60);
+  const withFocus = await run(`${PHOTO_COLS},focus_x,focus_y`);
+  return withFocus.error ? run(PHOTO_COLS) : withFocus;
+}
+
+type CoverRow = { venue_id: string; storage_path: string; focus_x?: number | null; focus_y?: number | null };
+
+/** Cover photos with their focal point; falls back to centred covers until the focus columns exist. */
+async function selectCovers(sb: ReturnType<typeof anonClient>) {
+  const withFocus = await sb.from("venue_photos").select("venue_id,storage_path,focus_x,focus_y").eq("is_cover", true).range(0, 4999);
+  if (!withFocus.error) return withFocus;
+  return sb.from("venue_photos").select("venue_id,storage_path").eq("is_cover", true).range(0, 4999);
+}
+
 function anonClient() {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const key = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
@@ -48,7 +69,7 @@ async function fetchRaw() {
     sb.from("venue_status_history").select(HISTORY_COLS).range(0, 9999),
     sb.rpc("get_venue_league_stats"),
     sb.rpc("get_venue_review_summary"),
-    sb.from("venue_photos").select("venue_id,storage_path").eq("is_cover", true).range(0, 4999),
+    selectCovers(sb),
   ]);
   const err = v.error ?? c.error ?? n.error ?? h.error;
   // Throwing keeps a failed read out of the cache.
@@ -62,7 +83,7 @@ async function fetchRaw() {
     league: l.error ? [] : ((l.data ?? []) as LeagueStatsRow[]),
     // Community extras are optional too.
     ratings: r.error ? [] : ((r.data ?? []) as { venue_id: string; reviews: number; average: number }[]),
-    covers: p.error ? [] : ((p.data ?? []) as { venue_id: string; storage_path: string }[]),
+    covers: p.error ? [] : ((p.data ?? []) as CoverRow[]),
   };
 }
 
@@ -84,7 +105,7 @@ function leagueMap(rows: LeagueStatsRow[]): Map<string, VenueLeague> {
   );
 }
 
-const getRawCached = unstable_cache(fetchRaw, ["courts-data-v4"], {
+const getRawCached = unstable_cache(fetchRaw, ["courts-data-v5"], {
   revalidate: 300,
   tags: [COURTS_CACHE_TAG],
 });
@@ -94,7 +115,7 @@ export async function getCourtsData(): Promise<CourtsData> {
     const raw = await getRawCached();
     const venues = withFakeCoords(assembleVenues(raw.venues, raw.courts, raw.names, raw.history, leagueMap(raw.league), {
         ratings: new Map(raw.ratings.map((x) => [x.venue_id, { count: Number(x.reviews), average: Number(x.average) }])),
-        covers: new Map(raw.covers.map((x) => [x.venue_id, x.storage_path])),
+        covers: new Map(raw.covers.map((x) => [x.venue_id, { path: x.storage_path, focus: photoFocus(x.focus_x, x.focus_y) }])),
       }),
     );
     return { venues, totals: computeTotals(venues), asOf: computeAsOf(venues), error: null };
@@ -154,18 +175,13 @@ async function fetchVenueCommunity(venueId: string): Promise<{ reviews: VenueRev
       .eq("venue_id", venueId)
       .order("updated_at", { ascending: false })
       .limit(200),
-    sb.from("venue_photos")
-      .select("id,venue_id,storage_path,width,height,caption,credit_name,is_cover,created_at")
-      .eq("venue_id", venueId)
-      .order("is_cover", { ascending: false })
-      .order("created_at", { ascending: false })
-      .limit(60),
+    selectVenuePhotos(sb, venueId),
   ]);
   if (r.error || p.error) throw new Error((r.error ?? p.error)!.message);
-  return { reviews: (r.data ?? []) as VenueReview[], photos: (p.data ?? []) as VenuePhoto[] };
+  return { reviews: (r.data ?? []) as VenueReview[], photos: (p.data ?? []) as unknown as VenuePhoto[] };
 }
 
-const getVenueCommunityCached = unstable_cache(fetchVenueCommunity, ["courts-venue-community-v1"], {
+const getVenueCommunityCached = unstable_cache(fetchVenueCommunity, ["courts-venue-community-v2"], {
   revalidate: 300,
   tags: [COURTS_CACHE_TAG],
 });

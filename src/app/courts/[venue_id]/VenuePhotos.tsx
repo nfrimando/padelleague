@@ -6,7 +6,8 @@ import { Modal } from "@/components/Modal";
 import { CourtsSignIn, courtsApi } from "@/components/courts/community";
 import { supabase } from "@/lib/supabase";
 import { PHOTO_LIMITS, type VenuePhoto } from "@/lib/courts/community";
-import { PHOTO_MAX_BYTES, PHOTO_MAX_EDGE, VENUE_PHOTOS_BUCKET, photoUrl } from "@/lib/courts/photos";
+import { PHOTO_MAX_BYTES, PHOTO_MAX_EDGE, VENUE_PHOTOS_BUCKET, photoFocus, photoUrl } from "@/lib/courts/photos";
+import { shrinkPhoto } from "@/lib/shrinkPhoto";
 import { useAuthUser } from "@/lib/useAuthUser";
 
 const sectionTitle = "text-[11px] font-black uppercase tracking-[0.2em] text-[#687FA3]";
@@ -56,6 +57,7 @@ export default function VenuePhotos({ venueId, venueName, photos }: { venueId: s
                 className="group relative block h-full w-full overflow-hidden rounded-xl bg-[#0E1523] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#00C8DC]/60">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img src={photoUrl(p.storage_path)} alt={p.caption ?? `${venueName} photo`} loading="lazy"
+                  style={{ objectPosition: photoFocus(p.focus_x, p.focus_y) }}
                   className="aspect-square h-full w-full object-cover transition-transform duration-300 group-hover:scale-105" />
                 {i === shown.length - 1 && photos.length > shown.length && (
                   <span className="absolute inset-0 flex items-center justify-center bg-[#0E1523]/70 text-sm font-bold text-white">
@@ -109,29 +111,6 @@ export default function VenuePhotos({ venueId, venueName, photos }: { venueId: s
   );
 }
 
-/** Resize to at most PHOTO_MAX_EDGE on the long side and encode as WebP (JPEG fallback). */
-async function shrink(file: File): Promise<{ blob: Blob; type: "image/webp" | "image/jpeg"; width: number; height: number }> {
-  const bitmap = await createImageBitmap(file);
-  const scale = Math.min(1, PHOTO_MAX_EDGE / Math.max(bitmap.width, bitmap.height));
-  const width = Math.round(bitmap.width * scale);
-  const height = Math.round(bitmap.height * scale);
-  const canvas = document.createElement("canvas");
-  canvas.width = width;
-  canvas.height = height;
-  canvas.getContext("2d")!.drawImage(bitmap, 0, 0, width, height);
-  bitmap.close();
-  const encode = (type: string, q: number) => new Promise<Blob | null>((res) => canvas.toBlob(res, type, q));
-  let blob = await encode("image/webp", 0.82);
-  let type: "image/webp" | "image/jpeg" = "image/webp";
-  // Safari < 17 can't encode WebP and silently returns PNG.
-  if (!blob || blob.type !== "image/webp") {
-    blob = await encode("image/jpeg", 0.85);
-    type = "image/jpeg";
-  }
-  if (!blob) throw new Error("Couldn't process that image.");
-  return { blob, type, width, height };
-}
-
 function PhotoUploader({ venueId, onDone }: { venueId: string; onDone: () => void }) {
   const fileRef = useRef<HTMLInputElement>(null);
   const [file, setFile] = useState<File | null>(null);
@@ -161,7 +140,7 @@ function PhotoUploader({ venueId, onDone }: { venueId: string; onDone: () => voi
     setState("sending");
     setError(null);
     try {
-      const img = await shrink(file);
+      const img = await shrinkPhoto(file, { maxEdge: PHOTO_MAX_EDGE });
       if (img.blob.size > PHOTO_MAX_BYTES) throw new Error("That photo is too large even after resizing.");
       const start = await courtsApi<{ id: number; path: string; token: string }>(`/api/courts/${venueId}/photos`, "POST", {
         caption, credit_name: credit, type: img.type, width: img.width, height: img.height,

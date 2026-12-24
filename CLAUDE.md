@@ -18,7 +18,7 @@ Core tables: `players`, `matches`, `match_teams`, `match_sets`, `match_player_ra
 - Events are stored in `events` table. "Seasons" are main events, but other types exist.
 - `matches.venue` is the free-text label admins type; `matches.venue_id` links it to the court map (`venues`). A DB trigger resolves the label to a venue by name or `venues.aliases`, so never set `venue_id` by hand unless overriding. Add an alias to link a new label (or use Admin › Courts › Match venues).
 - Court map sites: `venues.parent_venue_id` makes a venue a *site* (second location) of a club: one tile/page per club, a map pin per site, league stats roll up (`get_venue_league_stats`). Never show booking or directions: the league is independent of the clubs.
-- Court map community: `venue_reviews` (one per user per venue, live, admins hide), `venue_photos` (pending until approved; files in storage bucket `venue-photos`), `venue_submissions.proposed` (structured field changes). Public writes go through `/api/courts/*` server routes; `user_id` is never exposed.
+- Court map community: `venue_reviews` (one per user per venue, live, admins hide), `venue_photos` (pending until approved, admin uploads live at once; files in storage bucket `venue-photos`; `focus_x`/`focus_y` = the cover's focal point, render with `photoFocus`), `venue_submissions.proposed` (structured field changes). Public writes go through `/api/courts/*` server routes; `user_id` is never exposed.
 - Admin access is checked against the `admin_users` table
 - Event signups: **Approve** (`signups_events.status` `applied` → `accepted`) and **Mark paid** (a `payments` row with `status='paid'`) are independent admin marks, recorded by hand. There is no online payment. Legacy `pending_payment` means approved and unpaid; treat it like `accepted`.
 - The ladder is retired: its code is in `archive/ladder/` (outside the build; see its README). Don't import from it.
@@ -118,6 +118,8 @@ Courts:
 - `src/lib/courts/explore.ts` — list filter/sort/labels; `src/lib/courts/usePlayerVenueRecords.ts` — the signed-in member's W–L per venue
 
 Admin:
+- `src/components/admin/steps.tsx` — the admin checklist: `StepNav` (categories as a submenu marked done / to fill / optional), `StepPanel`, `StepActions` (Save & next), `useStep`/`nextStep`. Every record editor uses it: ask the minimum to create, then fill one category at a time
+- `src/components/admin/FocusPicker.tsx` — tap/drag a photo's focal point with crop previews (object-position %); `src/lib/shrinkPhoto.ts` resizes (optionally square-crops) uploads in the browser
 - `src/components/admin/useAdminLookups.ts` — `useAdminEvents` (+ `invalidateAdminEvents`), `useEventOptions`, `useVenueNames`, `usePlayerOptions`
 - `src/components/admin/matches/matchForm.ts` — pure score parsing, rating preview and new-match defaults
 - After admin writes call `invalidateMatchCaches` (`useMatchIndex.ts`) / `invalidatePlayerCards` so lists refresh

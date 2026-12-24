@@ -28,6 +28,9 @@ export type VenuePhoto = {
   credit_name: string | null;
   is_cover: boolean;
   created_at: string;
+  /** Focal point (object-position %); absent before migration 20261225000004. */
+  focus_x?: number;
+  focus_y?: number;
 };
 
 export type ReviewSummary = { count: number; average: number };

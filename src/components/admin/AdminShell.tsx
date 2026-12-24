@@ -5,12 +5,12 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { supabase } from "@/lib/supabase";
 import { checkIsAdmin } from "@/lib/adminCheck";
 import { useAdminPlayerClaims } from "@/lib/useAdminPlayerClaims";
-import { useAdminMembershipApplications } from "@/lib/useAdminMembershipApplications";
 import { CourtsTab } from "./courts/CourtsTab";
 import { EventsTab } from "./events/EventsTab";
 import { MatchesTab } from "./matches/MatchesTab";
 import { PlayersTab } from "./players/PlayersTab";
 import { RequestsTab } from "./requests/RequestsTab";
+import { useAdminAssessments } from "./requests/useAdminAssessments";
 import { Button } from "./ui";
 
 export type AdminTab = "matches" | "players" | "events" | "courts" | "requests";
@@ -135,10 +135,13 @@ function AdminWorkspace() {
   const tab = parseAdminTab(searchParams.get("tab"));
 
   const claims = useAdminPlayerClaims(true);
-  const applications = useAdminMembershipApplications(true);
+  const assessments = useAdminAssessments();
   const pendingClaims = claims.claims.filter((c) => c.status === "pending");
-  const pendingApplications = applications.applications.filter((a) => a.status === "registered");
-  const pending = pendingClaims.length + pendingApplications.length;
+  const pending = pendingClaims.length + assessments.assessments.length;
+  const assessmentParam = Number(searchParams.get("assessment"));
+  const openAssessmentId = Number.isInteger(assessmentParam) && assessmentParam > 0 ? assessmentParam : null;
+  const setOpenAssessment = (id: number | null) =>
+    router.replace(id ? `/admin?tab=requests&assessment=${id}` : "/admin?tab=requests", { scroll: false });
 
   // Normalise legacy/odd ?tab= values once, keeping other params (e.g. ?venue= for Courts).
   useEffect(() => {
@@ -192,11 +195,13 @@ function AdminWorkspace() {
         {tab === "requests" && (
           <RequestsTab
             claims={claims.claims}
-            applications={applications.applications}
-            loading={claims.loading || applications.loading}
+            assessments={assessments.assessments}
+            loading={claims.loading || assessments.loading}
+            openAssessmentId={openAssessmentId}
+            onOpenAssessment={setOpenAssessment}
             onChanged={() => {
               void claims.reload();
-              void applications.reload();
+              void assessments.reload();
             }}
           />
         )}

@@ -111,6 +111,9 @@ export type AdminPhoto = {
   status: "pending" | "approved" | "rejected";
   is_cover: boolean;
   created_at: string;
+  /** Focal point, object-position %; absent until migration 20261225000004 is applied. */
+  focus_x?: number;
+  focus_y?: number;
 };
 
 export type AdminReview = {

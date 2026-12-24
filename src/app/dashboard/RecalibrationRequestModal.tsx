@@ -62,7 +62,7 @@ export default function RecalibrationRequestModal({
         return;
       }
 
-      const res = await fetch("/api/recalibration/eligibility", {
+      const res = await fetch("/api/assessments/recalibration", {
         headers: { Authorization: `Bearer ${session.access_token}` },
       });
       const json = await res.json().catch(() => ({}));
@@ -91,7 +91,7 @@ export default function RecalibrationRequestModal({
       return;
     }
 
-    const res = await fetch("/api/recalibration", {
+    const res = await fetch("/api/assessments/recalibration", {
       method: "POST",
       headers: {
         "Content-Type": "application/json",

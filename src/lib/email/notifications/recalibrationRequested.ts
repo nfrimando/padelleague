@@ -2,7 +2,7 @@ import { sendEmail, NOTIFICATIONS_EMAIL } from "../send";
 import { SITE_URL } from "@/lib/siteConfig";
 
 type RecalibrationRequested = {
-  requestId: number;
+  assessmentId: number;
   playerName: string | null;
   playerNickname: string | null;
   currentRating: number;
@@ -16,8 +16,8 @@ export async function notifyRecalibrationRequested(data: RecalibrationRequested)
   }
 
   const displayName = data.playerNickname ?? data.playerName ?? "Unknown player";
-  const subject = `Recalibration Request: ${displayName} (#${data.requestId})`;
-  const reviewUrl = `${SITE_URL}/recalibrate/${data.requestId}`;
+  const subject = `Recalibration Request: ${displayName} (#${data.assessmentId})`;
+  const reviewUrl = `${SITE_URL}/admin?tab=requests&assessment=${data.assessmentId}`;
 
   const html = `
     <div style="font-family: sans-serif; max-width: 480px; margin: 0 auto; color: #1a1a1a;">
@@ -39,7 +39,7 @@ export async function notifyRecalibrationRequested(data: RecalibrationRequested)
         </tr>
         <tr>
           <td style="padding: 8px 0; color: #555;">Request ID</td>
-          <td style="padding: 8px 0; font-weight: 600;">#${data.requestId}</td>
+          <td style="padding: 8px 0; font-weight: 600;">#${data.assessmentId}</td>
         </tr>
       </table>
 

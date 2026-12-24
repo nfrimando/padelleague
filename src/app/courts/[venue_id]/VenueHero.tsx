@@ -19,7 +19,7 @@ export default function VenueHero({ venue: v }: { venue: Venue }) {
       <div className="absolute inset-0" style={{ background: VENUE_BACKDROP }} aria-hidden="true" />
       {v.coverPhoto && (
         // eslint-disable-next-line @next/next/no-img-element
-        <img src={photoUrl(v.coverPhoto)} alt="" className="absolute inset-0 h-full w-full object-cover" />
+        <img src={photoUrl(v.coverPhoto)} alt="" style={{ objectPosition: v.coverFocus ?? undefined }} className="absolute inset-0 h-full w-full object-cover" />
       )}
       {/* Faint court lines */}
       <svg className={`absolute -right-10 ${v.coverPhoto ? "hidden" : ""} top-1/2 h-[140%] -translate-y-1/2 opacity-[0.12]`} viewBox="0 0 200 100" aria-hidden="true">

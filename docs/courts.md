@@ -58,6 +58,15 @@ and a `Year` date that isn't 1 January. `No later than` always needs a full day.
 
 ---
 
+## Club photos
+
+Admins add photos in **Admin › Courts › (venue) › Photos**: tap *Upload photos* (several at once is fine).
+They're resized in the browser, go live at once, and the venue's first photo becomes the cover.
+Under *Cover photo*, tap or drag on the photo to set what must stay in view. The previews show every crop
+(tile and map card, club page on desktop and phone, gallery). Press *Save focus*. The star on another photo makes it the cover.
+The focal point is stored as `venue_photos.focus_x` / `focus_y` (CSS object-position %, 50/50 = centre).
+Photos sent by signed-in users still wait for approval (Review queue, or the venue's Photos category).
+
 ## Review a submission, photo or review
 
 You get an email for each suggestion and photo; the subject is `Court map <change type>: <venue> (#id)`.

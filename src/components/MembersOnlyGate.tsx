@@ -8,7 +8,7 @@ import { useCurrentPlayer } from "@/lib/useCurrentPlayer";
 import type { Player } from "@/lib/types";
 
 // Wraps members-only tool pages. A "member" is a signed-in user whose auth email
-// maps to a row in `players`. Mirrors the dashboard/recruit gating: unauthenticated
+// maps to a row in `players`. Mirrors the dashboard gating: unauthenticated
 // → sign-in / join prompt; authenticated-but-unlinked → members-only notice;
 // otherwise → renders children with the resolved player.
 export default function MembersOnlyGate({
