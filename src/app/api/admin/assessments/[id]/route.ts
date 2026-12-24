@@ -55,6 +55,41 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
     }
   }
 
+  // An applicant who may already have a profile the organizers made (same name or nickname,
+  // not claimed yet): they should claim it instead of becoming a second player.
+  let possibleMatches: { player_id: number; name: string | null; nickname: string | null }[] = [];
+  if (assessment.kind === "applicant" && assessment.status === "pending" && !existingPlayer) {
+    const like = (v: string) => v.trim().replace(/[\\%_]/g, (c) => `\\${c}`);
+    const lookups = [
+      subject?.name?.trim() ? like(subject.name) : null,
+      subject?.nickname?.trim() ? like(subject.nickname) : null,
+    ];
+    const [byName, byNickname] = await Promise.all(
+      lookups.map((v, i) =>
+        v
+          ? supabase
+              .from("players")
+              .select("player_id, name, nickname")
+              .is("email", null)
+              .ilike(i === 0 ? "name" : "nickname", v)
+              .limit(5)
+          : Promise.resolve({ data: [] as Record<string, unknown>[] }),
+      ),
+    );
+    const seen = new Set<number>();
+    for (const row of [...(byName.data ?? []), ...(byNickname.data ?? [])]) {
+      const id = Number(row.player_id);
+      if (seen.has(id)) continue;
+      seen.add(id);
+      possibleMatches.push({
+        player_id: id,
+        name: (row.name as string | null) ?? null,
+        nickname: (row.nickname as string | null) ?? null,
+      });
+    }
+    possibleMatches = possibleMatches.slice(0, 5);
+  }
+
   const raters = ((raterData ?? []) as unknown as Array<RaterRow & { player: unknown }>).map((r) => ({
     ...r,
     rating: r.rating == null ? null : Number(r.rating),
@@ -65,6 +100,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
     subject,
     currentRating,
     existingPlayer,
+    possibleMatches,
     raters,
   });
 }

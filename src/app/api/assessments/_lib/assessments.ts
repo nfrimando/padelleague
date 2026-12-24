@@ -43,6 +43,8 @@ export type AssessmentSubject = {
   image_link: string | null;
   email: string | null;
   contact: string | null;
+  /** Applicants only: who sent the application on their behalf. */
+  submitted_by?: string | null;
 };
 
 export function parseAssessmentId(raw: string): number | null {
@@ -67,7 +69,7 @@ export async function loadSubjects(
     appIds.length
       ? client
           .from("signups_players")
-          .select("id, applicant_name, applicant_nickname, applicant_image_url, applicant_email, applicant_contact")
+          .select("id, applicant_name, applicant_nickname, applicant_image_url, applicant_email, applicant_contact, submitted_by_name")
           .in("id", appIds)
       : Promise.resolve({ data: [] as Record<string, unknown>[] }),
     playerIds.length
@@ -87,6 +89,7 @@ export async function loadSubjects(
         image_link: (a?.applicant_image_url as string | null) ?? null,
         email: (a?.applicant_email as string | null) ?? null,
         contact: (a?.applicant_contact as string | null) ?? null,
+        submitted_by: (a?.submitted_by_name as string | null) ?? null,
       });
     } else {
       const p = playerById.get(Number(r.player_id));

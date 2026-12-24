@@ -56,7 +56,10 @@ export default function EditClubForm({ venue, onDone }: { venue: Venue; onDone: 
   const router = useRouter();
   const elapsed = useElapsed();
   const current = venueToForm(venue);
-  const initial = Object.fromEntries(COMMUNITY_FIELDS.map((k) => [k, current[k]])) as Record<CommunityField, string>;
+  // Access has one "Not sure" choice (Unknown): an empty value shows as that too.
+  const initial = Object.fromEntries(
+    COMMUNITY_FIELDS.map((k) => [k, k === "access" ? current.access || "Unknown" : current[k]]),
+  ) as Record<CommunityField, string>;
   const [values, setValues] = useState(initial);
   const initialCourts = courtsOf(venue);
   const [courts, setCourts] = useState<Court[]>(initialCourts);
@@ -138,7 +141,7 @@ export default function EditClubForm({ venue, onDone }: { venue: Venue; onDone: 
     };
     let control: React.ReactNode;
     if (k === "status") control = <select {...common}>{VENUE_STATUSES.map((s) => <option key={s}>{s}</option>)}</select>;
-    else if (k === "access") control = <select {...common}><option value="">Not sure</option>{ACCESS_OPTIONS.map((s) => <option key={s} value={s}>{s === "Public" ? "Anyone (public)" : s === "Unknown" ? "Not sure" : accessBadge(s) ?? s}</option>)}</select>;
+    else if (k === "access") control = <select {...common}>{ACCESS_OPTIONS.map((s) => <option key={s} value={s}>{s === "Public" ? "Anyone (public)" : s === "Unknown" ? "Not sure" : accessBadge(s) ?? s}</option>)}</select>;
     else if (k === "venue_type") control = <select {...common}><option value="">Not sure</option>{VENUE_TYPE_OPTIONS.map((s) => <option key={s} value={s}>{venueTypeLabel(s) ?? s}</option>)}</select>;
     else control = <input {...common} placeholder={HINTS[k]} maxLength={200} />;
     return (

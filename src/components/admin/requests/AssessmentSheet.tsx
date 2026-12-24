@@ -44,9 +44,16 @@ type Detail = {
     requestor_notes: string | null;
     requested_at: string;
   };
-  subject: { name: string | null; nickname: string | null; email: string | null; contact: string | null } | null;
+  subject: {
+    name: string | null;
+    nickname: string | null;
+    email: string | null;
+    contact: string | null;
+    submitted_by?: string | null;
+  } | null;
   currentRating: number | null;
   existingPlayer: { player_id: number; name: string | null; nickname: string | null } | null;
+  possibleMatches?: { player_id: number; name: string | null; nickname: string | null }[];
   raters: Rater[];
 };
 
@@ -134,7 +141,12 @@ function Facts({ detail }: { detail: Detail }) {
         <p className="text-slate-300">{subject.name}</p>
       )}
       {a.kind === "applicant" ? (
-        <p className="text-xs text-slate-400">{[subject?.email, subject?.contact].filter(Boolean).join(" · ") || "No contact details"}</p>
+        <>
+          <p className="text-xs text-slate-400">{[subject?.email, subject?.contact].filter(Boolean).join(" · ") || "No contact details"}</p>
+          {subject?.submitted_by && (
+            <p className="text-xs text-slate-400">Sent by {subject.submitted_by}, on their behalf</p>
+          )}
+        </>
       ) : (
         <p className="text-xs text-slate-400">
           Rating now <span className="font-mono text-slate-200">{detail.currentRating?.toFixed(2) ?? "—"}</span>
@@ -165,6 +177,27 @@ function Facts({ detail }: { detail: Detail }) {
         <Notice tone="warning">
           This email already belongs to {detail.existingPlayer.nickname ?? detail.existingPlayer.name}. Approving links
           the application to that player and keeps their rating.
+        </Notice>
+      )}
+      {(detail.possibleMatches?.length ?? 0) > 0 && (
+        <Notice tone="warning">
+          Might already be in the league:{" "}
+          {detail.possibleMatches!.map((p, i) => (
+            <span key={p.player_id}>
+              {i > 0 && ", "}
+              <a
+                href={`/players/${p.player_id}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="font-semibold underline-offset-2 hover:underline"
+              >
+                {p.nickname ?? p.name}
+                {p.name && p.nickname && p.name !== p.nickname ? ` (${p.name})` : ""}
+              </a>
+            </span>
+          ))}
+          , an unclaimed profile with the same name. If it&apos;s them, decline this and ask them to claim
+          that profile on /join instead.
         </Notice>
       )}
     </div>

@@ -6,6 +6,8 @@ type Applicant = {
   nickname: string | null;
   email: string | null;
   contact: string | null;
+  /** Set when someone applied on the applicant's behalf. */
+  submittedBy?: string | null;
 };
 
 export async function notifyNewMemberApplication(applicant: Applicant): Promise<void> {
@@ -50,6 +52,14 @@ export async function notifyNewMemberApplication(applicant: Applicant): Promise<
           <td style="padding: 8px 0; color: #555;">Contact</td>
           <td style="padding: 8px 0; font-weight: 600;">${applicant.contact ?? "—"}</td>
         </tr>
+        ${
+          applicant.submittedBy
+            ? `<tr>
+          <td style="padding: 8px 0; color: #555;">Sent by</td>
+          <td style="padding: 8px 0; font-weight: 600;">${applicant.submittedBy} (on their behalf)</td>
+        </tr>`
+            : ""
+        }
       </table>
 
       <a
