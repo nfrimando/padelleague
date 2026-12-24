@@ -51,7 +51,7 @@ export function signupStatusBadgeClass(status: EventSignupStatus): string {
     case "waitlisted":
       return "bg-amber-500/10 border-amber-500/30 text-amber-300";
     case "cancelled":
-      return "bg-red-500/10 border-red-500/30 text-red-300";
+      return "bg-rose-500/[0.07] border-rose-400/20 text-rose-300/80";
   }
 }
 
@@ -78,8 +78,9 @@ export function pairStateBadgeClass(status: EventPairStatus): string {
     case "accepted":
       return "bg-[#00C8DC]/10 border-[#00C8DC]/40 text-[#00C8DC]";
     case "declined":
-    case "cancelled":
       return "bg-slate-800 border-slate-700 text-slate-400";
+    case "cancelled":
+      return "bg-rose-500/[0.07] border-rose-400/20 text-rose-300/80";
   }
 }
 

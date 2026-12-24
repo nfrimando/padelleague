@@ -25,6 +25,8 @@ export function statusTone(match: Pick<MatchWithTeams, "status">): "cyan" | "sky
       return "sky";
     case "forfeit":
       return "amber";
+    case "cancelled":
+      return "rose";
     default:
       return "slate";
   }

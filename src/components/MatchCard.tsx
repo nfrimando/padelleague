@@ -137,7 +137,8 @@ const STATUS_PILL: Record<string, string> = {
   scheduled: "bg-sky-400/10 text-sky-300",
   assigned: "bg-sky-400/10 text-sky-300",
   forfeit: "bg-rose-400/10 text-rose-300",
-  cancelled: "bg-[#687FA3]/10 text-[#687FA3]",
+  // A faint red, weaker than forfeit: cancelling is noticed, not shouted.
+  cancelled: "bg-rose-400/[0.07] text-rose-300/75",
 };
 
 // ─── Team row ─────────────────────────────────────────────────────────────────
