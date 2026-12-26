@@ -10,6 +10,8 @@ import ClubMapCard from "./ClubMapCard";
 // Free dark basemap from OpenStreetMap data (OpenFreeMap: no key, no usage limit).
 const STYLE_URL = "https://tiles.openfreemap.org/styles/dark";
 const PH_BOUNDS: [[number, number], [number, number]] = [[116.9, 4.6], [126.6, 21.1]];
+// The map never leaves the Philippines: a little sea around PH_BOUNDS so its padded fit still fits.
+const MAX_BOUNDS: [[number, number], [number, number]] = [[112.5, 2.5], [131.0, 23.0]];
 const FOCUS_ZOOM = 15;
 const CYAN = "#00C8DC";
 const NAVY = "#0E1523";
@@ -87,18 +89,18 @@ export default function CourtsMap({
     (async () => {
       const maplibre = (await import("maplibre-gl")).default;
       if (cancelled || !containerRef.current) return;
-      const coarse = window.matchMedia("(pointer: coarse)").matches;
       map = new maplibre.Map({
         container: containerRef.current,
         style: STYLE_URL,
         bounds: PH_BOUNDS,
+        maxBounds: MAX_BOUNDS,
+        renderWorldCopies: false,
         fitBoundsOptions: { padding: 24 },
         attributionControl: { compact: true },
         dragRotate: false,
         pitchWithRotate: false,
         touchPitch: false,
-        // On phones, one finger scrolls the page; two fingers move the map.
-        cooperativeGestures: coarse,
+        // One finger moves the map, as people expect; the page scrolls from around it.
       });
       map.touchZoomRotate.disableRotation();
       map.addControl(new maplibre.NavigationControl({ showCompass: false }), "top-right");
@@ -308,7 +310,7 @@ export default function CourtsMap({
   }, [selection]);
 
   return (
-    <div className="relative h-[62vh] min-h-[420px] overflow-hidden rounded-2xl border border-[#687FA3]/15 bg-[#0E1523] lg:h-[calc(100vh-9rem)]">
+    <div className="relative h-[55vh] min-h-[380px] overflow-hidden rounded-2xl border border-[#687FA3]/15 bg-[#0E1523] lg:h-[calc(100vh-9rem)]">
       <div
         ref={containerRef}
         // MapLibre makes its container position:relative, so size it with h-full rather than inset-0.
