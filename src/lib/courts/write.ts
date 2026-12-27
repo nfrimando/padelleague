@@ -2,6 +2,7 @@ import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { VENUE_PHOTOS_BUCKET } from "./photos";
 import { assignCourtIds, type CourtPatch, type VenuePatch } from "./inputs";
+import type { VenueStatus } from "./types";
 
 // Venue and court writes shared by Admin › Courts and the community (wiki) routes. Every live
 // edit is logged in venue_revisions so an admin can undo it.
@@ -147,6 +148,29 @@ export async function saveCourtList(
     if (error) return { ok: false, status: 500, error: error.message };
   }
   return { ok: true, saved: after.length, removed: removed.length, before, after };
+}
+
+/**
+ * Set the status of some of a venue's courts (when they follow their club's status change).
+ * Other courts and fields are untouched. Unknown court ids are refused.
+ */
+export async function setCourtStatuses(
+  db: Db,
+  venueId: string,
+  statuses: Record<string, VenueStatus>,
+): Promise<{ ok: true; before: CourtSnapshot[]; after: CourtSnapshot[] } | Fail> {
+  const { data, error } = await db.from("courts").select(COURT_SNAPSHOT_COLS).eq("venue_id", venueId).order("court_id");
+  if (error) return { ok: false, status: 500, error: error.message };
+  const before = (data ?? []) as unknown as CourtSnapshot[];
+  const unknown = Object.keys(statuses).find((id) => !before.some((c) => c.court_id === id));
+  if (unknown) return { ok: false, status: 400, error: `Court ${unknown} isn't at this venue.` };
+  const after = before.map((c) => (statuses[c.court_id] ? { ...c, status: statuses[c.court_id] } : c));
+  for (const c of after) {
+    if (c.status === before.find((b) => b.court_id === c.court_id)?.status) continue;
+    const { error: upError } = await db.from("courts").update({ status: c.status }).eq("court_id", c.court_id);
+    if (upError) return { ok: false, status: 500, error: upError.message };
+  }
+  return { ok: true, before, after };
 }
 
 /** True when the two court lists are the same (order-insensitive by court_id). */

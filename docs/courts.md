@@ -103,7 +103,13 @@ You get an email for each photo (and for any old-style suggestion); the subject 
 
 ## Record a closure
 
-Use **SQL Editor** (replace the ids and dates):
+In **Admin › Courts**, set the venue's status to Closed (Basics) and save. A dialog lists the courts
+that will close with it; change any that differ, or keep the courts as they are. Any other status
+change moves the courts that matched the old status (`courtsFollowingVenue` in
+`src/lib/courts/inputs.ts`), and the community edit form does the same in place. The map counts open
+courts, so courts should follow their club. Add the closing date under Dates & history.
+
+Or use **SQL Editor** (replace the ids and dates):
 
 ```sql
 update venues set status = 'Closed', closed_on = '2026-11-01', closed_precision = 'Month'

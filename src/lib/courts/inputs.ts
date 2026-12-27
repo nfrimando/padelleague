@@ -413,3 +413,25 @@ export function assignCourtIds(venueId: string, courts: CourtPatch[], taken: Ite
     return id;
   });
 }
+
+// ─── Courts follow their club ────────────────────────────────────────────────
+
+/**
+ * The court statuses a club's status change implies. Closing a club closes every court still
+ * standing; any other change moves the courts that matched the club's old status (Unconfirmed →
+ * Open confirms them; Closed → Open reopens them). Courts with a status of their own are left
+ * alone. Returns the new status for each court that changes, by index.
+ */
+export function courtsFollowingVenue(
+  previous: string,
+  next: string,
+  courts: readonly { status: string }[],
+): Map<number, VenueStatus> {
+  const out = new Map<number, VenueStatus>();
+  if (previous === next || !VENUE_STATUSES.includes(next as VenueStatus)) return out;
+  courts.forEach((c, i) => {
+    if (c.status === next) return;
+    if (next === "Closed" || c.status === previous) out.set(i, next as VenueStatus);
+  });
+  return out;
+}

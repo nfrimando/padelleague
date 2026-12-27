@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { ChevronDown, Plus, Trash2 } from "lucide-react";
-import { ACCESS_OPTIONS, VENUE_TYPE_OPTIONS, partialDateText, venueToForm, validateCourts } from "@/lib/courts/inputs";
+import { ACCESS_OPTIONS, VENUE_TYPE_OPTIONS, courtsFollowingVenue, partialDateText, venueToForm, validateCourts } from "@/lib/courts/inputs";
 import { accessBadge, venueTypeLabel } from "@/lib/courts/explore";
 import { COVERS, SURFACE_COLORS, VENUE_STATUSES, type Venue } from "@/lib/courts/types";
 import { COMMUNITY_FIELDS, validateCommunityEdit, type CommunityField } from "@/lib/courts/wiki";
@@ -68,11 +68,24 @@ export default function EditClubForm({ venue, onDone }: { venue: Venue; onDone: 
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [msg, setMsg] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  // Set when a club status change moved some courts along, so the person sees it and can undo it.
+  const [followNote, setFollowNote] = useState<string | null>(null);
 
   const changed = COMMUNITY_FIELDS.filter((k) => values[k].trim() !== initial[k].trim());
   const courtsChanged = JSON.stringify(courts) !== JSON.stringify(initialCourts);
   const dirty = changed.length > 0 || courtsChanged;
   const hasSites = venue.sites.length > 1;
+
+  // The courts follow the club's status (closing a club closes its courts); they open up so the
+  // person sees the change and can set any court back before saving.
+  const setStatus = (status: string) => {
+    const moves = courtsFollowingVenue(values.status, status, courts);
+    setValues((s) => ({ ...s, status }));
+    if (moves.size === 0) return setFollowNote(null);
+    setCourts((cs) => cs.map((c, i) => (moves.has(i) ? { ...c, status: moves.get(i)! } : c)));
+    setCourtsOpen(true);
+    setFollowNote(`${moves.size === 1 ? "1 court" : `${moves.size} courts`} set to ${status} to match the club. Change any that differ.`);
+  };
 
   const setCourt = (i: number, k: keyof Court, v: string) => setCourts((cs) => cs.map((c, j) => (j === i ? { ...c, [k]: v } : c)));
   const addCourt = () =>
@@ -140,7 +153,7 @@ export default function EditClubForm({ venue, onDone }: { venue: Venue; onDone: 
       "aria-invalid": !!errors[k],
     };
     let control: React.ReactNode;
-    if (k === "status") control = <select {...common}>{VENUE_STATUSES.map((s) => <option key={s}>{s}</option>)}</select>;
+    if (k === "status") control = <select {...common} onChange={(e) => setStatus(e.target.value)}>{VENUE_STATUSES.map((s) => <option key={s}>{s}</option>)}</select>;
     else if (k === "access") control = <select {...common}>{ACCESS_OPTIONS.map((s) => <option key={s} value={s}>{s === "Public" ? "Anyone (public)" : s === "Unknown" ? "Not sure" : accessBadge(s) ?? s}</option>)}</select>;
     else if (k === "venue_type") control = <select {...common}><option value="">Not sure</option>{VENUE_TYPE_OPTIONS.map((s) => <option key={s} value={s}>{venueTypeLabel(s) ?? s}</option>)}</select>;
     else control = <input {...common} placeholder={HINTS[k]} maxLength={200} />;
@@ -167,6 +180,7 @@ export default function EditClubForm({ venue, onDone }: { venue: Venue; onDone: 
         {courtsOpen && (
           <div className="space-y-2 border-t border-[#162032] p-3">
             {hasSites && <p className="text-[11px] text-[#687FA3]">These are the courts at {venue.name} itself. Courts at its other locations are edited by the league.</p>}
+            {followNote && <p role="status" className="text-xs text-[#00C8DC]">{followNote}</p>}
             {courts.length === 0 && <p className="text-xs text-[#8A9BBA]">No courts listed. Add one per court.</p>}
             {courts.map((c, i) => (
               <div key={c.court_id ?? `new-${i}`} className="grid grid-cols-2 gap-2 sm:grid-cols-[minmax(0,1.2fr)_repeat(3,minmax(0,1fr))_auto]">

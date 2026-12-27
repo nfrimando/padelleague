@@ -15,6 +15,7 @@ import { StepActions, StepNav, StepPanel, nextStep, useStep } from "../steps";
 import { Button, Chip, Field, MoreOptions, Notice, Segmented, inputCls } from "../ui";
 import { AdminApiError, courtsAdmin, type CourtsAdminData } from "./api";
 import { VENUE_STEP_FIELDS, venueSteps, type VenueStepKey } from "./venueChecklist";
+import { CourtsFollowDialog, followProposal, type FollowProposal } from "./CourtsFollowDialog";
 import { VenueCourtsStep, toCourtRow } from "./VenueCourtsStep";
 import { DeleteVenue, HistoryEditor } from "./VenueHistory";
 import { VenuePhotosStep } from "./VenuePhotosStep";
@@ -122,6 +123,8 @@ function VenueSteps({ venueId, data, onSaved, onDeleted }: { venueId: string; da
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const [busy, setBusy] = useState(false);
+  // A status change that would move courts too waits here for the admin to confirm them.
+  const [follow, setFollow] = useState<{ proposal: FollowProposal; thenNext: boolean } | null>(null);
 
   const changed = (Object.keys(form) as (keyof FormState)[]).filter((k) => form[k] !== initial[k]);
   const steps = venueSteps(venue, data).map((s) => ({ ...s, dirty: VENUE_STEP_FIELDS[s.key].some((k) => changed.includes(k as keyof FormState)) }));
@@ -145,16 +148,28 @@ function VenueSteps({ venueId, data, onSaved, onDeleted }: { venueId: string; da
   const courtRows = data.courts.filter((c) => c.venue_id === venue.venue_id).map(toCourtRow);
   const photos = data.photos.filter((p) => p.venue_id === venue.venue_id);
 
-  async function save(thenNext: boolean) {
+  function save(thenNext: boolean) {
+    const proposal = changed.includes("status") ? followProposal(initial.status, form.status, courtRows) : null;
+    if (proposal) setFollow({ proposal, thenNext });
+    else void commit(thenNext, {});
+  }
+
+  async function commit(thenNext: boolean, courtStatuses: Record<string, string>) {
     setBusy(true);
     setMsg(null);
     try {
-      await courtsAdmin(`/venues/${venue.venue_id}`, "PATCH", { form: Object.fromEntries(changed.map((k) => [k, form[k]])) });
+      const res = await courtsAdmin<{ courtsChanged?: number }>(`/venues/${venue.venue_id}`, "PATCH", {
+        form: Object.fromEntries(changed.map((k) => [k, form[k]])),
+        ...(Object.keys(courtStatuses).length ? { court_statuses: courtStatuses } : {}),
+      });
+      const moved = res.courtsChanged ?? 0;
+      setFollow(null);
       setErrors({});
-      setMsg({ ok: true, text: "Saved." });
+      setMsg({ ok: true, text: moved ? `Saved, and ${moved} court${moved === 1 ? "" : "s"} updated.` : "Saved." });
       await onSaved(venue.venue_id);
       if (thenNext && next) go(next.key);
     } catch (e) {
+      setFollow(null);
       if (e instanceof AdminApiError) setErrors(e.errors);
       setMsg({ ok: false, text: e instanceof Error ? e.message : "Save failed." });
     } finally {
@@ -169,7 +184,7 @@ function VenueSteps({ venueId, data, onSaved, onDeleted }: { venueId: string; da
       blocker={!form.name.trim() ? "The name can't be empty." : null}
       message={msg}
       next={next}
-      onSave={(thenNext) => void save(thenNext)}
+      onSave={save}
       onDiscard={() => { setForm(initial); setErrors({}); }}
       onNext={() => next && go(next.key)}
       saveLabel={changed.length > 1 ? `Save ${changed.length} changes` : "Save"}
@@ -333,6 +348,16 @@ function VenueSteps({ venueId, data, onSaved, onDeleted }: { venueId: string; da
             onDeleted={onDeleted}
           />
         </StepPanel>
+      )}
+
+      {follow && (
+        <CourtsFollowDialog
+          proposal={follow.proposal}
+          busy={busy}
+          onConfirm={(statuses) => void commit(follow.thenNext, statuses)}
+          onKeepCourts={() => void commit(follow.thenNext, {})}
+          onCancel={() => setFollow(null)}
+        />
       )}
 
       {changed.length > 0 && !step.dirty && (
